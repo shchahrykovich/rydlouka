@@ -196,6 +196,27 @@ struct SkillInstallTests {
         #expect(repeated.freshSkillsDir == false)
     }
 
+    @Test func brandedInstallWritesTheRydloukaSkill() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
+        let source = repository.appendingPathComponent("plugins/agterm/skills/agterm")
+
+        let report = try SkillInstall.install(source: source, home: home, codexHome: nil, branded: true)
+
+        let directory = home.appendingPathComponent(".claude/skills/rydlouka")
+        #expect(report.installed == [.init(agent: "Claude Code", skillDirectory: directory.path)])
+        let skill = try String(contentsOf: directory.appendingPathComponent("SKILL.md"), encoding: .utf8)
+        #expect(skill.hasPrefix("---\nname: rydlouka\n"))
+        #expect(skill.contains(SkillInstall.marker))
+        let script = try String(contentsOf: directory.appendingPathComponent("scripts/show-image.sh"), encoding: .utf8)
+        #expect(script.contains("command -v rydloukactl"))
+        #expect(FileManager.default.isExecutableFile(atPath: directory.appendingPathComponent("scripts/show-image.sh").path))
+        #expect(!FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude/skills/agterm").path))
+        let repeated = try SkillInstall.install(source: source, home: home, codexHome: nil, branded: true)
+        #expect(repeated.installed == report.installed)
+    }
+
     @Test func installLeavesAForeignSkillAlone() throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

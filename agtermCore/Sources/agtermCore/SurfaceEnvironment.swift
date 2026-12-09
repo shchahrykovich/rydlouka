@@ -32,24 +32,24 @@ public enum SurfaceEnvironment {
         if let paneToken, !paneToken.isEmpty {
             env["AGTERM_PANE_ID"] = paneToken
         }
-        return env
+        return ForkBranding.withAliases(env)
     }
 
     /// Environment for the quick terminal, which is neither part of the session tree nor owned by a window —
     /// it is one detached panel per app, so it carries no window id and an untargeted `agtermctl` run from it
     /// resolves the active window like any other caller.
     public static func quickTerminal(socketPath: String, programVersion: String) -> [String: String] {
-        terminalIdentity(programVersion: programVersion).merging([
+        ForkBranding.withAliases(terminalIdentity(programVersion: programVersion).merging([
             "AGTERM_ENABLED": "1",
             "AGTERM_SOCKET": socketPath,
-        ]) { _, agtermValue in agtermValue }
+        ]) { _, agtermValue in agtermValue })
     }
 
     private static func terminalIdentity(programVersion: String) -> [String: String] {
         // embedded libghostty defaults these to Ghostty, then reapplies the surface env as overrides.
         // identify the actual host so Ghostty-aware shell tools do not invoke a standalone Ghostty.app.
         [
-            "TERM_PROGRAM": "agterm",
+            "TERM_PROGRAM": ForkBranding.termProgram,
             "TERM_PROGRAM_VERSION": programVersion,
         ]
     }

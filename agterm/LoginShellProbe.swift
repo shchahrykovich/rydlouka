@@ -18,6 +18,7 @@ enum LoginShellProbe {
         var environment = environment
         environment["PATH"] = CommandPath.widened(environment["PATH"], bundledCLIDirectory: nil)
         environment.removeValue(forKey: "AGTERM_SESSION_ID")
+        environment.removeValue(forKey: "RYDLOUKA_SESSION_ID")
         let shell = environment["SHELL"].flatMap { $0.isEmpty ? nil : $0 } ?? "/bin/zsh"
         let process = Process()
         process.executableURL = executableURL ?? URL(fileURLWithPath: shell)

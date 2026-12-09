@@ -16,7 +16,7 @@ public enum FirstRunWelcome {
 
     The agent status hooks make an agent session report active, blocked or completed in the sidebar.
 
-    The command line tool puts agtermctl on your PATH. A Homebrew install already has it as rydloukactl, \
+    The command line tool puts \(ForkBranding.cliName) on your PATH. A Homebrew install already has it, \
     so that one is only for a direct download.
     """
 

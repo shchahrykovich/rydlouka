@@ -71,7 +71,7 @@ final class RestoreCommandUITests: XCTestCase {
         XCTAssertTrue(poll { self.appliedAppearance() == "dark" }, "the launch under test must be dark")
         let probe = try XCTUnwrap(writeEnvProbe(), "the restored pane's shell should answer the env probe")
         let fields = probe.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-        XCTAssertEqual(fields.first, "agterm", "a restored pane must keep agterm's TERM_PROGRAM identity")
+        XCTAssertEqual(fields.first, "rydlouka", "a restored pane must keep its TERM_PROGRAM identity")
         XCTAssertFalse(fields.last?.isEmpty ?? true, "a restored pane must keep its injected AGTERM_SESSION_ID")
     }
 

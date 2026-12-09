@@ -26,7 +26,7 @@ enum SkillInstaller {
         // install throws only for a missing source; a failed copy is a per-target skip in the report
         guard let source = bundledFolder,
               let report = try? SkillInstall.install(source: source, home: FileManager.default.homeDirectoryForCurrentUser,
-                                                     codexHome: probe?.codexHome.map { URL(fileURLWithPath: $0) }) else {
+                                                     codexHome: probe?.codexHome.map { URL(fileURLWithPath: $0) }, branded: true) else {
             present(style: .warning, title: "Install Failed", text: "The agent skill is not bundled in this build.")
             return
         }
@@ -45,7 +45,7 @@ enum SkillInstaller {
             for entry in report.installed { lines.append("  • \(entry.agent): \(entry.skillDirectory)") }
             lines.append("")
             lines.append("The agent uses it automatically when you ask it to control \(AppIdentity.displayName). It drives the "
-                + "app via the agtermctl CLI, so install that too if you haven't: Help ▸ Install Command Line Tool…")
+                + "app via the \(ForkBranding.cliName) CLI, so install that too if you haven't: Help ▸ Install Command Line Tool…")
         }
         if !report.skipped.isEmpty {
             lines.append("")

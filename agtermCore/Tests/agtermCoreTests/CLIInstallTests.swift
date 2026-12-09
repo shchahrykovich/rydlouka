@@ -3,7 +3,7 @@ import Testing
 
 struct CLIInstallTests {
     @Test func installPathIsToolUnderInstallDir() {
-        #expect(CLIInstall.installPath == "/usr/local/bin/agtermctl")
+        #expect(CLIInstall.installPath == "/usr/local/bin/rydloukactl")
     }
 
     @Test func shellQuoteWrapsPlainValue() {
@@ -16,11 +16,11 @@ struct CLIInstallTests {
 
     @Test func privilegedCommandLinksSourceToInstallPath() {
         let cmd = CLIInstall.privilegedInstallCommand(source: "/Apps/agterm.app/Contents/MacOS/agtermctl")
-        #expect(cmd == "mkdir -p '/usr/local/bin' && ln -sf '/Apps/agterm.app/Contents/MacOS/agtermctl' '/usr/local/bin/agtermctl'")
+        #expect(cmd == "mkdir -p '/usr/local/bin' && ln -sf '/Apps/agterm.app/Contents/MacOS/agtermctl' '/usr/local/bin/rydloukactl'")
     }
 
     @Test func privilegedCommandQuotesSourceWithSpaces() {
         let cmd = CLIInstall.privilegedInstallCommand(source: "/My Apps/agterm.app/Contents/MacOS/agtermctl")
-        #expect(cmd.contains("ln -sf '/My Apps/agterm.app/Contents/MacOS/agtermctl' '/usr/local/bin/agtermctl'"))
+        #expect(cmd.contains("ln -sf '/My Apps/agterm.app/Contents/MacOS/agtermctl' '/usr/local/bin/rydloukactl'"))
     }
 }

@@ -23,8 +23,8 @@ public enum SkillInstall {
 
     /// The skill destination under an agent base dir. `base` is the dotted directory name (e.g.
     /// `.claude` or `.codex`), so the result is `<home>/<base>/skills/agterm`.
-    public static func skillDirectory(home: String, base: String) -> String {
-        home + "/" + base + "/skills/" + skillName
+    public static func skillDirectory(home: String, base: String, name: String = skillName) -> String {
+        home + "/" + base + "/skills/" + name
     }
 
     /// The install targets given which agent base dirs exist: each agent that is present (Claude Code
@@ -35,16 +35,17 @@ public enum SkillInstall {
     }
 
     /// Uses the resolved Codex root; `codexExists` describes that root, not the default directory.
-    public static func installTargets(home: String, claudeExists: Bool, codexExists: Bool, codexHome: String) -> [Target] {
+    public static func installTargets(home: String, claudeExists: Bool, codexExists: Bool, codexHome: String,
+                                      name: String = skillName) -> [Target] {
         var targets: [Target] = []
         if claudeExists {
-            targets.append(Target(agent: "Claude Code", skillDirectory: skillDirectory(home: home, base: ".claude")))
+            targets.append(Target(agent: "Claude Code", skillDirectory: skillDirectory(home: home, base: ".claude", name: name)))
         }
         if codexExists {
-            targets.append(Target(agent: "Codex", skillDirectory: codexHome + "/skills/" + skillName))
+            targets.append(Target(agent: "Codex", skillDirectory: codexHome + "/skills/" + name))
         }
         if targets.isEmpty {
-            targets.append(Target(agent: "Claude Code", skillDirectory: skillDirectory(home: home, base: ".claude")))
+            targets.append(Target(agent: "Claude Code", skillDirectory: skillDirectory(home: home, base: ".claude", name: name)))
         }
         return targets
     }
@@ -81,14 +82,16 @@ public enum SkillInstall {
     }
 
     /// `codexHome` selects an existing custom root; a missing root is reported and never falls back.
-    public static func install(source: URL, home: URL, codexHome: URL?) throws -> Report {
+    /// `branded` installs the fork's skill (`ForkBranding`); agterm-server leaves it off, because its host's CLI is `agtermctl`.
+    public static func install(source: URL, home: URL, codexHome: URL?, branded: Bool = false) throws -> Report {
+        let name = branded ? ForkBranding.skillName : skillName
         let fm = FileManager.default
         guard fm.fileExists(atPath: source.path) else { throw MissingSource() }
         let codexDirectory = codexHome ?? home.appendingPathComponent(".codex")
         let codexExists = fm.fileExists(atPath: codexDirectory.path)
         let targets = installTargets(home: home.path,
                                      claudeExists: fm.fileExists(atPath: home.path + "/.claude"),
-                                     codexExists: codexExists, codexHome: codexDirectory.path)
+                                     codexExists: codexExists, codexHome: codexDirectory.path, name: name)
         var report = Report()
         if codexHome != nil, !codexExists {
             report.skipped.append(Report.Skip(agent: "Codex", reason: "no \(codexDirectory.path) found"))
@@ -101,7 +104,7 @@ public enum SkillInstall {
             let directoryExists = (try? fm.attributesOfItem(atPath: destination.path)) != nil
             let existingSKILL = try? String(contentsOf: destination.appendingPathComponent("SKILL.md"), encoding: .utf8)
             guard mayOverwrite(directoryExists: directoryExists, existingSKILL: existingSKILL) else {
-                report.skipped.append(Report.Skip(agent: target.agent, reason: prefix + "a different '\(skillName)' skill is already there — left untouched"))
+                report.skipped.append(Report.Skip(agent: target.agent, reason: prefix + "a different '\(name)' skill is already there — left untouched"))
                 continue
             }
             do {
@@ -110,6 +113,7 @@ public enum SkillInstall {
                 try fm.createDirectory(at: skillsDir, withIntermediateDirectories: true)
                 try? fm.removeItem(at: destination)
                 try DirectoryCopy.copy(source, to: destination)
+                if branded { try ForkBranding.brandSkill(at: destination) }
                 report.installed.append(target)
             } catch {
                 report.skipped.append(Report.Skip(agent: target.agent, reason: prefix + error.localizedDescription))

@@ -22,7 +22,7 @@ enum CLIInstaller {
         switch install() {
         case .installed(let path):
             present(style: .informational, title: "Command Line Tool Installed",
-                    text: "agtermctl was linked into \(path). Open a new terminal and run “agtermctl --help”.")
+                    text: "\(CLIInstall.toolName) was linked into \(path). Open a new terminal and run “\(ForkBranding.cliName) --help”.")
         case .failed(let message):
             present(style: .warning, title: "Install Failed", text: message)
         case .cancelled:

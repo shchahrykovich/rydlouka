@@ -665,7 +665,7 @@ final class GhosttySurfaceView: NSView, PaneRoleMutableSurface {
         // extra environment for the spawned shell. each key/value is strdup'd into the `configCStrings`
         // lifetime; the structs pointing at them are retained in `envVars` — value types, so not strdup'able.
         envVars = []
-        for (key, value) in env {
+        for (key, value) in ForkBranding.withAliases(env) {
             guard let keyPtr = strdup(key), let valuePtr = strdup(value) else { continue }
             configCStrings.append(keyPtr)
             configCStrings.append(valuePtr)

@@ -9,8 +9,8 @@ public enum CLIInstall {
     /// default `/etc/paths`, so it's on every user's PATH out of the box (unlike `~/.local/bin`).
     public static let installDirectory = "/usr/local/bin"
 
-    /// The full symlink path an install creates.
-    public static var installPath: String { installDirectory + "/" + toolName }
+    /// The full symlink path an install creates, under the fork's name so it never replaces an agterm.app's link.
+    public static var installPath: String { installDirectory + "/" + ForkBranding.cliName }
 
     /// The shell command creating the symlink with elevated privileges, run via `osascript … with
     /// administrator privileges` when `installDirectory` isn't user-writable. Creates the directory first

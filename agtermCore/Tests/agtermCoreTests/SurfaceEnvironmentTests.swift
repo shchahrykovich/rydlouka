@@ -20,7 +20,7 @@ struct SurfaceEnvironmentTests {
         )
 
         for env in [sessionEnv, quickEnv] {
-            #expect(env["TERM_PROGRAM"] == "agterm")
+            #expect(env["TERM_PROGRAM"] == "rydlouka")
             #expect(env["TERM_PROGRAM_VERSION"] == "0.12.0")
         }
     }
@@ -40,11 +40,16 @@ struct SurfaceEnvironmentTests {
 
         #expect(env == [
             "AGTERM_ENABLED": "1",
+            "RYDLOUKA_ENABLED": "1",
             "AGTERM_SESSION_ID": "11111111-1111-1111-1111-111111111111",
+            "RYDLOUKA_SESSION_ID": "11111111-1111-1111-1111-111111111111",
             "AGTERM_WINDOW_ID": "22222222-2222-2222-2222-222222222222",
+            "RYDLOUKA_WINDOW_ID": "22222222-2222-2222-2222-222222222222",
             "AGTERM_WORKSPACE_ID": "33333333-3333-3333-3333-333333333333",
+            "RYDLOUKA_WORKSPACE_ID": "33333333-3333-3333-3333-333333333333",
             "AGTERM_SOCKET": "/tmp/agterm.sock",
-            "TERM_PROGRAM": "agterm",
+            "RYDLOUKA_SOCKET": "/tmp/agterm.sock",
+            "TERM_PROGRAM": "rydlouka",
             "TERM_PROGRAM_VERSION": "0.12.0",
         ])
     }
@@ -62,9 +67,12 @@ struct SurfaceEnvironmentTests {
 
         #expect(env == [
             "AGTERM_ENABLED": "1",
+            "RYDLOUKA_ENABLED": "1",
             "AGTERM_SESSION_ID": "11111111-1111-1111-1111-111111111111",
+            "RYDLOUKA_SESSION_ID": "11111111-1111-1111-1111-111111111111",
             "AGTERM_SOCKET": "/tmp/agterm.sock",
-            "TERM_PROGRAM": "agterm",
+            "RYDLOUKA_SOCKET": "/tmp/agterm.sock",
+            "TERM_PROGRAM": "rydlouka",
             "TERM_PROGRAM_VERSION": "0.12.0",
         ])
     }
@@ -109,11 +117,16 @@ struct SurfaceEnvironmentTests {
         #expect(env["AGTERM_PANE"] == nil)
         #expect(env == [
             "AGTERM_ENABLED": "1",
+            "RYDLOUKA_ENABLED": "1",
             "AGTERM_SESSION_ID": "11111111-1111-1111-1111-111111111111",
+            "RYDLOUKA_SESSION_ID": "11111111-1111-1111-1111-111111111111",
             "AGTERM_WINDOW_ID": "22222222-2222-2222-2222-222222222222",
+            "RYDLOUKA_WINDOW_ID": "22222222-2222-2222-2222-222222222222",
             "AGTERM_WORKSPACE_ID": "33333333-3333-3333-3333-333333333333",
+            "RYDLOUKA_WORKSPACE_ID": "33333333-3333-3333-3333-333333333333",
             "AGTERM_SOCKET": "/tmp/agterm.sock",
-            "TERM_PROGRAM": "agterm",
+            "RYDLOUKA_SOCKET": "/tmp/agterm.sock",
+            "TERM_PROGRAM": "rydlouka",
             "TERM_PROGRAM_VERSION": "0.12.0",
         ])
     }
@@ -162,8 +175,10 @@ struct SurfaceEnvironmentTests {
 
         #expect(env == [
             "AGTERM_ENABLED": "1",
+            "RYDLOUKA_ENABLED": "1",
             "AGTERM_SOCKET": "/tmp/agterm.sock",
-            "TERM_PROGRAM": "agterm",
+            "RYDLOUKA_SOCKET": "/tmp/agterm.sock",
+            "TERM_PROGRAM": "rydlouka",
             "TERM_PROGRAM_VERSION": "0.12.0",
         ])
         #expect(env["AGTERM_SESSION_ID"] == nil)

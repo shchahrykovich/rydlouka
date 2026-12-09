@@ -44,7 +44,7 @@ final class ServerPanes {
         self.catalogID = catalogID
         self.programVersion = programVersion
         baseEnvironment = environment.filter { key, _ in
-            !["AGTERM_", "ZMX_", "GHOSTTY_"].contains { key.hasPrefix($0) } && key != "TERMINFO"
+            !["AGTERM_", "RYDLOUKA_", "ZMX_", "GHOSTTY_"].contains { key.hasPrefix($0) } && key != "TERMINFO"
         }
     }
 
