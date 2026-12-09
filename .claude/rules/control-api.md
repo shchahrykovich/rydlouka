@@ -319,7 +319,8 @@ session, no phone has the pane open) both before and after the host's `paneQuiet
 Mac's hold admission count an attached Mac as viewing only through `view.report`: its tick reports the origin panes it
 shows while in use, repeated every `viewRefresh` and honored for `PresentationHub.viewLife`, since an attached Mac keeps
 every row's stream and daemon open.
-Delivery alone also waits on `PhonePush.away`: the host's own `macInUse` on a Mac, and on both hosts
+Delivery alone also waits on `PhonePush.away`: the host's own `macInUse` on a Mac (`MacActivity` with the
+`macIdleMinutes` setting, read on every check), and on both hosts
 `PresentationHub.viewerInUse`, the `inUse` a desktop viewer's `view.report` carries whatever it shows (repeated while
 true, sent false on the change, ignored from a phone). An alert held back that way is attempted again every `awayCheck`
 while its episode runs, rebuilding the target. Hold admission stays per pane: refusing a hold while the user works
@@ -451,7 +452,8 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   unset shell variable cannot turn into one. Addressing is `--pane-id` or `--pane left|right`, one required; an unresolved
   token is refused even beside `--pane`, unlike `session.restore`. Non-live and scratch panes are refused; a server
   window's row goes to its server as `RemoteOperation.restart`, and a row attached from another host to its origin
-  (Remote sessions), which then publishes the respawn as `ownerRespawned` does, through `publishRespawn`. It clears the pane's status, ask, HUD and pane overlay through `AppStore.clearPaneOwnedState`
+  (Remote sessions), which then publishes the respawn as `ownerRespawned` does, through `publishRespawn`. A confirmed receipt (`result.restart`) for a pane the window lays out ends with `leadRestartedPane`'s claiming
+  attach on both routes: the old attachment can still report leader, so its role proves nothing about the new shell. It clears the pane's status, ask, HUD and pane overlay through `AppStore.clearPaneOwnedState`
   and leaves `initialCommand` and restore pins alone. Control-native, with no menu item. It leaves the
   accept thread like `zmx.tree`, because the shell it starts calls this socket while the reply is pending.
 - Every daemon kill in `ZmxClient` hangs up the shell's FOREGROUND JOB, and nothing else. `zmx kill`
@@ -1212,7 +1214,8 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   A failed page (`HtmlOverlayWebView.loadFailed`) routes its keys itself: WebKit with no web content process claims
   every key equivalent and drops every key, and a document kept under the error is not what the user sees.
   Key equivalents go to the menu, which finds the stock Edit items disabled, a bare Esc and a focused `⌘.` go
-  straight to `onCancel`, and every other key is dropped with its release. The page stays the drag target and
+  straight to `onCancel`, and every other key is dropped with its release. A failed page matches `⌘.` by the
+  character produced with Command held and consumes `cancelOperation:` without closing. The page stays the drag target and
   refuses every drop, so none reaches the terminal behind it. The document gets no key, edit or drop, and neither
   cancel reaches the window's `cancelOperation:`.
 - A synthetic `a.click()` reaches the policy exactly like a real click (`.linkActivated`, button 0, no
@@ -2874,7 +2877,7 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
     agterm-server refuses `windows`; receipts stay on the window-scoped `catalog.op`.
   - Lead (`site/docs.html#remote-sessions-lead`): claimed on a user's open (`WindowLibrary.takeOpenClaim`), for rows
     the viewer creates, reopens or undoes (`RemoteOperation.claimedRows`) and for the new pane of a split it adds
-    (`claimSplitWhenShown`), never on reconnect or relaunch; a pane reported before its claim is reattached with it
+    (`claimSplitWhenShown`) and for a pane it restarts (`leadRestartedPane`), never on reconnect or relaunch; a pane reported before its claim is reattached with it
     (`ZmxLeadBook.claimOnReport`).
 - Under musl every `ServerProcess` spawn re-execs the server as `CleanExec`, which closes inherited
   descriptors in the single-threaded child: musl has no closefrom file action, and Foundation opens files
