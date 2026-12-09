@@ -17,7 +17,7 @@ cask "rydlouka" do
 
   app "Rydlouka.app"
   # not `agtermctl`: the agterm cask links that name, and the two would refuse each other
-  binary "#{appdir}/Rydlouka.app/Contents/MacOS/agtermctl", target: "rydlouka"
+  binary "#{appdir}/Rydlouka.app/Contents/MacOS/agtermctl", target: "rydloukactl"
 
   # The app is Developer ID signed, notarized and stapled. Gatekeeper still asks to confirm the first launch while
   # Homebrew's quarantine attribute is on the bundle, so it is removed from the staged copy, before the move to
