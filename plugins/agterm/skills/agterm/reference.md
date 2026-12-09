@@ -2177,7 +2177,7 @@ expect points to convert to columns without one.
 in the window's terminal area, or `terminal` to return to its sessions, and prints the view shown. A view takes
 the keyboard, so `session type` still reaches the hidden session but a user's keys do not. Selecting any session
 (`session select` included) returns to `terminal`. Same `--window` selector as `sidebar width`; refused by
-agterm-server. Read back from the tree's top-level `windowView`. The views are empty for now.
+agterm-server. Read back from the tree's top-level `windowView`. Usage is for the person at the screen; the other two are empty for now.
 
 ## notify
 

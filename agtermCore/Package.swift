@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "agtermCore", targets: ["agtermCore"]),
         .library(name: "AgtermResponsibility", targets: ["AgtermResponsibility"]),
+        .library(name: "ClaudeUsage", targets: ["ClaudeUsage"]),
         .executable(name: "agtermctl", targets: ["agtermctl"]),
         .executable(name: "agterm-server", targets: ["agterm-server"]),
     ],
@@ -18,6 +19,9 @@ let package = Package(
     targets: [
         .target(name: "agtermCore", dependencies: [.product(name: "TOMLDecoder", package: "TOMLDecoder")]),
         .target(name: "AgtermResponsibility"),
+        // Claude Code's transcripts, cost and limits. It depends on nothing here, so agtermCore stays agent-agnostic.
+        .target(name: "ClaudeUsage"),
+        .testTarget(name: "ClaudeUsageTests", dependencies: ["ClaudeUsage"]),
         .testTarget(name: "agtermCoreTests", dependencies: ["agtermCore"]),
         .target(
             name: "agtermctlKit",

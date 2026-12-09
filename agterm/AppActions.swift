@@ -59,6 +59,9 @@ final class AppActions {
     /// settingsModel is wired during app initialization, before commands are evaluated.
     var settingsModel: SettingsModel?
 
+    /// The Claude configurations, usage and limits; wired during app initialization like `settingsModel`.
+    var claudeUsage: ClaudeUsageModel?
+
     /// customCommandRunner runs the palette's custom commands; wired in the scene `.task`.
     var customCommandRunner: CustomCommandRunner?
 

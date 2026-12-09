@@ -11,6 +11,12 @@ extension WindowContentView {
                     .fill(chromeText.opacity(0.1))
                     .frame(height: 1)
                 HStack(spacing: 12) {
+                    if let usage = actions.claudeUsage {
+                        ClaudeLimitsBar(model: usage, showsHints: !chromeCovered) { configuration in
+                            usageNavigation.showLimits(of: configuration.id)
+                            store.setWindowView(.usage)
+                        }
+                    }
                     ForEach(StatusBarItem.items(at: .leading), id: \.self, content: statusBarItem)
                     Spacer(minLength: 0)
                     ForEach(StatusBarItem.items(at: .trailing), id: \.self, content: statusBarItem)
@@ -20,6 +26,7 @@ extension WindowContentView {
             }
             .font(.system(size: 11))
             .foregroundStyle(chromeText.opacity(0.75))
+            .terminalColorScheme()
             .accessibilityIdentifier("status-bar")
         }
     }

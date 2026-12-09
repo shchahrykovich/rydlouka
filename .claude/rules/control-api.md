@@ -336,6 +336,10 @@ server's own rule. `SocketClient` has no receive timeout and `runBlocking` waits
 `SessionWaitWatchdog` enforces `--timeout` from a timer that exits 124 even while a send is blocked; a
 deadline check in the poll loop alone cannot.
 
+Claude usage (the Usage page, the limits in the status bar, Settings > Claude) is for the person at the screen:
+it deliberately has no command, read-back or CLI, and the skill does not describe it.
+`window view usage` switches the page as for every window view and reports nothing about its content.
+
 `debug.appearance` is a private `Command` case, absent from the list above, used only by `AppearanceFlipUITests`.
 It accepts light/dark, sets `NSApp.appearance`, posts `.agtermSystemAppearanceChanged`, echoes the effective
 side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provide no CLI or skill entry.

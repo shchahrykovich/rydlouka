@@ -5,18 +5,20 @@ import SwiftUI
 
 private let logger = Logger(subsystem: "com.umputun.agterm", category: "SettingsView")
 
-/// The Settings window (Cmd+,): seven tabs — General (mouse, sessions, ghostty config), Appearance
+/// The Settings window (Cmd+,): eight tabs — General (mouse, sessions, ghostty config), Appearance
 /// (font/theme/cursor + window translucency + mute), Interface (per-element title-bar and sidebar chrome
 /// visibility), Notifications (banner / badge / attention toggles), Agent Status (sidebar glyph colors and
-/// shapes + blocked sound + auto-follow), Key Mapping (config directory + keymap diagnostics + Reload), and
-/// Phones (the phone keys in `~/.ssh/authorized_keys`).
+/// shapes + blocked sound + auto-follow), Claude (the Claude Code configurations), Key Mapping (config directory +
+/// keymap diagnostics + Reload), and Phones (the phone keys in `~/.ssh/authorized_keys`).
 /// Throughout, a control's binding maps its DEFAULT value back to nil so `settings.json` stays minimal.
 struct SettingsView: View {
     let model: SettingsModel
+    let claude: ClaudeUsageModel
+    let actions: AppActions
 
     /// Identifies each tab. The explicit selection binding keeps the window opening on General: without it
     /// SwiftUI's Settings scene persists the last tab to `selectedTabIndex` in defaults and restores it.
-    private enum Tab: Hashable { case general, appearance, interface, notifications, agentStatus, keyMapping, phones }
+    private enum Tab: Hashable { case general, appearance, interface, notifications, agentStatus, claude, keyMapping, phones }
     @State private var selection: Tab = .general
 
     var body: some View {
@@ -36,6 +38,9 @@ struct SettingsView: View {
             AgentStatusSettingsView(model: model)
                 .tabItem { Label("Agent Status", systemImage: "smallcircle.filled.circle") }
                 .tag(Tab.agentStatus)
+            ClaudeSettingsView(model: claude, actions: actions)
+                .tabItem { Label("Claude", systemImage: "sparkle") }
+                .tag(Tab.claude)
             KeyMappingSettingsView(model: model)
                 .tabItem { Label("Key Mapping", systemImage: "keyboard") }
                 .tag(Tab.keyMapping)
@@ -43,7 +48,12 @@ struct SettingsView: View {
                 .tabItem { Label("Phones", systemImage: "iphone") }
                 .tag(Tab.phones)
         }
-        .frame(width: 540, height: 770)
+        .frame(width: 620, height: 770)
+        .onChange(of: claude.opensSettingsTab, initial: true) { _, opens in
+            guard opens else { return }
+            selection = .claude
+            claude.opensSettingsTab = false
+        }
         // without this a process-launch reopen (see agtermApp's FB11763863 workaround) resurrects a stale
         // Settings window on its last tab, stealing key focus from the real launch window.
         .background(NonRestorableWindow())

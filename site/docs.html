@@ -248,6 +248,7 @@
             <a href="#status" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Agent status</a>
             <div style="height: 16px"></div>
             <span style="color: #949dac; font-size: 11px; letter-spacing: 0.12em; padding: 4px 12px">HELP</span>
+            <a href="#claude" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Claude usage</a>
             <a href="#restore" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Restore &amp; persistence</a>
             <a href="#troubleshooting" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9"
               >Troubleshooting</a
@@ -800,7 +801,7 @@ Back and Forward after the sidebar toggle, both available after a step back.
 </figure>
 <p><strong>Dock menu.</strong> Right-clicking agterm's Dock icon offers New Session, New Window, Quick Terminal, Dashboard, recent sessions and sessions needing attention, all for the last-active window. They stay with that window even if another one comes forward while the menu is open. New Window belongs to no window and is always available.</p>
 <p><strong>Menu bar icon.</strong> A shovel in the macOS menu bar opens the same menu. It shows a dot while a session in any open window is blocked or completed. Turn it off with <strong>Menu bar icon</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
-<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. The views are empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
+<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. <strong>Usage</strong> shows <a href="#claude">what Claude Code costs</a>; the other two are empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <p id="status-bar"><strong>Status bar.</strong> A bar along the bottom of the window, under the sidebar and the terminals, shows the number of sessions and companions in the window. Turn it off with <strong>Status bar</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <h3 id="navigation-close">Where you land after a close</h3>
 <p>Closing the session you are in returns you to the session you most recently worked in, not to the row next to it.</p>
@@ -1339,6 +1340,8 @@ The Interface tab: title-bar and sidebar controls. A toggle for a button shows t
 <p>Banners, the unseen-count badge, the Dock icon bounce (off, once, or until focused), the notification sound (None by default), the title-bar attention indicator, and <strong>Badge reset</strong>: when typing in a session clears its badge (on the first key, on Enter, or never). See <a href="#notifications">Notifications</a>.</p>
 <h3 id="settings-agent-status">Agent Status</h3>
 <p>Status glyph colors and shapes, the blocked-session sound, and <strong>Status reset</strong>: when typing into a blocked or completed session clears its glyph (on the first key, on Enter, or never). Navigation settings choose whether attention navigation also stops on active sessions and whether it crosses windows, and an idle time after which agterm moves to a blocked session. <strong>Reset to defaults</strong> restores the colors, shapes, sound and status reset. See <a href="#status">Agent status</a>.</p>
+<h3 id="settings-claude">Claude</h3>
+<p>The Claude Code configurations and the one a new Claude session uses. See <a href="#claude-configurations">Configurations</a>.</p>
 <h3 id="settings-key-mapping">Key Mapping</h3>
 <p>The folder holding <code>keymap.conf</code>, a list of parse errors, and a reload button (<a href="#keymap">Custom commands &amp; keys</a>).</p>
 <p><strong>Layout in agterm</strong> (off by default) picks one of the keyboard layouts enabled in macOS and selects it when focus enters agterm, including overlays, pickers, dialogs and rename fields. Your earlier layout returns when you move to another app. <strong>Mode</strong> decides what happens when you switch layouts inside agterm: <em>Lock</em> (the default) undoes the switch at once; <em>Switch on focus</em> keeps it until you leave agterm, and the next return selects the chosen layout again. A crash or force quit leaves the current layout selected.</p>
@@ -2761,6 +2764,44 @@ type = &quot;command&quot;
 command = &quot;&#39;/Users/you/.config/agterm/agent-status/agterm-codex-status.sh&#39; stop&quot;
 timeout = 5</code></pre>
 <p>The adapter script is already in place: the installer copies it to <code>~/.config/agterm/agent-status/</code> on every run, whether or not the config merge succeeded. Once the blocks are added, run <code>/hooks</code> in Codex and approve them. For a file that is not valid TOML, fixing it and running the installer again is easier: it merges the blocks for you.</p>
+</section>
+
+          <!-- CLAUDE -->
+          <section id="claude" class="doc-v2" style="scroll-margin-top: 88px; padding-top: 56px">
+<h2>Claude usage</h2>
+<p>agterm reads the files Claude Code keeps on this Mac and shows what your sessions cost, what used the money, and how much of your limits is left. It shows nothing until a Claude Code folder exists. Sessions on another Mac or on a server are not counted.</p>
+<h3 id="claude-limits">Limits in the status bar</h3>
+<p>The left end of the status bar shows two numbers for each configuration, as in <code>Default 33%/68%</code>: how much of today's part and how much of the week's limit is used. Today's part is what was left of the week this morning, divided by the days that remain. A number turns orange from 90%.</p>
+<ul>
+<li>Point at a configuration to see how much is left for today and when the week starts again.</li>
+<li>Click it to open its limits in <strong>Usage</strong>.</li>
+<li>The round arrow reads the limits now. Otherwise agterm asks Claude Code for them every 10 minutes while a window is visible. Asking uses no tokens.</li>
+</ul>
+<p>Claude Code gives only a percentage. agterm estimates the dollars, and today's part, from the cost of your sessions on this Mac, so use of the same account elsewhere makes them less exact.</p>
+<h3 id="claude-usage">The Usage view</h3>
+<p><strong>Usage</strong> in the <a href="#sidebar-menu">sidebar menu</a> has three tabs. The menus at the right choose the period, <strong>Today</strong> at first, and the configuration.</p>
+<table>
+<thead><tr><th>Tab</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td><strong>Sessions</strong></td><td>the sessions of the period in a table. Click a column title to sort by it, and again to turn the order around. The search field looks in the title, folder, branch and session ID. A dot marks an open session: orange waits for you, white works, dim is idle.</td></tr>
+<tr><td><strong>Tools</strong></td><td>what each built-in tool and MCP server cost. Click one for the projects and the costliest calls.</td></tr>
+<tr><td><strong>Limits</strong></td><td>today, the week day by day, the other limits of your plan, and Claude Code's own tips.</td></tr>
+</tbody>
+</table>
+<p>A cost is what the same model calls cost at API prices, not what a subscription charges.</p>
+<p>Click a session to open it. <strong>Summary</strong> says how to spend less and where the money went, <strong>Timeline</strong> shows prompts, model calls, tools and subagents over time, <strong>Context</strong> shows what filled the context window, and <strong>Transcript</strong> is the conversation. The button at the top goes to the session's pane when it runs in agterm. For a closed session it is <strong>Resume</strong>, which opens it again in a new session. The menu beside it copies the summary for an agent, the resume command or the session ID. Esc goes back one step.</p>
+<h3 id="claude-new">New Claude session</h3>
+<p><strong>File ▸ New Claude Session</strong>, also in the sidebar's New Session menu, opens a session that runs <code>claude</code> from your login shell. <strong>New Claude Session With</strong> starts one with another configuration. These items are greyed out in a window that shows another computer's sessions. With <a href="#restore-rerun">Re-run commands</a> a restart starts the same configuration again.</p>
+<h3 id="claude-configurations">Configurations</h3>
+<p>A configuration is a Claude Code folder with its own login, settings, skills and limits. <strong>Default</strong> is <code>~/.claude</code>; any other one runs with <code>CLAUDE_CONFIG_DIR</code> set to its folder. <strong>Settings ▸ Claude</strong> lists them:</p>
+<ul>
+<li><strong>Add Configuration…</strong> takes a folder you already have or creates a new one. A new folder can get copies of Default's settings, <code>CLAUDE.md</code>, and skills, agents and commands. The login and past sessions are never copied.</li>
+<li><strong>Log In…</strong> opens a session in which Claude Code asks you to log in.</li>
+<li><strong>Claude command</strong> and <strong>Arguments</strong> set the program and what is added to each start, such as <code>--model opus</code>.</li>
+<li><strong>Show limits in the status bar</strong> and <strong>Count its sessions in Usage</strong> turn the two places off for one configuration.</li>
+<li><strong>New Claude session uses</strong> picks the configuration of <strong>New Claude Session</strong>.</li>
+<li><strong>Remove from List</strong> leaves the folder and its sessions on disk. Default stays in the list.</li>
+</ul>
 </section>
 
           <!-- RESTORE -->

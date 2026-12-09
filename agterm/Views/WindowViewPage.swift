@@ -4,13 +4,49 @@ import SwiftUI
 /// A sidebar menu view drawn over the terminal area, opaque so nothing of the deck shows through. It holds
 /// keyboard focus while shown, so typing never reaches the session behind it; Esc returns to the terminal.
 /// `keyboardFree` is false while a palette or picker owns the keyboard, and focus comes back when it ends.
-struct WindowViewPage: View {
+struct WindowViewPage<Content: View>: View {
     let view: WindowView
     let chromeText: Color
     let terminalColor: Color
     let keyboardFree: Bool
     let onClose: () -> Void
+    @ViewBuilder let content: Content
     @FocusState private var focused: Bool
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .foregroundStyle(chromeText)
+            .background(terminalColor)
+            .terminalColorScheme()
+            .contentShape(Rectangle())
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onKeyPress(.escape) {
+                onClose()
+                return .handled
+            }
+            .onAppear { focused = keyboardFree }
+            .onChange(of: keyboardFree) { _, free in
+                if free { focused = true }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("window-view-\(view.rawValue)")
+    }
+}
+
+extension View {
+    /// Draws system controls for the terminal theme. The theme can be dark while macOS is light, and a placeholder,
+    /// a spinner or a disabled button would then be dark on dark.
+    func terminalColorScheme() -> some View {
+        environment(\.colorScheme, GhosttyApp.shared.terminalThemeIsDark ? .dark : .light)
+    }
+}
+
+/// A view with nothing in it yet.
+struct EmptyWindowView: View {
+    let view: WindowView
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -19,28 +55,17 @@ struct WindowViewPage: View {
                 .padding(.horizontal, 24)
                 .frame(height: 52)
                 .accessibilityAddTraits(.isHeader)
-            Rectangle()
-                .fill(chromeText.opacity(0.1))
-                .frame(height: 1)
+            PageLine()
             Text("Nothing here yet")
-                .foregroundStyle(chromeText.opacity(0.5))
+                .opacity(0.5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .foregroundStyle(chromeText)
-        .background(terminalColor)
-        .contentShape(Rectangle())
-        .focusable()
-        .focusEffectDisabled()
-        .focused($focused)
-        .onKeyPress(.escape) {
-            onClose()
-            return .handled
-        }
-        .onAppear { focused = keyboardFree }
-        .onChange(of: keyboardFree) { _, free in
-            if free { focused = true }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("window-view-\(view.rawValue)")
+    }
+}
+
+/// The line under the header of a window view.
+struct PageLine: View {
+    var body: some View {
+        Rectangle().opacity(0.1).frame(height: 1)
     }
 }

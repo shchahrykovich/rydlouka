@@ -215,6 +215,8 @@ targets:
       - package: agtermCore
       - package: agtermCore
         product: AgtermResponsibility
+      - package: agtermCore
+        product: ClaudeUsage
       - package: Sparkle
       - sdk: AppKit.framework
       # libghostty calls Text Input Source Services (TISCopyCurrentKeyboard…)

@@ -81,6 +81,28 @@ final class AppDelegateCaptureTests: XCTestCase {
         XCTAssertEqual(healthy.foregroundCommand, ["/bin/sleep", "602"])
     }
 
+    func testALivePaneStillInItsCreationCommandKeepsThatCommandInsteadOfItsProgram() throws {
+        let state = FileManager.default.temporaryDirectory
+            .appendingPathComponent("agterm-creation-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let daemons = LiveDaemons(stateDirectory: state)
+        defer {
+            daemons.stop()
+            try? FileManager.default.removeItem(at: state)
+        }
+        let session = liveSession(paneID: UUID())
+        session.initialCommand = "exec env FOLDER=work /bin/sleep 603"
+        try daemons.start(paneID: session.paneIdentity, command: ["/usr/bin/env", "FOLDER=work", "/bin/sleep", "603"])
+        let lookup = ZmxDaemonForeground.socket(directory: daemons.socketDirectory)
+        try daemons.waitForCommands(of: [session], lookup: lookup)
+
+        let count = AppDelegate.captureForegroundCommands(sessions: [session], zmxForeground: lookup)
+
+        // `/bin/sleep 603` alone would replace the creation command at the next launch and lose FOLDER
+        XCTAssertEqual(count, 0)
+        XCTAssertNil(session.foregroundCommand)
+    }
+
     func testHiddenNonLiveSplitStaysNilWhileShownNonLivePanesKeepTheOldPath() {
         let hidden = Session(initialCwd: "/tmp")
         hidden.splitSurface = GhosttySurfaceView(workingDirectory: "/tmp")

@@ -625,6 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let pendingSplit = preserveUnconsumedPending ? session.pendingSplitForegroundCommand : nil
             if let view = session.surface as? GhosttySurfaceView {
                 let read = timeRemaining() && (!view.backedByZmx || zmxForeground != nil)
+                    && !(session.initialCommand != nil && ForegroundProcess.isCreationProgram(of: view, zmxForeground: zmxForeground))
                     ? commandReader(view, shellBasename, zmxForeground) : nil
                 if read != nil { captured += 1 }
                 session.foregroundCommand = read ?? pending
@@ -634,6 +635,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let split = session.splitSurface as? GhosttySurfaceView,
                session.isSplit || split.backedByZmx {
                 let read = timeRemaining() && (!split.backedByZmx || zmxForeground != nil)
+                    && !(session.splitInitialCommand != nil && ForegroundProcess.isCreationProgram(of: split, zmxForeground: zmxForeground))
                     ? commandReader(split, shellBasename, zmxForeground) : nil
                 if read != nil { captured += 1 }
                 session.splitForegroundCommand = read ?? pendingSplit

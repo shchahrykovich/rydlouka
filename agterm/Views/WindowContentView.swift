@@ -84,6 +84,8 @@ struct WindowContentView: View {
     /// The title-bar / sidebar-footer chrome the user hid in Settings ▸ Interface, read by `shows(_:)`.
     @State var hiddenInterfaceElements: Set<InterfaceElement> = WindowContentView.resolvedHiddenInterfaceElements()
     @State var sidebarFontSize: CGFloat = GhosttyApp.shared.sidebarFontSize
+    /// The place in Usage, kept while another view of the window is shown.
+    @State var usageNavigation = UsageNavigation()
     /// Whether the recent-sessions popover (the mouse form of the Ctrl-Tab switcher) is shown, anchored on
     /// the title-bar clock button. Non-private so `+RecentSessions`'s button/rows can toggle it.
     @State var recentSessionsShown = false
@@ -444,8 +446,20 @@ struct WindowContentView: View {
         if terminalZoom.target == nil, store.windowView != .terminal {
             WindowViewPage(view: store.windowView, chromeText: chromeText, terminalColor: terminalColor,
                            keyboardFree: palette.mode == nil && !pick.modalPending,
-                           onClose: { store.setWindowView(.terminal) })
+                           onClose: closeWindowView) {
+                if store.windowView == .usage, let usage = actions.claudeUsage {
+                    UsagePage(model: usage, navigation: usageNavigation, actions: actions)
+                } else {
+                    EmptyWindowView(view: store.windowView)
+                }
+            }
         }
+    }
+
+    /// Esc goes back one step: from an opened session or tool to its list, and from there to the terminal.
+    private func closeWindowView() {
+        if store.windowView == .usage, usageNavigation.goBack() { return }
+        store.setWindowView(.terminal)
     }
 
     @ViewBuilder private var remoteConnectionLayer: some View {
@@ -766,6 +780,8 @@ struct WindowContentView: View {
                     Button("New Session") { actions.newSession() }
                     Button("Open Directory…") { actions.openDirectory() }
                         .disabled(store.isRemoteWindow)
+                    Divider()
+                    NewClaudeSessionMenu(actions: actions)
                 } label: {
                     Image(systemName: InterfaceElement.newSession.symbolName!)
                         .frame(width: 24, height: 22)

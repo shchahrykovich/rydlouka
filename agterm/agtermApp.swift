@@ -20,6 +20,7 @@ struct agtermApp: App {
     @State private var undoCloseShortcut: UndoCloseShortcut
     @State private var globalHotkey: GlobalHotkey
     @State var settingsModel: SettingsModel
+    @State var claudeUsage: ClaudeUsageModel
     @State private var hookController: HookController
     @State private var controlServer: ControlServer
     @State var liveReset: LiveResetCoordinator
@@ -131,6 +132,9 @@ struct agtermApp: App {
         // here, not in the scene `.task`: the menu's first evaluation reads remotes through it, and a later
         // assignment invalidates nothing, leaving File ▸ Attach Remote disabled until an unrelated rebuild.
         actions.settingsModel = settingsModel
+        let claudeUsage = ClaudeUsageModel.live(state: stateDirectory)
+        _claudeUsage = State(initialValue: claudeUsage)
+        actions.claudeUsage = claudeUsage
         captureOnExit = AppDelegate.makeExitCapture(
             settingsModel: settingsModel, zmxForeground: restored.daemonForeground)
         welcomeDue = FirstRunWelcome.isDue(welcomeShown: settingsModel.settings.welcomeShown,
@@ -377,6 +381,7 @@ struct agtermApp: App {
                         wakeObserver.start()
                         linkObserver.start()
                         linkObserver.watchPath()
+                        claudeUsage.start()
                         // last: a modal here blocks the rest of the task, and the window behind it should be
                         // fully wired before it opens. `presentOnce` latches, so the per-window .task is safe.
                         if welcomeDue { WelcomeAlert.presentOnce(settingsModel: settingsModel) }
@@ -390,7 +395,7 @@ struct agtermApp: App {
         .commands { appCommands }
 
         Settings {
-            SettingsView(model: settingsModel)
+            SettingsView(model: settingsModel, claude: claudeUsage, actions: actions)
         }
     }
 

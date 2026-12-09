@@ -33,6 +33,15 @@ enum ForegroundProcess {
         return command
     }
 
+    /// Whether a Live pane still runs the program its creation command became: the leader of the daemon's pty
+    /// session. Its argv alone would drop what the command set up, such as a variable, so the command is kept
+    /// instead. Outside Live that leader is `login`, which `command` cannot read either.
+    @MainActor
+    static func isCreationProgram(of view: GhosttySurfaceView, zmxForeground: ZmxDaemonForeground?) -> Bool {
+        guard view.backedByZmx, let pid = view.zmxSessionName.flatMap({ zmxForeground?.foregroundPID($0) }) else { return false }
+        return getsid(pid) == pid
+    }
+
     /// The pane's foreground state for the `tree` read-side: as `command`, plus a descent into the
     /// process group when the leader's argv is unreadable, and it KEEPS the shell case that `command`
     /// discards, so the tree can name the shell holding the foreground. Nil means unreadable.
@@ -117,6 +126,11 @@ enum ForegroundProcess {
     /// what a process owned by another user (setuid `login`, `sudo`) returns.
     static func procArgs(pid: pid_t) -> [String]? {
         procArgsBlob(pid: pid).flatMap(CommandRestore.parseProcArgs)
+    }
+
+    /// The environment `pid` started with; nil for a process of another user.
+    static func environment(of pid: pid_t) -> [String: String]? {
+        procArgsBlob(pid: pid).flatMap(CommandRestore.parseProcEnvironment)
     }
 
     private static func procArgsBlob(pid: pid_t) -> Data? {
