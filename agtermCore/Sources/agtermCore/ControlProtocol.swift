@@ -108,6 +108,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case windowGo = "window.go"
     case windowClose = "window.close"
     case windowRename = "window.rename"
+    case windowView = "window.view"
     case windowDelete = "window.delete"
     case windowResize = "window.resize"
     case windowMove = "window.move"

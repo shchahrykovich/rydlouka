@@ -7,8 +7,27 @@ struct Window: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Window commands.",
         subcommands: [New.self, List.self, Select.self, Go.self, Close.self, Rename.self, Delete.self, Resize.self,
-                      Move.self, Zoom.self, Fullscreen.self, Minimize.self, Remote.self]
+                      Move.self, Zoom.self, Fullscreen.self, Minimize.self, View.self, Remote.self]
     )
+
+    /// `agtermctl window view <view> [--window W]`: what the terminal area shows; `terminal` returns to the
+    /// sessions. Prints the view now shown.
+    struct View: RequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Show a sidebar menu view in a window, or 'terminal' to return to its sessions.")
+        @Argument(help: "terminal, automations, usage, or router.") var view: String
+        @OptionGroup var options: ClientOptions
+
+        func validate() throws {
+            guard WindowView(rawValue: view) != nil else {
+                throw ValidationError("view must be one of: \(WindowView.allCases.map(\.rawValue).joined(separator: ", "))")
+            }
+        }
+
+        func makeRequest() throws -> ControlRequest {
+            ControlRequest(cmd: .windowView, args: options.withWindow(ControlArgs(mode: view)))
+        }
+    }
 
     struct New: RequestCommand {
         static let configuration = CommandConfiguration(abstract: "Create and open a window.")

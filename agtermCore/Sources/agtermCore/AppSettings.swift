@@ -162,6 +162,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     case customCommands
     case updates
     case menuBarIcon
+    case statusBar
     // sidebar
     case newWorkspace
     case newSession
@@ -172,6 +173,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     case sessionIcons
     case workspaceChevrons
     case sessionProgress
+    case sidebarMenu
 
     /// Which chrome surface the element belongs to — the Settings tab groups the toggles by this.
     public enum Section: Sendable { case titleBar, sidebar }
@@ -180,7 +182,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     public var section: Section {
         switch self {
         case .newWorkspace, .newSession, .flaggedView, .focusFilter, .workspaceAddSession, .workspaceIcons, .sessionIcons,
-             .workspaceChevrons, .sessionProgress:
+             .workspaceChevrons, .sessionProgress, .sidebarMenu:
             return .sidebar
         default: return .titleBar
         }
@@ -210,6 +212,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .customCommands: return "Custom commands"
         case .updates: return "Update available"
         case .menuBarIcon: return "Menu bar icon"
+        case .statusBar: return "Status bar"
         case .newWorkspace: return "New workspace"
         case .newSession: return "New session"
         case .flaggedView: return "Flagged view"
@@ -219,6 +222,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .workspaceIcons: return "Workspace icons"
         case .workspaceChevrons: return "Workspace chevrons"
         case .sessionProgress: return "Session progress"
+        case .sidebarMenu: return "Sidebar menu"
         }
     }
 
@@ -241,6 +245,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .customCommands: return "Title-bar button listing the custom commands from keymap.conf"
         case .updates: return "Title-bar arrow that appears while a new version is waiting to install"
         case .menuBarIcon: return "\(AppIdentity.displayName) icon in the macOS menu bar with the Dock menu, dotted while a session needs attention"
+        case .statusBar: return "Bar along the window's bottom edge with status items such as the session count"
         case .newWorkspace: return "Sidebar footer button that adds a workspace"
         case .newSession: return "Sidebar footer button that adds a session"
         case .flaggedView: return "Sidebar footer button that switches between all sessions and the flagged ones"
@@ -250,6 +255,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .sessionIcons: return "The icon before a session's name. Hiding it also hides the split, flag, remote and tint marks"
         case .workspaceChevrons: return "The fold triangle on workspace rows. Hiding it moves every row left"
         case .sessionProgress: return "A thin bar under a session's name while its program reports progress"
+        case .sidebarMenu: return "Search and the Automations, Usage and Router views at the top of the sidebar"
         }
     }
 
@@ -276,6 +282,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .customCommands: return "ellipsis.circle"
         case .updates: return "arrow.down.circle.fill"
         case .menuBarIcon: return "menubar.rectangle"
+        case .statusBar: return "dock.rectangle"
         case .newWorkspace: return "rectangle.stack.badge.plus"
         case .newSession: return "plus.rectangle"
         case .flaggedView: return "flag"
@@ -285,6 +292,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .workspaceIcons: return "square.grid.2x2"
         case .workspaceChevrons: return "chevron.right"
         case .sessionProgress: return "rectangle.bottomthird.inset.filled"
+        case .sidebarMenu: return "magnifyingglass"
         }
     }
 

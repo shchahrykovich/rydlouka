@@ -132,7 +132,8 @@ the read side of `browser links`), `sidebarFlaggedLayout` (`flat`, `plain` or `t
 the read side of `sidebar flagged-layout`), `sidebarDensity` (`default` or `compact`, app-wide — the read side of
 `sidebar density`), `flaggedOrder` (the window's flagged session ids in the flat list's
 saved order — the read side of `session flag move`, omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in
-points — the read side of `sidebar width`, on `tree` only), `workspaceFilter`, `quickVisible` (whether the
+points — the read side of `sidebar width`, on `tree` only), `windowView` (`terminal` or the sidebar menu view the
+window shows — the read side of `window view`), `workspaceFilter`, `quickVisible` (whether the
 quick terminal is shown — the read side of the write-only `quick` command; app-level, so every window
 reports the same value), `zoomedSurface`, the four `dashboard*` fields, `pickPending`, `askPending` (GUI asks only), and `app` (the
 serving app's `version`, plus `commit` when the build recorded one — the same value `agtermctl version`
@@ -734,7 +735,9 @@ shorter rows and a smaller indent; app-wide, no `--window`, echoes the result; r
 `sidebar expand [--window W]` (expand every workspace) ·
 `sidebar collapse [--window W]` (collapse all workspaces except the active one, which stays expanded) ·
 `sidebar width <points> [--window W]` (move the divider, clamped to 160...560pt; prints the stored width
-and reads back from the tree's top-level `sidebarWidth`).
+and reads back from the tree's top-level `sidebarWidth`) ·
+`window view <terminal|automations|usage|router> [--window W]` (show a sidebar menu view over the terminal area, or
+return to the sessions; read back from `windowView`).
 Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width` default to the frontmost but take a
 `--window` selector to target any open window.
 

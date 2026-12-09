@@ -213,6 +213,7 @@ extension AppActions {
     func focusActiveSession(attempt: Int = 0) {
         if terminalZoomActive { return }
         if dashboardActive { return }
+        if store.map({ $0.windowView != .terminal }) == true { return }
         if renamePending { return }
         // never grab terminal focus while a palette is open — it owns the keyboard. this also kills the retry
         // loop the instant a palette (re)opens, so the "Select Theme…" launcher (which closes the action

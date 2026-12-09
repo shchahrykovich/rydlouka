@@ -845,6 +845,14 @@ struct AppSettingsTests {
         #expect(InterfaceElement.menuBarIcon.displayName == "Menu bar icon")
     }
 
+    @Test func theStatusBarIsShownByDefaultAndCanBeHidden() {
+        #expect(!InterfaceElement.statusBar.hiddenByDefault)
+        #expect(!AppSettings().isInterfaceElementHidden(.statusBar))
+        #expect(AppSettings(hiddenInterfaceElements: ["statusBar"]).isInterfaceElementHidden(.statusBar))
+        #expect(InterfaceElement.statusBar.displayName == "Status bar")
+        #expect(InterfaceElement.settingsOrder(in: .titleBar).last == .statusBar)
+    }
+
     @Test func remoteHostIsADistinctTitleBarInterfaceElement() {
         #expect(InterfaceElement.remoteHost.section == .titleBar)
         #expect(InterfaceElement.remoteHost.displayName == "Remote host")
@@ -997,7 +1005,7 @@ struct AppSettingsTests {
         let sidebar = InterfaceElement.allCases.filter { $0.section == .sidebar }
         #expect(titleBar.count + sidebar.count == InterfaceElement.allCases.count)
         #expect(sidebar == [.newWorkspace, .newSession, .flaggedView, .focusFilter, .workspaceAddSession, .workspaceIcons, .sessionIcons,
-                            .workspaceChevrons, .sessionProgress])
+                            .workspaceChevrons, .sessionProgress, .sidebarMenu])
         #expect(!titleBar.isEmpty)
     }
 

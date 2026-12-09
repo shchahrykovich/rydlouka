@@ -109,8 +109,8 @@ paths:
   `com_apple_SwiftUI_Settings_selectedTabIndex` persistence. General holds Mouse and Sessions; the
   global-Ghostty-config toggle and its hint close Sessions, since a third section made the tab scroll.
   Appearance holds Terminal and Window. Interface groups `InterfaceElement`s two per row, the Multiple Windows
-  toggle filling the half-cell the Sidebar section's odd element count leaves, so an even count needs a new home
-  for it; the Session info picker (`sessionInfoDisplay`, owned by [[sidebar]]) takes the section's last row.
+  toggle filling the half-cell an odd Sidebar element count leaves and otherwise sharing the last row with the
+  Session info picker (`sessionInfoDisplay`, owned by [[sidebar]]), which takes that row alone at an odd count.
   The tab is full at 540x770: the quick terminal's panel size moved to General's Sessions section to make room
   for `backForward`; the tab must still fit without scrolling (`testInterfaceTabFitsWithTheHiddenByDefaultToggles`).
   Notifications holds banner/badge/badge reset/attention/bounce/sound. Agent Status holds colors/shapes, sound,
@@ -287,11 +287,13 @@ paths:
 - `hiddenInterfaceElements` stores raw names and preserves unknown values while toggling known ones; empty
   maps nil. Titlebar cases are `sidebarToggle`, `backForward`, `workspaceName`, `sessionName`, `windowName`, `remoteHost`,
   `sessionContext`, `recentSessions`, `scratch`, `split`, `dashboard`, `quickTerminal`, `customCommands`,
-  `overlayToggle`, `updates`, and `menuBarIcon`, which is the menu bar status item, listed under Title Bar
-  because it fills that section's odd half-cell and the tab has no room for another section header;
+  `overlayToggle`, `updates`, `menuBarIcon`, the menu bar status item, and `statusBar`, the window's bottom
+  bar (`StatusBarItem` owns its items); the last two are listed under Title Bar because the tab has no room for
+  another section header;
   sidebar cases are `newWorkspace`, `newSession`, `flaggedView`, `focusFilter`, and row-level
-  `workspaceAddSession`, `workspaceIcons`, `sessionIcons`, `workspaceChevrons` ([[sidebar]] owns its layout) and
-  `sessionProgress`, which hides only the row's progress bar ([[control-api]] Progress).
+  `workspaceAddSession`, `workspaceIcons`, `sessionIcons`, `workspaceChevrons` ([[sidebar]] owns its layout),
+  `sessionProgress`, which hides only the row's progress bar ([[control-api]] Progress), and `sidebarMenu`, the
+  Search row and `WindowView.menuViews` rows above the outline.
   The two icon toggles show the glyph their rows
   draw, so they share it with `focusFilter` and `quickTerminal`.
   A `hiddenByDefault` case (`backForward`, `workspaceName`, `customCommands` and `overlayToggle`) is governed by

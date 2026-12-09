@@ -93,7 +93,7 @@ extension WindowContentView {
         let fullOverlay = session.fullOverlayVisible
         // while zoomed OR the dashboard is open (mutually exclusive) the deck stays mounted only to realize
         // surfaces: no focus, no drag targets, no focusable controls behind the full-window modal layer.
-        let deckInteractive = terminalZoom.target == nil && !dashboard.isOpen
+        let deckInteractive = terminalZoom.target == nil && !dashboard.isOpen && store.windowView == .terminal
         // the scratch is full-coverage too, so it hides the panes like a FULL overlay does. False for a
         // FLOATING overlay, whose opening must leave the shape alone.
         let hideForOverlay = fullOverlay || session.scratchActive

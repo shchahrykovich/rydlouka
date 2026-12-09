@@ -872,6 +872,10 @@ public struct ControlTree: Codable, Sendable, Equatable {
     /// older app.
     public let canGoBack: Bool?
     public let canGoForward: Bool?
+    /// What the projected window's terminal area shows, `WindowView.rawValue` (`terminal` | `automations` |
+    /// `usage` | `router`). LIVE and `tree`-only like `sidebarMode`; the read side of `window.view`. nil from
+    /// agterm-server, which has no window, and from an older app.
+    public var windowView: String?
 
     public init(workspaces: [ControlWorkspaceNode], idleMs: Int? = nil, autoFollowMs: Int? = nil,
                 attentionIncludesActive: Bool? = nil, attentionNavigationAcrossWindows: Bool? = nil,

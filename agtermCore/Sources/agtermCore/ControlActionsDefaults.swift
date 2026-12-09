@@ -333,6 +333,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: "sidebar.width is not supported by this control host")
     }
 
+    func setWindowView(_: WindowView, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: "window.view is not supported by this control host")
+    }
+
     func closeSession(_ target: String?, window: String?, undoable: Bool) -> ControlResponse {
         guard !undoable else {
             return ControlResponse(ok: false, error: "session.close --undoable is not supported by this control host")

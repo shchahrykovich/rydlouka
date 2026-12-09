@@ -318,22 +318,34 @@ private struct InterfaceSettingsView: View {
         Form {
             twoColumnSection("Title Bar", elements: InterfaceElement.settingsOrder(in: .titleBar), fill: { Spacer() },
                              trailing: { EmptyView() })
-            // the multi-window toggle takes the half-cell the odd sidebar element count leaves, so no row is
-            // half empty; the tab is full at 540x770.
-            twoColumnSection("Sidebar", elements: InterfaceElement.settingsOrder(in: .sidebar),
-                             fill: {
-                Toggle(isOn: autoHideSidebarInactiveWindows) {
-                    HStack(spacing: 6) {
-                        Color.clear.frame(width: 18).accessibilityHidden(true)
-                        Text("Active window only").help("Show the sidebar only in the frontmost window, so it moves with focus")
+            // the multi-window toggle takes the half-cell an odd sidebar element count leaves, else it shares
+            // the session info row, so no row is half empty; the tab is full at 540x770.
+            let sidebar = InterfaceElement.settingsOrder(in: .sidebar)
+            twoColumnSection("Sidebar", elements: sidebar, fill: { activeWindowOnlyToggle }, trailing: {
+                if sidebar.count.isMultiple(of: 2) {
+                    HStack(spacing: 16) {
+                        activeWindowOnlyToggle.frame(maxWidth: .infinity)
+                        Divider()
+                        sessionInfoPicker.frame(maxWidth: .infinity)
                     }
+                } else {
+                    sessionInfoPicker
                 }
-                .accessibilityLabel("Active window only")
-                .accessibilityIdentifier("settings-auto-hide-inactive-sidebars")
-            }, trailing: { sessionInfoPicker })
+            })
         }
         .formStyle(.grouped)
         .padding()
+    }
+
+    private var activeWindowOnlyToggle: some View {
+        Toggle(isOn: autoHideSidebarInactiveWindows) {
+            HStack(spacing: 6) {
+                Color.clear.frame(width: 18).accessibilityHidden(true)
+                Text("Active window only").help("Show the sidebar only in the frontmost window, so it moves with focus")
+            }
+        }
+        .accessibilityLabel("Active window only")
+        .accessibilityIdentifier("settings-auto-hide-inactive-sidebars")
     }
 
     /// Default OFF; ON hides the sidebar on every non-frontmost window.

@@ -138,7 +138,7 @@ extension AppStore {
                                         tint: workspace.tint?.color.rawValue,
                                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
         }
-        return ControlTree(workspaces: nodes, idleMs: idleMs(), autoFollowMs: autoFollowMs,
+        var tree = ControlTree(workspaces: nodes, idleMs: idleMs(), autoFollowMs: autoFollowMs,
                            attentionIncludesActive: attentionIncludesActive,
                            attentionNavigationAcrossWindows: attentionNavigationAcrossWindows,
                            sidebarVisible: sidebarVisible, sidebarMode: sidebarMode.rawValue,
@@ -156,6 +156,8 @@ extension AppStore {
                            sidebarDensity: sidebarDensity?.rawValue,
                            canGoBack: headless ? nil : canNavigateHistory(.back),
                            canGoForward: headless ? nil : canNavigateHistory(.forward))
+        tree.windowView = headless ? nil : windowView.rawValue
+        return tree
     }
 
     /// The tree's `paneOverlays`: the panes covered by their own overlay, omitted when neither is.

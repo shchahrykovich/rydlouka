@@ -83,6 +83,7 @@ struct WindowContentView: View {
     @State var attentionButtonEnabled: Bool = WindowContentView.resolvedAttentionButtonEnabled()
     /// The title-bar / sidebar-footer chrome the user hid in Settings ▸ Interface, read by `shows(_:)`.
     @State var hiddenInterfaceElements: Set<InterfaceElement> = WindowContentView.resolvedHiddenInterfaceElements()
+    @State var sidebarFontSize: CGFloat = GhosttyApp.shared.sidebarFontSize
     /// Whether the recent-sessions popover (the mouse form of the Ctrl-Tab switcher) is shown, anchored on
     /// the title-bar clock button. Non-private so `+RecentSessions`'s button/rows can toggle it.
     @State var recentSessionsShown = false
@@ -228,6 +229,7 @@ struct WindowContentView: View {
             splitDividerColor = GhosttyApp.shared.splitDividerColor
             attentionButtonEnabled = WindowContentView.resolvedAttentionButtonEnabled()
             hiddenInterfaceElements = WindowContentView.resolvedHiddenInterfaceElements()
+            sidebarFontSize = GhosttyApp.shared.sidebarFontSize
             inactivePaneMute = WindowContentView.resolvedInactivePaneMute()
             windowOpacity = WindowContentView.resolvedWindowOpacity()
             ignoreReduceTransparency = WindowContentView.resolvedIgnoreReduceTransparency()
@@ -320,21 +322,30 @@ struct WindowContentView: View {
     /// Stays mounted behind every modal, zoom included, so frontmost-driven cleanup belongs here, not on
     /// `windowOverlayLayer` (absent while zoomed): else the old front window's palette survives the handoff.
     private var alwaysMountedSplitLayer: some View {
-        splitRoot
-            .padding(.top, titlebarHeight)
-            .opacity(terminalZoom.target == nil ? 1 : 0)
-            .allowsHitTesting(terminalZoom.target == nil)
-            .onChange(of: isFrontmost) { _, frontmost in
-                if frontmost, pick.modalPending { palette.close() }
-                if frontmost, pickFocusRestoration.windowBecameFrontmost(pickPending: pick.modalPending) {
-                    restoreFocusAfterPick()
-                }
+        VStack(spacing: 0) {
+            splitRoot
+            statusBar
+        }
+        .padding(.top, titlebarHeight)
+        .opacity(terminalZoom.target == nil ? 1 : 0)
+        .allowsHitTesting(terminalZoom.target == nil)
+        .onChange(of: isFrontmost) { _, frontmost in
+            if frontmost, pick.modalPending { palette.close() }
+            if frontmost, pickFocusRestoration.windowBecameFrontmost(pickPending: pick.modalPending) {
+                restoreFocusAfterPick()
             }
+        }
     }
 
     private var sidebarColumn: some View {
         VStack(spacing: 0) {
             titlebarHairline
+            if shows(.sidebarMenu) {
+                SidebarMenu(store: store, chromeText: chromeText, fontSize: sidebarFontSize,
+                            searchHelp: helpHint("Go to Session", .sessionPalette),
+                            tipsShown: terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered,
+                            onSearch: { actions.toggleSessionPalette() })
+            }
             WorkspaceSidebar(store: store, actions: actions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
@@ -419,8 +430,21 @@ struct WindowContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // the overlay renders in-deck inside `sessionDetail` (`overlayPanel`), not at this level.
                 .overlay(alignment: .topTrailing) { searchBarLayer }
+                // above the search bar, which belongs to the session the view hides
+                .overlay { windowViewLayer }
                 // over the terminals, not above them: a row would resize every pane on each connection change
                 .overlay(alignment: .top) { remoteConnectionLayer }
+        }
+        .onChange(of: store.windowView) { _, view in
+            if view == .terminal, isFrontmost { actions.focusActiveSession() }
+        }
+    }
+
+    @ViewBuilder private var windowViewLayer: some View {
+        if terminalZoom.target == nil, store.windowView != .terminal {
+            WindowViewPage(view: store.windowView, chromeText: chromeText, terminalColor: terminalColor,
+                           keyboardFree: palette.mode == nil && !pick.modalPending,
+                           onClose: { store.setWindowView(.terminal) })
         }
     }
 

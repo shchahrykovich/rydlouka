@@ -800,6 +800,8 @@ Back and Forward after the sidebar toggle, both available after a step back.
 </figure>
 <p><strong>Dock menu.</strong> Right-clicking agterm's Dock icon offers New Session, New Window, Quick Terminal, Dashboard, recent sessions and sessions needing attention, all for the last-active window. They stay with that window even if another one comes forward while the menu is open. New Window belongs to no window and is always available.</p>
 <p><strong>Menu bar icon.</strong> A shovel in the macOS menu bar opens the same menu. It shows a dot while a session in any open window is blocked or completed. Turn it off with <strong>Menu bar icon</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
+<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. The views are empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
+<p id="status-bar"><strong>Status bar.</strong> A bar along the bottom of the window, under the sidebar and the terminals, shows the number of sessions and companions in the window. Turn it off with <strong>Status bar</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <h3 id="navigation-close">Where you land after a close</h3>
 <p>Closing the session you are in returns you to the session you most recently worked in, not to the row next to it.</p>
 <ul>
@@ -1323,11 +1325,13 @@ The Interface tab: title-bar and sidebar controls. A toggle for a button shows t
 <li><strong>Workspace name</strong> shows before the session name, cut to 24 characters.</li>
 <li><strong>Hide overlays</strong> stays in place and is dimmed while the session has no overlay to hide.</li>
 <li><strong>Menu bar icon</strong> is the <a href="#navigation">menu bar icon</a> with the Dock menu, not a title-bar control.</li>
+<li><strong>Status bar</strong> is the <a href="#status-bar">bar along the window's bottom edge</a>, not a title-bar control.</li>
 <li><strong>Update available</strong> appears only while a background check has found a new version (<a href="#install-updates">Updates</a>).</li>
 <li><strong>Workspace add-session</strong> is the + shown on a workspace row on hover.</li>
 <li>Hiding <strong>Workspace icons</strong> or <strong>Session icons</strong> gives names more room, and takes what the icon shows with it: a session's split, flag fill, remote cloud, page glyph and icon-only tint, and a workspace's focus mark. A remote session's connection notice then shows when you hover its name.</li>
 <li>Hiding <strong>Workspace chevrons</strong> moves every row left into their space; a workspace row then gives no sign of being folded.</li>
 <li><strong>Session progress</strong> is the <a href="#notifications-progress">progress bar</a> under a session's name.</li>
+<li><strong>Sidebar menu</strong> is the <a href="#sidebar-menu">Search row and the three views</a> at the top of the sidebar.</li>
 <li><strong>Session info</strong>: where a session's <a href="#status-info">info line</a> shows: Always, Flagged (the flagged view only) or Off.</li>
 <li><strong>Active window only</strong> (off by default) shows the sidebar only in the frontmost window and hides it in the others, so the sidebar moves with focus.</li>
 </ul>

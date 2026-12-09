@@ -106,6 +106,15 @@ extension ControlServer {
         }
     }
 
+    /// Show a sidebar menu view, or `terminal` to return to the sessions, in a window (`--window`, default
+    /// frontmost). The same store setter the sidebar menu rows use; echoes the view.
+    func setWindowView(_ view: WindowView, window: String?) -> ControlResponse {
+        resolver.resolveOpenPlacementStore(window) { store in
+            store.setWindowView(view)
+            return ControlResponse(ok: true, result: ControlResult(text: store.windowView.rawValue))
+        }
+    }
+
     // MARK: - Keymap
 
     /// Re-read and re-parse `keymap.conf`, returning the parse-diagnostic count. The SAME `reloadKeymap()` path

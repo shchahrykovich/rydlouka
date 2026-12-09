@@ -79,8 +79,12 @@ public final class AppStore {
                 for id in [oldValue, selectedSessionID].compactMap({ $0 }) { session(withID: id)?.lastSelectedAt = now }
             }
             emitSessionSelected(previous: oldValue)
+            setWindowView(.terminal)
         }
     }
+
+    /// What the terminal area shows; see `setWindowView`.
+    public internal(set) var windowView: WindowView = .terminal
 
     /// restoringSelection is true while `restore(from:)` runs: a reload is not a selection.
     var restoringSelection = false
@@ -466,6 +470,7 @@ public final class AppStore {
     public func selectSession(_ sessionID: UUID?, sidebarSelection selectionIDs: [UUID]? = nil,
                               recordsHistory: Bool = true) -> AgentIndicator? {
         if let sessionID, session(withID: sessionID) == nil { return nil }
+        setWindowView(.terminal)
         let destinationIndicator = sessionID.flatMap { session(withID: $0)?.agentIndicator }
         let previous = selectedSessionID
         if recordsHistory, let sessionID { navigationHistory.record(to: sessionID, from: previous) }

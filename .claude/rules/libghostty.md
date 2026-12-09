@@ -294,7 +294,8 @@ paths:
 - View-only requires all five gates:
   1. terminal hit testing off with a transparent click/highlight/enter layer above;
   2. `viewOnly` rejects first responder and hits;
-  3. `deckInteractive` requires no zoom and no dashboard;
+  3. `deckInteractive` requires no zoom, no dashboard and `windowView == .terminal` (a sidebar menu view covers
+     the deck the same way);
   4. an AppKit key catcher owns responder, handles arrows/Enter/Esc, and swallows all other keys;
   5. `focusActiveSession` returns while dashboard is active, preventing its roughly 12 by 0.03s
      retry from focusing a grid cell.

@@ -665,6 +665,12 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">sidebarWidth</span> (the sidebar divider position in points, the read side
                 of <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">sidebar width</span>, reported here and not on
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">window list</span>),
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span> (what the terminal area shows:
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span>,
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">automations</span>,
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">usage</span> or
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">router</span>, the read side of
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">window view</span>),
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspaceFilter</span> (whether the workspace focus
                 filter is applied — the flag half of the focus set, the read side of
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">workspace filter</span>),
@@ -3298,6 +3304,22 @@
               <p style="font-size: 13.5px; line-height: 1.6; color: #a7afbb; margin: 8px 0 0">
                 Give every window the same frame and park all but one, and switching windows looks like switching a tab. The minimized
                 state is live-only — it is never persisted, so windows reopen un-minimized after a restart.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl window view &lt;terminal|automations|usage|router&gt; [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">window.view</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Show one of the sidebar menu's views in a window's terminal area, or
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span> to return to its sessions; the control
+                half of a click on the menu's rows. Selecting any session also returns to
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span>. Prints the view now shown.
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">--window</span> picks an open window, default frontmost; a
+                remote window takes it too. Not available on agterm-server. Read back from the tree's top-level
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span>.
               </p>
             </div>
           </section>

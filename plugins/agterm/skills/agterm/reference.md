@@ -369,7 +369,8 @@ of `sidebar flagged-layout`; app-wide, so every window reports the same value, u
 too), `sidebarDensity` (`default` or `compact` — the sidebar row spacing, the read side of `sidebar density`;
 app-wide), `flaggedOrder` (the window's flagged session ids in the flat list's saved order, the read side of
 `session flag move`; omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in points, the read side of
-`sidebar width`, reported here and nowhere else), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
+`sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage` or `router` — what the
+window's terminal area shows, the read side of `window view`), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
 the flag half of the focus set, whose member half is each workspace node's `focused`; the read side of
 `workspace filter`, so a script can record the filter state, restore it, or make the toggle idempotent),
 `quickVisible` (whether the quick terminal is currently shown — the read
@@ -2156,6 +2157,12 @@ Terminal width is the window width minus the sidebar width minus a 1pt divider, 
 is how a caller shrinks the terminal below what the window's own minimum width allows. agterm reports no
 column count, so a caller fitting an exact number of columns measures its own grid and corrects; do not
 expect points to convert to columns without one.
+
+`agtermctl window view <terminal|automations|usage|router> [--window W]` shows one of the sidebar menu's views
+in the window's terminal area, or `terminal` to return to its sessions, and prints the view shown. A view takes
+the keyboard, so `session type` still reaches the hidden session but a user's keys do not. Selecting any session
+(`session select` included) returns to `terminal`. Same `--window` selector as `sidebar width`; refused by
+agterm-server. Read back from the tree's top-level `windowView`. The views are empty for now.
 
 ## notify
 

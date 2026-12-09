@@ -100,6 +100,7 @@ final class MockControlActions: ControlActions {
         case expand(window: String?)
         case collapse(window: String?)
         case sidebarWidth(points: Double, window: String?)
+        case windowView(WindowView, window: String?)
         case quick(String?)
         case quickType(text: String)
         case quickText(all: Bool, lines: Int?)
@@ -180,6 +181,7 @@ final class MockControlActions: ControlActions {
     var nextExpandResponse = ControlResponse(ok: true)
     var nextCollapseResponse = ControlResponse(ok: true)
     var nextSidebarWidthResponse = ControlResponse(ok: true)
+    var nextWindowViewResponse = ControlResponse(ok: true)
     var nextFontResponse = ControlResponse(ok: true)
     var nextNotifyResponse = ControlResponse(ok: true)
     var nextKeymapListResponse = ControlResponse(ok: true)
@@ -734,6 +736,11 @@ final class MockControlActions: ControlActions {
     func setSidebarWidth(_ points: Double, window: String?) -> ControlResponse {
         calls.append(.sidebarWidth(points: points, window: window))
         return nextSidebarWidthResponse
+    }
+
+    func setWindowView(_ view: WindowView, window: String?) -> ControlResponse {
+        calls.append(.windowView(view, window: window))
+        return nextWindowViewResponse
     }
 
     func setQuickTerminal(mode: String?) -> ControlResponse {

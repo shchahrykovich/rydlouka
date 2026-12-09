@@ -56,7 +56,8 @@ public struct ControlDispatcher {
             return dispatchWorkspaceCommand(request)
         case .quick, .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun,
                 .configReload, .notify, .themeSet, .themeList, .sidebar, .sidebarMode, .sidebarFlaggedLayout,
-                .sidebarDensity, .sidebarExpand, .sidebarCollapse, .sidebarWidth, .restoreClear, .restoreCapture, .version:
+                .sidebarDensity, .sidebarExpand, .sidebarCollapse, .sidebarWidth, .windowView, .restoreClear, .restoreCapture,
+                .version:
             return dispatchAppCommand(request)
         case .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree, .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen:
             return await dispatchZmxCommand(request)
@@ -563,6 +564,12 @@ public struct ControlDispatcher {
                 return ControlResponse(ok: false, error: "sidebar.width requires a width in points")
             }
             return actions.setSidebarWidth(points, window: request.args?.window)
+        case .windowView:
+            guard let view = request.args?.mode.flatMap(WindowView.init(rawValue:)) else {
+                let names = WindowView.allCases.map(\.rawValue).joined(separator: "|")
+                return ControlResponse(ok: false, error: "window.view requires a view: \(names)")
+            }
+            return actions.setWindowView(view, window: request.args?.window)
         case .restoreClear:
             return actions.clearRestoreCommands()
         case .restoreCapture:
