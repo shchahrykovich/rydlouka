@@ -16,7 +16,8 @@ cask "rydlouka" do
   depends_on macos: :sonoma
 
   app "Rydlouka.app"
-  binary "#{appdir}/Rydlouka.app/Contents/MacOS/agtermctl", target: "agtermctl"
+  # not `agtermctl`: the agterm cask links that name, and the two would refuse each other
+  binary "#{appdir}/Rydlouka.app/Contents/MacOS/agtermctl", target: "rydlouka"
 
   # The app is Developer ID signed, notarized and stapled. Gatekeeper still asks to confirm the first launch while
   # Homebrew's quarantine attribute is on the bundle, so it is removed from the staged copy, before the move to
