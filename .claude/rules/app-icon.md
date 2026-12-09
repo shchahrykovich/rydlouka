@@ -20,6 +20,10 @@ paths:
 - xcodegen also copies a redundant loose `AppIcon.icon`. The `Bundle agtermctl CLI` post-build script
   removes it before resealing because it can override the compiled icon with a placeholder grid and its
   xattrs can fail `codesign --deep`.
+- The Debug configuration names `AppIconDebug` instead: a copy of the document with an orange fill and an
+  orange `border.png` layer, so a dev build never looks like the deployed app in the Dock. The border is what
+  shows: a Dock tile cached for the DerivedData path hid the fill alone. `MenuBarStatusController` draws its
+  `#if DEBUG` counterpart, the shovel in a rounded frame. Change the shovel in both documents.
 - **Never set `NSApp.applicationIconImage`.** It freezes the Dock to a static, flat `NSImage` and defeats
   adaptive rendering. LaunchServices must render the bundle icon.
 - DerivedData reuses the bundle path, so Icon Services may show a stale Dock/Finder tile for a dev build.

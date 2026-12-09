@@ -98,6 +98,12 @@ final class MenuBarStatusController: NSObject, NSMenuDelegate {
             blade.close()
             blade.fill()
             NSGraphicsContext.current?.restoreGraphicsState()
+            #if DEBUG
+            // a dev build's shovel sits in a frame, as its Dock icon has a border, so it is never mistaken for the deployed app
+            let frame = NSBezierPath(roundedRect: NSRect(x: 0.6, y: 0.6, width: 16.8, height: 16.8), xRadius: 4, yRadius: 4)
+            frame.lineWidth = 1.2
+            frame.stroke()
+            #endif
             if dotted {
                 NSBezierPath(ovalIn: NSRect(x: 12.4, y: 0.6, width: 5, height: 5)).fill()
             }

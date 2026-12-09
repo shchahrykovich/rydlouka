@@ -146,6 +146,8 @@ targets:
           CODE_SIGN_ENTITLEMENTS: agterm/agterm-debug.entitlements
           # a scheme nothing opens, so Launch Services never hands agterm:// links to a Debug build
           AGTERM_URL_SCHEME: agterm-debug
+          # an orange tile, so a dev build is never mistaken for the deployed app in the Dock
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDebug
         Release:
           CODE_SIGN_ENTITLEMENTS: agterm/agterm-adhoc.entitlements
     postBuildScripts:
@@ -159,7 +161,7 @@ targets:
           # AppIcon.icon lands in the bundle; remove it. A loose source `.icon` renders as the generic
           # placeholder grid (so it must not win over the compiled icon), and its source xattrs would
           # otherwise trip the re-seal below.
-          rm -rf "$CODESIGNING_FOLDER_PATH/Contents/Resources/AppIcon.icon"
+          rm -rf "$CODESIGNING_FOLDER_PATH/Contents/Resources/AppIcon.icon" "$CODESIGNING_FOLDER_PATH/Contents/Resources/AppIconDebug.icon"
           core="$SRCROOT/agtermCore"
           # a scratch path of their own keeps the helpers off the tree swift test builds. CI opts into file
           # hashing so a restored Debug build skips unchanged sources (Release compiles whole modules);
