@@ -196,6 +196,11 @@ if [ "$SIGNED" = "1" ]; then
     "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
     codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$nested"
   done
+  # Xcode embeds Swift back-deployment libraries such as libswiftCompatibilitySpan.dylib, signed ad-hoc
+  for library in "$APP"/Contents/Frameworks/*.dylib; do
+    [ -f "$library" ] || continue
+    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$library"
+  done
   codesign --force --options runtime --timestamp \
     --entitlements "$ROOT/agterm/agterm.entitlements" --sign "$SIGN_ID" "$APP"
   codesign --verify --deep --strict "$APP"
