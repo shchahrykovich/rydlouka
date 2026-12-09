@@ -799,6 +799,7 @@ Back and Forward after the sidebar toggle, both available after a step back.
 </figcaption>
 </figure>
 <p><strong>Dock menu.</strong> Right-clicking agterm's Dock icon offers New Session, New Window, Quick Terminal, Dashboard, recent sessions and sessions needing attention, all for the last-active window. They stay with that window even if another one comes forward while the menu is open. New Window belongs to no window and is always available.</p>
+<p><strong>Menu bar icon.</strong> A shovel in the macOS menu bar opens the same menu. It shows a dot while a session in any open window is blocked or completed. Turn it off with <strong>Menu bar icon</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <h3 id="navigation-close">Where you land after a close</h3>
 <p>Closing the session you are in returns you to the session you most recently worked in, not to the row next to it.</p>
 <ul>
@@ -1289,6 +1290,7 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
 <li><strong>Restore mode</strong>: fresh shells, re-run commands, or Live sessions (<a href="#restore">Restore &amp; persistence</a>).</li>
 <li>An optional confirmation before closing a session.</li>
 <li><strong>Confirm before quitting</strong> (on by default). Ticking <strong>Don't ask again</strong> in the Quit Agterm? dialog and quitting turns it off; turn it back on here.</li>
+<li><strong>Open at login</strong> (off by default) starts the app when you log in. macOS keeps this setting, so a change in System Settings ▸ General ▸ Login Items shows here too. If macOS asks for approval, allow the app there.</li>
 <li>Whether to load your global Ghostty config (<a href="#ghostty">Ghostty config</a>).</li>
 </ul>
 <h3 id="settings-appearance">Appearance</h3>
@@ -1320,6 +1322,7 @@ The Interface tab: title-bar and sidebar controls. A toggle for a button shows t
 <li><strong>Back and forward</strong> puts the <a href="#navigation">Back and Forward</a> buttons right after the sidebar toggle. Each stays in place and is dimmed while it has no session to go to.</li>
 <li><strong>Workspace name</strong> shows before the session name, cut to 24 characters.</li>
 <li><strong>Hide overlays</strong> stays in place and is dimmed while the session has no overlay to hide.</li>
+<li><strong>Menu bar icon</strong> is the <a href="#navigation">menu bar icon</a> with the Dock menu, not a title-bar control.</li>
 <li><strong>Update available</strong> appears only while a background check has found a new version (<a href="#install-updates">Updates</a>).</li>
 <li><strong>Workspace add-session</strong> is the + shown on a workspace row on hover.</li>
 <li>Hiding <strong>Workspace icons</strong> or <strong>Session icons</strong> gives names more room, and takes what the icon shows with it: a session's split, flag fill, remote cloud, page glyph and icon-only tint, and a workspace's focus mark. A remote session's connection notice then shows when you hover its name.</li>

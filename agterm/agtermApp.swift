@@ -298,6 +298,7 @@ struct agtermApp: App {
                         // hand the delegate the action hub and drain folders `open -a agterm /path` queued
                         // before the window store resolved.
                         appDelegate.actions = actions
+                        appDelegate.installMenuBar(library: library)
                         // hooks apply BEFORE the drain: a queued `open -a agterm /path` creates a session, and a
                         // session.created hook must already be scheduled to see it (idempotent).
                         hookController.start()

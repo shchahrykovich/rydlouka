@@ -43,6 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// AppKit's target lifetime; replaced whenever the Dock asks for a fresh menu.
     var dockMenuActionTargets: [DockMenuActionTarget] = []
 
+    /// The menu bar icon, set on scene appear; it shows the Dock menu.
+    var menuBar: MenuBarStatusController?
+
     /// Directories from `open -a agterm /path` not yet turned into sessions — queued until the frontmost
     /// store resolves, so the new session lands in the last-active window.
     private var pendingOpenDirectories: [String] = []

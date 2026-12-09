@@ -151,6 +151,13 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(hint.frame.minY, before, accuracy: 0.5, "the General tab should not scroll", file: file, line: line)
     }
 
+    // never clicked: a click registers this build in the user's real login items
+    func testOpenAtLoginIsOnTheGeneralTabAndTheTabFits() throws {
+        let toggle = settingsControl(tab: "General", control: "settings-open-at-login")
+        XCTAssertTrue(toggle.isHittable)
+        assertGeneralTabFits(control: "settings-open-at-login")
+    }
+
     func testFlaggedViewLayoutPickerPersists() throws {
         let picker = settingsControl(tab: "General", control: "settings-flagged-view-layout")
         assertGeneralTabFits(control: "settings-flagged-view-layout")

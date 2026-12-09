@@ -46,6 +46,16 @@ extension AppDelegate {
     /// AppKit asks for it when the user opens the Dock menu, so MRU order and attention state are current
     /// without maintaining a second observed menu model.
     func applicationDockMenu(_: NSApplication) -> NSMenu? {
+        buildDockMenu()
+    }
+
+    /// Shows the menu bar icon, which opens this same menu (idempotent).
+    func installMenuBar(library: WindowLibrary) {
+        guard menuBar == nil else { return }
+        menuBar = MenuBarStatusController(library: library) { [weak self] in self?.buildDockMenu() ?? NSMenu() }
+    }
+
+    func buildDockMenu() -> NSMenu {
         dockMenuActionTargets.forEach { $0.invalidate() }
         dockMenuActionTargets.removeAll(keepingCapacity: true)
 

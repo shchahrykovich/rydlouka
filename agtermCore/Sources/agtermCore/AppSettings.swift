@@ -161,6 +161,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     case quickTerminal
     case customCommands
     case updates
+    case menuBarIcon
     // sidebar
     case newWorkspace
     case newSession
@@ -208,6 +209,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .quickTerminal: return "Quick terminal"
         case .customCommands: return "Custom commands"
         case .updates: return "Update available"
+        case .menuBarIcon: return "Menu bar icon"
         case .newWorkspace: return "New workspace"
         case .newSession: return "New session"
         case .flaggedView: return "Flagged view"
@@ -238,6 +240,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .quickTerminal: return "Title-bar button that opens the quick terminal"
         case .customCommands: return "Title-bar button listing the custom commands from keymap.conf"
         case .updates: return "Title-bar arrow that appears while a new version is waiting to install"
+        case .menuBarIcon: return "\(AppIdentity.displayName) icon in the macOS menu bar with the Dock menu, dotted while a session needs attention"
         case .newWorkspace: return "Sidebar footer button that adds a workspace"
         case .newSession: return "Sidebar footer button that adds a session"
         case .flaggedView: return "Sidebar footer button that switches between all sessions and the flagged ones"
@@ -272,6 +275,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .quickTerminal: return "terminal"
         case .customCommands: return "ellipsis.circle"
         case .updates: return "arrow.down.circle.fill"
+        case .menuBarIcon: return "menubar.rectangle"
         case .newWorkspace: return "rectangle.stack.badge.plus"
         case .newSession: return "plus.rectangle"
         case .flaggedView: return "flag"

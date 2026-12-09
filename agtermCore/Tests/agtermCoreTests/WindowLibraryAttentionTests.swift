@@ -26,6 +26,20 @@ final class WindowLibraryAttentionTests {
         library.attentionStep(from: source, forward: forward, eligible: eligible)?.sessionID
     }
 
+    @Test func onlyABlockedOrCompletedSessionInAnyOpenWindowNeedsAttention() throws {
+        let library = WindowLibrary(directory: directory)
+        let store = try #require(library.activeStore)
+        _ = try addSession(to: store, status: .active)
+        #expect(!library.anySessionNeedsAttention)
+        let second = library.newWindow(name: "second")
+        let finished = try addSession(to: try #require(library.store(for: second.id)), status: .completed)
+        #expect(library.anySessionNeedsAttention)
+        try #require(library.store(for: second.id)).setAgentIndicator(AgentIndicator(status: .idle), forSession: finished.id)
+        #expect(!library.anySessionNeedsAttention)
+        _ = try addSession(to: store, status: .blocked)
+        #expect(library.anySessionNeedsAttention)
+    }
+
     @Test func anAttentionCompanionIsLabelledAfterItsParent() throws {
         let library = WindowLibrary(directory: directory)
         let store = try #require(library.activeStore)

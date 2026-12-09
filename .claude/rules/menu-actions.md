@@ -118,6 +118,9 @@ paths:
   invalidate old targets first, and capture session IDs rather than `Session` or surfaces.
 - Selection uses the pre-reset indicator returned by store selection and reveals pane tags only for
   blocked/completed. Active and idle use ordinary focus.
+- The menu bar icon (`MenuBarStatusController`, `InterfaceElement.menuBarIcon`) opens `buildDockMenu()`, rebuilt on
+  every open, so it shares every rule above. Its dot is `WindowLibrary.anySessionNeedsAttention`, followed through
+  observation tracking. No control command: the menu composes existing ones, and the setting is GUI-only chrome.
 - `navigableRecentSessions`, excluding current and capped by `SessionSwitcher.maxCandidates`, supplies
   visible-scope MRU entries. Hosted coverage uses `make test-app`, isolated state/socket variables, and
   `AGTERM_HOSTED_TESTS=1`; never add that sentinel to the UI-test scheme. Dock actions compose existing

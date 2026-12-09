@@ -838,6 +838,13 @@ struct AppSettingsTests {
         #expect(original.ghosttyConfigLines() == AppSettings().ghosttyConfigLines())
     }
 
+    @Test func theMenuBarIconIsShownByDefaultAndCanBeHidden() {
+        #expect(!InterfaceElement.menuBarIcon.hiddenByDefault)
+        #expect(!AppSettings().isInterfaceElementHidden(.menuBarIcon))
+        #expect(AppSettings(hiddenInterfaceElements: ["menuBarIcon"]).isInterfaceElementHidden(.menuBarIcon))
+        #expect(InterfaceElement.menuBarIcon.displayName == "Menu bar icon")
+    }
+
     @Test func remoteHostIsADistinctTitleBarInterfaceElement() {
         #expect(InterfaceElement.remoteHost.section == .titleBar)
         #expect(InterfaceElement.remoteHost.displayName == "Remote host")

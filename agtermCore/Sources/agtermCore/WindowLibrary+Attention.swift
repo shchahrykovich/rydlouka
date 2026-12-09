@@ -23,6 +23,11 @@ extension WindowLibrary {
             .sorted { AppStore.attentionPrecedes($0.session, $1.session) }
     }
 
+    /// Whether any open window has a blocked or completed session: the menu bar icon's dot.
+    public var anySessionNeedsAttention: Bool {
+        attentionAcrossWindows.contains { $0.session.agentIndicator.status.needsAttention }
+    }
+
     /// The next/previous attention target across every open window, for GUI navigation under
     /// `AppStore.attentionNavigationAcrossWindows`. Walks windows in library order and each window's
     /// `navigableSessions` in sidebar order, so every window keeps its own filter and stop rule. Scans

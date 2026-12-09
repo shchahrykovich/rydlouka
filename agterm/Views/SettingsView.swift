@@ -43,7 +43,7 @@ struct SettingsView: View {
                 .tabItem { Label("Phones", systemImage: "iphone") }
                 .tag(Tab.phones)
         }
-        .frame(width: 540, height: 750)
+        .frame(width: 540, height: 770)
         // without this a process-launch reopen (see agtermApp's FB11763863 workaround) resurrects a stale
         // Settings window on its last tab, stealing key focus from the real launch window.
         .background(NonRestorableWindow())
@@ -167,6 +167,15 @@ private struct GeneralSettingsView: View {
                     Text("Confirm before quitting").help("Ask before ⌘Q quits. Don't ask again in that dialog turns this off")
                 }
                 .accessibilityIdentifier("settings-confirm-quit")
+                Toggle(isOn: openAtLogin) {
+                    Text("Open at login").help("Start \(AppIdentity.displayName) when you log in to your Mac")
+                }
+                .accessibilityIdentifier("settings-open-at-login")
+                if let failure = LaunchAtLogin.shared.failure {
+                    SettingHint(failure)
+                } else if LaunchAtLogin.shared.needsApproval {
+                    SettingHint("Allow it in System Settings ▸ General ▸ Login Items.")
+                }
                 Toggle(isOn: closeGraceUndoEnabled) {
                     Text("Allow undo after closing sessions and workspaces")
                         .help("Keep a closed session or workspace a few seconds so ⌘Z brings it back. Off closes at once, still listed in Open Recent")
@@ -198,6 +207,7 @@ private struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
+        .onAppear { LaunchAtLogin.shared.refresh() }
     }
 
     private var restoreMode: Binding<RestoreMode> {
@@ -210,6 +220,10 @@ private struct GeneralSettingsView: View {
     }
 
     /// Default ON; off stores false, matching the quit alert's "Don't ask again".
+    private var openAtLogin: Binding<Bool> {
+        Binding(get: { LaunchAtLogin.shared.isEnabled }, set: { LaunchAtLogin.shared.setEnabled($0) })
+    }
+
     private var confirmQuit: Binding<Bool> {
         Binding(get: { model.settings.confirmQuit ?? true },
                 set: { model.setConfirmQuit($0 ? nil : false) })
@@ -293,7 +307,7 @@ private struct GeneralSettingsView: View {
 }
 
 /// Interface tab: per-element title-bar and sidebar chrome visibility, grouped by surface, two toggles per
-/// row so the tab keeps fitting the fixed 540×750 window as the element set grows. A toggle off adds the
+/// row so the tab keeps fitting the fixed 540×770 window as the element set grows. A toggle off adds the
 /// element to `AppSettings.hiddenInterfaceElements`, a `hiddenByDefault` one toggled on to
 /// `shownInterfaceElements`, and both live-apply — title-bar and footer elements re-gate in open windows on
 /// `.agtermAppearanceChanged`, the add-session "+" on hover.
@@ -305,7 +319,7 @@ private struct InterfaceSettingsView: View {
             twoColumnSection("Title Bar", elements: InterfaceElement.settingsOrder(in: .titleBar), fill: { Spacer() },
                              trailing: { EmptyView() })
             // the multi-window toggle takes the half-cell the odd sidebar element count leaves, so no row is
-            // half empty; the tab is full at 540x750.
+            // half empty; the tab is full at 540x770.
             twoColumnSection("Sidebar", elements: InterfaceElement.settingsOrder(in: .sidebar),
                              fill: {
                 Toggle(isOn: autoHideSidebarInactiveWindows) {

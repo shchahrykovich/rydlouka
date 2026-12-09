@@ -105,13 +105,13 @@ paths:
   contract, so freeing it risks a crash and the rare leak is accepted.
 - `.agtermAppearanceChanged` is required because terminal color is not observable; it updates
   `terminalColor`, quick-terminal backing, title/window appearance, and non-observable chrome mirrors.
-- Settings is a 540x750 six-tab SwiftUI scene with explicit selection defaulting General, preventing
+- Settings is a 540x770 six-tab SwiftUI scene with explicit selection defaulting General, preventing
   `com_apple_SwiftUI_Settings_selectedTabIndex` persistence. General holds Mouse and Sessions; the
   global-Ghostty-config toggle and its hint close Sessions, since a third section made the tab scroll.
   Appearance holds Terminal and Window. Interface groups `InterfaceElement`s two per row, the Multiple Windows
   toggle filling the half-cell the Sidebar section's odd element count leaves, so an even count needs a new home
   for it; the Session info picker (`sessionInfoDisplay`, owned by [[sidebar]]) takes the section's last row.
-  The tab is full at 540x750: the quick terminal's panel size moved to General's Sessions section to make room
+  The tab is full at 540x770: the quick terminal's panel size moved to General's Sessions section to make room
   for `backForward`; the tab must still fit without scrolling (`testInterfaceTabFitsWithTheHiddenByDefaultToggles`).
   Notifications holds banner/badge/badge reset/attention/bounce/sound. Agent Status holds colors/shapes, sound,
   status reset, Navigation (attention-includes-active, attention-across-windows, auto-follow), and Reset,
@@ -278,13 +278,17 @@ paths:
   nil and previews.
 - `confirmCloseSession` defaults off and is read on demand, without a mirror. Prompt only for GUI active
   close and sidebar row close; skip under XCUITest. Control `session.close` must never prompt.
+- Open at login is no `AppSettings` field: `LaunchAtLogin` reads and writes `SMAppService.mainApp`, which the user can
+  also change in System Settings, so the toggle re-reads it when the tab appears. Never register it from a Debug or
+  worktree build, which would add that bundle's path to the user's login items; tests use a fake service.
 - `confirmQuit` defaults on (nil) and is read on demand. Off (false) skips only the plain quit alert, never
   "Restart to update?"; the alert's "Don't ask again" box writes false only when Quit is chosen, and its
   text names Settings ▸ General as where to turn it back on.
 - `hiddenInterfaceElements` stores raw names and preserves unknown values while toggling known ones; empty
   maps nil. Titlebar cases are `sidebarToggle`, `backForward`, `workspaceName`, `sessionName`, `windowName`, `remoteHost`,
   `sessionContext`, `recentSessions`, `scratch`, `split`, `dashboard`, `quickTerminal`, `customCommands`,
-  `overlayToggle`, `updates`;
+  `overlayToggle`, `updates`, and `menuBarIcon`, which is the menu bar status item, listed under Title Bar
+  because it fills that section's odd half-cell and the tab has no room for another section header;
   sidebar cases are `newWorkspace`, `newSession`, `flaggedView`, `focusFilter`, and row-level
   `workspaceAddSession`, `workspaceIcons`, `sessionIcons`, `workspaceChevrons` ([[sidebar]] owns its layout) and
   `sessionProgress`, which hides only the row's progress bar ([[control-api]] Progress).
@@ -323,7 +327,7 @@ paths:
   `effectiveFlaggedViewLayout` and mirrored to `GhosttyApp.flaggedViewLayout`. App-wide, never per window.
   Every sidebar Coordinator picks it up on `.agtermAppearanceChanged`, and only one showing the flagged view
   rebuilds. The picker sits at the bottom of the General tab's Sessions section: the Interface tab is full at
-  540x750. A grouped Form scrolls, so an
+  540x770. A grouped Form scrolls, so an
   overflowing tab still reports every control hittable, and its last text can sit inside the window while
   the section's bottom inset does not; `assertGeneralTabFits` in `SettingsUITests` scrolls the tab and
   requires the closing hint not to move.
