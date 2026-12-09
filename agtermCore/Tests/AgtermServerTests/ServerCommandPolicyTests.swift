@@ -29,6 +29,7 @@ struct ServerCommandPolicyTests {
         "Finder on the Mac": [.sessionReveal],
         "Mac app relaunch": [.restoreMode, .restoreCapture, .restoreClear, .zmxReset, .sessionRestore],
         "the Mac app's own updater": [.updateCheck],
+        "the Mac app's own router": [.routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust],
         "makes a Mac viewer": [.zmxAttach, .zmxAttachGroup, .sessionRemoteNew],
         "UI-test seam": [.debugAppearance],
         "deferred to docs/backlog/server-user-event-hooks.md": [.hooksList, .hooksReload],

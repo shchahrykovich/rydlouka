@@ -180,6 +180,12 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case recentList = "recent.list"
     case recentOpen = "recent.open"
     case recentClear = "recent.clear"
+    /// router.* drive the app's router for `*.localhost` names; they are app-global and answer for this Mac alone.
+    case routerAdd = "router.add"
+    case routerRemove = "router.remove"
+    case routerList = "router.list"
+    case routerStatus = "router.status"
+    case routerTrust = "router.trust"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an
@@ -567,6 +573,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var iconTheme: String?
     /// icon names the image `icon.get` answers.
     public var icon: String?
+    /// route is the route `router.add` adds.
+    public var route: LocalRoute?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -854,6 +862,10 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var remoteGroup: ControlRemoteGroup?
     /// updates is the Sparkle schedule on `version`, omitted by a build with no update feed.
     public var updates: ControlUpdateStatus?
+    /// routes are every route for `router.list`, and the one added or removed for the other two.
+    public var routes: [ControlRouteNode]?
+    /// router is the state `router.status`, `router.trust` and `router.list` answer with.
+    public var router: ControlRouterStatus?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
                 windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,

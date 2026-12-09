@@ -158,6 +158,7 @@ struct agtermApp: App {
         }
         controlServer.installRemoteLinkClicks()
         controlServer.installLinkOpeners()
+        if !Self.isHostedUnitTest { controlServer.installRouter(state: stateDirectory) }
         PasteTransfer.shared.text = { [weak controlServer] offer, surface in
             guard let controlServer else { return .failure(PasteFailure("control server is gone")) }
             return await controlServer.pasteText(offer, for: surface)

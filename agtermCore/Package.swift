@@ -53,7 +53,29 @@ package.targets[0].dependencies.append(.product(name: "Markdown", package: "swif
 
 #if os(macOS)
 package.products.append(.executable(name: "agterm-session-host", targets: ["agterm-session-host"]))
+package.products.append(.library(name: "RouterServer", targets: ["RouterServer"]))
+package.dependencies += [
+    .package(url: "https://github.com/apple/swift-nio", from: "2.80.0"),
+    .package(url: "https://github.com/apple/swift-nio-ssl", from: "2.30.0"),
+    .package(url: "https://github.com/apple/swift-certificates", from: "1.8.0"),
+    .package(url: "https://github.com/apple/swift-crypto", "3.12.3"..<"6.0.0"),
+    .package(url: "https://github.com/apple/swift-asn1", from: "1.1.0"),
+]
 package.targets += [
+    // The router for *.localhost names; agtermCore holds its host-free rules (Router/).
+    .target(name: "RouterServer", dependencies: [
+        "agtermCore",
+        .product(name: "NIOCore", package: "swift-nio"),
+        .product(name: "NIOConcurrencyHelpers", package: "swift-nio"),
+        .product(name: "NIOPosix", package: "swift-nio"),
+        .product(name: "NIOHTTP1", package: "swift-nio"),
+        .product(name: "NIOTLS", package: "swift-nio"),
+        .product(name: "NIOSSL", package: "swift-nio-ssl"),
+        .product(name: "X509", package: "swift-certificates"),
+        .product(name: "Crypto", package: "swift-crypto"),
+        .product(name: "SwiftASN1", package: "swift-asn1"),
+    ]),
+    .testTarget(name: "RouterServerTests", dependencies: ["RouterServer"]),
     .target(name: "SessionHostTrampoline"),
     .target(name: "SessionHostRuntime", dependencies: ["SessionHostTrampoline", "AgtermResponsibility", "agtermCore"]),
     .executableTarget(name: "agterm-session-host", dependencies: ["SessionHostRuntime"]),

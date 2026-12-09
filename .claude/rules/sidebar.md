@@ -181,6 +181,9 @@ paths:
   on a selected row, as a row tint does, and uncolored text follows the selection foreground. Color emoji
   are drawn at 0.7 of the line's size, centered on cap height, because a full-size glyph reads oversized
   and low. A text-default symbol counts as emoji only with VS16, and VS15 always keeps text form.
+- The info line starts with the names of the routes the session added (`Router.sessionNames`), then ` · ` and its own info.
+  The tree keeps them apart: `routes` holds the addresses and `info` only what `session info` set.
+- The menu's Router row shows `ActionNeededMark` while `Router.notice` is set; it clears itself when the cause is gone.
 - `AppSettings.sessionInfoDisplay` (`always`|`flagged`|`off`, nil = always) decides where the line shows,
   mirrored to `GhosttyApp.sessionInfoDisplay`. `flagged` shows it in the flagged view only. Hiding never
   clears the line. The picker shares the Settings ▸ Interface Sidebar section's last row.

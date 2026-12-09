@@ -40,6 +40,7 @@ struct ControlEventProtocolTests {
             ControlEvent(seq: 16, ts: 16.5, kind: .progress, window: "win", workspace: "work", session: "sess",
                          payload: ControlEventPayload(name: "api", pane: "left", state: "set", transition: "started",
                                                       percent: 42)),
+            ControlEvent(seq: 17, ts: 17.5, kind: .router, payload: ControlEventPayload(name: "shop", state: "added", address: "http://shop.localhost")),
         ]
 
         let data = try JSONEncoder().encode(events)
@@ -89,6 +90,8 @@ struct ControlEventProtocolTests {
                                                       percent: 42)),
             ControlEvent(seq: 17, ts: 17.5, kind: .progress, window: "win", workspace: "work", session: "sess",
                          payload: ControlEventPayload(name: "api", pane: "right", transition: "cleared", reason: "expired")),
+            ControlEvent(seq: 18, ts: 18.5, kind: .router, session: "sess",
+                         payload: ControlEventPayload(name: "shop", state: "removed", reason: "exited", address: "http://shop.localhost")),
         ]
         let expected = [
             ##"{"kind":"status","payload":{"blink":true,"color":"#aabbcc","name":"api","pane":"right","##
@@ -111,6 +114,8 @@ struct ControlEventProtocolTests {
                 + ##""seq":16,"session":"sess","ts":16.5,"window":"win","workspace":"work"}"##,
             ##"{"kind":"progress","payload":{"name":"api","pane":"right","reason":"expired","transition":"cleared"},"##
                 + ##""seq":17,"session":"sess","ts":17.5,"window":"win","workspace":"work"}"##,
+            ##"{"kind":"router","payload":{"address":"http:\/\/shop.localhost","name":"shop","reason":"exited","state":"removed"},"##
+                + ##""seq":18,"session":"sess","ts":18.5}"##,
         ]
 
         #expect(try events.map(canonicalJSON) == expected)

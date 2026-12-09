@@ -698,7 +698,8 @@ final class ControlServer {
         // companion creation may ssh to a remote parent's origin, which can be this Mac's own socket;
         // update.check waits on the feed, and session.paste may copy files to an origin
         [.zmxTree, .zmxAttach, .zmxAttachGroup, .sessionRestart, .sessionCompanionNew, .sessionCompanionDuplicate,
-         .sessionCompanionPage, .sessionRemoteNew, .windowRemoteOpen, .updateCheck, .sessionPaste].contains(cmd)
+         .sessionCompanionPage, .sessionRemoteNew, .windowRemoteOpen, .updateCheck, .sessionPaste,
+         .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust].contains(cmd)
     }
 
     // these polling reads cannot change window nodes; skip the AppKit rebuild
@@ -835,7 +836,8 @@ final class ControlServer {
                 .sessionDetach, .sessionReattach, .workspaceDetach, .workspaceReattach,
                 .restoreClear, .restoreCapture, .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree,
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck,
-                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence:
+                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence,
+                .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust:
             return ControlResponse(ok: false, error: "control dispatcher did not handle \(request.cmd.rawValue)")
         case .debugAppearance:
             return setDebugAppearance(args: request.args)
@@ -956,7 +958,7 @@ final class ControlServer {
             flaggedLayout: GhosttyApp.shared.flaggedViewLayout,
             htmlZoom: HtmlOverlayRegistry.shared.zoom,
             linkOpenMode: settingsModel.settings.effectiveLinkOpenMode,
-            sidebarDensity: GhosttyApp.shared.sidebarDensity
+            sidebarDensity: GhosttyApp.shared.sidebarDensity, routes: actions.router?.sessionAddresses ?? [:]
         )
         tree.remote = windowID.flatMap(library.remoteNode(for:))
         tree.catalogViewers = windowID.flatMap(originViewers)

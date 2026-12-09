@@ -440,6 +440,7 @@ struct LinkPolicyTests {
         ("http://[fc00::1]/", true), ("http://[fdff:ffff::1]/", true), ("http://[fbff::1]/", false),
         ("http://[fe80::1]/", true), ("http://[febf::1]/", true), ("http://[fec0::1]/", false),
         ("http://example.com/", false), ("http://www.example.com:8080/a", false), ("http://local/", true),
+        ("http://site.localhost:10080/", true), ("http://notlocalhost.example/", false),
         ("http://notlocal.localx/", false), ("http://1.2.3.example/", false), ("http://999.1.1.1/", false),
         ("https://example.com/", true),
     ])

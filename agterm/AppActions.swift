@@ -1,4 +1,5 @@
 import agtermCore
+import RouterServer
 import AppKit
 import SwiftUI
 
@@ -61,6 +62,9 @@ final class AppActions {
 
     /// The Claude configurations, usage and limits; wired during app initialization like `settingsModel`.
     var claudeUsage: ClaudeUsageModel?
+
+    /// The router for `*.localhost` names; `ControlServer.installRouter` makes it. Nil in hosted tests.
+    var router: Router?
 
     /// customCommandRunner runs the palette's custom commands; wired in the scene `.task`.
     var customCommandRunner: CustomCommandRunner?

@@ -86,6 +86,7 @@ struct WindowContentView: View {
     @State var sidebarFontSize: CGFloat = GhosttyApp.shared.sidebarFontSize
     /// The place in Usage, kept while another view of the window is shown.
     @State var usageNavigation = UsageNavigation()
+    @State private var foldedRouterProjects: Set<String> = []
     /// Whether the recent-sessions popover (the mouse form of the Ctrl-Tab switcher) is shown, anchored on
     /// the title-bar clock button. Non-private so `+RecentSessions`'s button/rows can toggle it.
     @State var recentSessionsShown = false
@@ -346,6 +347,7 @@ struct WindowContentView: View {
                 SidebarMenu(store: store, chromeText: chromeText, fontSize: sidebarFontSize,
                             searchHelp: helpHint("Go to Session", .sessionPalette),
                             tipsShown: terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered,
+                            router: actions.router,
                             onSearch: { actions.toggleSessionPalette() })
             }
             WorkspaceSidebar(store: store, actions: actions)
@@ -449,6 +451,8 @@ struct WindowContentView: View {
                            onClose: closeWindowView) {
                 if store.windowView == .usage, let usage = actions.claudeUsage {
                     UsagePage(model: usage, navigation: usageNavigation, actions: actions)
+                } else if store.windowView == .router, let router = actions.router {
+                    RouterPage(router: router, folded: $foldedRouterProjects, actions: actions)
                 } else {
                     EmptyWindowView(view: store.windowView)
                 }

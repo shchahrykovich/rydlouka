@@ -226,6 +226,11 @@ public final class WindowLibrary {
         controlEventRing.readResponse(options)
     }
 
+    /// Appends an event of the app itself, which belongs to no window.
+    public func emitAppEvent(_ draft: ControlEventDraft) {
+        onControlEvent?(controlEventRing.append(draft))
+    }
+
     /// Appends `app.launched` on the first call of a run, and only when `ready`. The caller picks the
     /// moment and reports readiness: hooks loaded and the control socket bound, which the library cannot
     /// see. A later call never emits, so a socket that binds on a later window is not a launch.

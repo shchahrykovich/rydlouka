@@ -37,13 +37,16 @@ extension WorkspaceSidebar.Coordinator {
     /// sessionInfo is the info line a session row shows, shared by the height, the cell builder and the row diff.
     /// The display setting gates drawing only, so a hidden line keeps its value and its timer.
     func sessionInfo(forSession id: UUID) -> [SessionInfoSpan]? {
-        guard showsSessionInfo else { return nil }
-        return store.session(withID: id)?.effectiveInfo?.spans
+        store.session(withID: id).flatMap(sessionInfo(for:))
     }
 
-    /// sessionInfo(for:) is the same line for a caller that already holds the session, sparing the id lookup.
+    /// sessionInfo(for:) is the same line for a caller that already holds the session, sparing the id lookup:
+    /// the names of the session's routes, then its own info.
     func sessionInfo(for session: Session) -> [SessionInfoSpan]? {
-        showsSessionInfo ? session.effectiveInfo?.spans : nil
+        guard showsSessionInfo else { return nil }
+        let info = session.effectiveInfo?.spans
+        guard let names = actions.router?.sessionNames[session.id] else { return info }
+        return [SessionInfoSpan(text: names.joined(separator: ", "))] + (info.map { [SessionInfoSpan(text: " · ")] + $0 } ?? [])
     }
 
     private var showsSessionInfo: Bool {

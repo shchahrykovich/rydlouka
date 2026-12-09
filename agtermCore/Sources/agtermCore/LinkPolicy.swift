@@ -70,13 +70,13 @@ public enum LinkPolicy {
     /// markdownExtensions lists the local file extensions rendered as Markdown.
     public static let markdownExtensions: Set<String> = ["md", "markdown"]
 
-    /// loadsPlainHTTP says whether a web view of this app can load plain http from `host`: an unqualified or
-    /// `.local` name, or a loopback, private or link-local IP literal. ATS can refuse any other literal, even
+    /// loadsPlainHTTP says whether a web view of this app can load plain http from `host`: an unqualified,
+    /// `.local` or `.localhost` name, or a loopback, private or link-local IP literal. ATS can refuse any other literal, even
     /// one reached through a tunnel, so those open in the browser.
     static func loadsPlainHTTP(host: String) -> Bool {
         let host = normalizedHost(host)
         guard !host.isEmpty else { return false }
-        if host.hasSuffix(".local") || !host.contains(where: { $0 == "." || $0 == ":" }) { return true }
+        if host.hasSuffix(".local") || host.hasSuffix(".localhost") || !host.contains(where: { $0 == "." || $0 == ":" }) { return true }
         var v4 = in_addr()
         if inet_pton(AF_INET, host, &v4) == 1 {
             let b = withUnsafeBytes(of: v4) { Array($0) }

@@ -79,6 +79,11 @@ final class MockControlActions: ControlActions {
         case browserLinks(LinkOpenMode?)
         case version
         case updateCheck
+        case routerAdd(LocalRoute)
+        case routerRemove(String)
+        case routerList
+        case routerStatus
+        case routerTrust
         case configReload
         case notify(target: String?, window: String?, title: String?, body: String)
         case themeSet(String?)
@@ -194,6 +199,7 @@ final class MockControlActions: ControlActions {
     var nextRecentResponse = ControlResponse(ok: true)
     var nextVersionResponse = ControlResponse(ok: true)
     var nextUpdateCheckResponse = ControlResponse(ok: true)
+    var nextRouterResponse = ControlResponse(ok: true)
     var nextKeymapResponse = ControlResponse(ok: true)
     var nextConfigResponse = ControlResponse(ok: true)
     var nextThemeSetResponse = ControlResponse(ok: true)
@@ -635,6 +641,31 @@ final class MockControlActions: ControlActions {
     func checkForUpdates() async -> ControlResponse {
         calls.append(.updateCheck)
         return nextUpdateCheckResponse
+    }
+
+    func addRoute(_ route: LocalRoute) async -> ControlResponse {
+        calls.append(.routerAdd(route))
+        return nextRouterResponse
+    }
+
+    func removeRoute(_ key: String) async -> ControlResponse {
+        calls.append(.routerRemove(key))
+        return nextRouterResponse
+    }
+
+    func listRoutes() async -> ControlResponse {
+        calls.append(.routerList)
+        return nextRouterResponse
+    }
+
+    func routerStatus() async -> ControlResponse {
+        calls.append(.routerStatus)
+        return nextRouterResponse
+    }
+
+    func trustRouterCertificate() async -> ControlResponse {
+        calls.append(.routerTrust)
+        return nextRouterResponse
     }
 
     func reloadGhosttyConfig() -> ControlResponse {

@@ -168,6 +168,26 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("update.check"))
     }
 
+    func addRoute(_: LocalRoute) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.add"))
+    }
+
+    func removeRoute(_: String) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.remove"))
+    }
+
+    func listRoutes() async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.list"))
+    }
+
+    func routerStatus() async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.status"))
+    }
+
+    func trustRouterCertificate() async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.trust"))
+    }
+
     func linkOpenMode(_: LinkOpenMode?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("browser.links"))
     }

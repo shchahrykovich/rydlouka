@@ -22,7 +22,8 @@ extension AppStore {
                             dashboardFontMode: () -> String? = { nil }, app: AppIdentity? = nil,
                             liveReset: ControlLiveResetReadback? = nil, indexUnsaved: Bool = false,
                             flaggedLayout: FlaggedViewLayout? = nil, htmlZoom: Double? = nil,
-                            linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil) -> ControlTree {
+                            linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil,
+                            routes: [String: [String]] = [:]) -> ControlTree {
         let activeID = selectedSessionID
         // `currentWorkspaceID`, not the selected session's owner: an EMPTY destination selects nothing, so
         // deriving this from the selection alone made `tree` name the workspace `workspace.go` just left.
@@ -134,6 +135,7 @@ extension AppStore {
                                           remoteSessionID: session.remoteSessionID, followsCompanions: session.parentID == nil && session.remotePresentation?.followsCompanions == true ? true : nil,
                                           progress: progressNodes(of: session))
                 node.icon = session.icon
+                node.routes = routes[session.id.uuidString]
                 return node
             }
             var node = ControlWorkspaceNode(id: workspace.id.uuidString, name: workspace.name,

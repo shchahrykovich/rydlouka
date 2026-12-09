@@ -105,7 +105,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                  $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, store.shownProgress(of: $0))
             })
         }
-        _ = RowIconImages.shared.revision
+        _ = (RowIconImages.shared.revision, actions.router?.sessionNames)
         _ = store.selectedSessionID
         _ = store.sidebarSelectionIDs
         // sidebarMode flips the whole data source (tree ↔ flagged view), so a mode change must rebuild.

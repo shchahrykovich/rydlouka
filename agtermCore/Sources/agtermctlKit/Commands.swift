@@ -94,7 +94,7 @@ public struct Agtermctl: ParsableCommand {
     )
 
     #if os(macOS)
-    private static let hostSubcommands: [ParsableCommand.Type] = [Server.self]
+    private static let hostSubcommands: [ParsableCommand.Type] = [Server.self, RouterCommand.self]
     #else
     private static let hostSubcommands: [ParsableCommand.Type] = []
     #endif

@@ -265,6 +265,7 @@ renumbering. Do not reintroduce a count anywhere.
   `restore.capture`,
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
+- `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches
 - `zmx.list`, `zmx.screen`, `zmx.prune`, `zmx.kill`, `zmx.kill.pane`, `zmx.reset`, `zmx.tree`, `zmx.attach`, `zmx.attach.group`, `zmx.present`
 - `catalog.subscribe`, `catalog.op`: served by agterm-server, and by a Mac in Live sessions mode for the window the
@@ -336,6 +337,25 @@ set between the two is replayed, and resolves `--target` client-side with `Contr
 server's own rule. `SocketClient` has no receive timeout and `runBlocking` waits indefinitely, so
 `SessionWaitWatchdog` enforces `--timeout` from a timer that exits 124 even while a send is blocked; a
 deadline check in the poll loop alone cannot.
+
+`router run` is a client-side composite like `session wait`: `RouterRun.swift` runs the command in the caller's terminal,
+finds its listening port from the process tree and sends `router.add` with the command as owner. A server command could
+not do it, since the process belongs to the caller's pane. `--companion` sends `session.companion.new` with the same CLI line
+and polls `router.list`.
+
+The router is app-global and serves this Mac only, an exception the owner approved: the names resolve to the viewer's own
+loopback, so another host's route needs a forward per route. agterm-server refuses the commands (`ServerCommandPolicy`).
+The Router view changes nothing by design: routes are the agent's, and the view has no add, edit or remove.
+- Ports 80 and 443 open without root only on a wildcard address, so `Listener` refuses each peer that is not loopback.
+  Both shared ports open or neither does, and only while an HTTP route exists.
+- A Debug build uses 10080 and 10443, and hosted tests make no router: the installed app owns the standard ports.
+  `AGTERM_ROUTER_HTTP_PORT` and `AGTERM_ROUTER_HTTPS_PORT` name others.
+- A busy port is reported as in use, never with the name of the program that holds it.
+- The authority's certificate carries an X.509 name constraint to `localhost`, so trusting it gives no power over other names.
+- An owned route is saved with its process's start time and comes back only for that same process, so a server that outlives
+  an app restart keeps its name and a reused pid gets none.
+- `result.id` is set on `add` and `remove` only: the CLI tells one route from a list of one by it.
+- `NSExceptionDomains` in Info.plist lets a web overlay load `http://NAME.localhost`; `NSAllowsLocalNetworking` does not cover it.
 
 Claude usage (the Usage page, the limits in the status bar, Settings > Claude) is for the person at the screen:
 it deliberately has no command, read-back or CLI, and the skill does not describe it.

@@ -205,6 +205,7 @@
             <a href="#keymap" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">keymap</a>
             <a href="#hooks" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">hooks</a>
             <a href="#browser" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">browser</a>
+            <a href="#router" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">router</a>
             <a href="#config" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">config</a>
             <a href="#restore" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">restore</a>
             <a href="#recent" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">recent</a>
@@ -755,7 +756,11 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS remote.opened NAME host=HOST remote-session-id=ID</span>; they ride the
                 created/closed edges, so undo re-emits <span style="font-family: &quot;Fragment Mono&quot;, monospace">remote.opened</span>, and they say nothing
                 about whether ssh is still connected), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">app.launched</span> (once per app run, with no
-                window or session, after hooks are loaded and the control socket accepts connections), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span> (a message was queued for a pane: <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> is the recipient's, the payload carries its <span style="font-family: &quot;Fragment Mono&quot;, monospace">paneID</span>, the sender as <span style="font-family: &quot;Fragment Mono&quot;, monospace">from</span> (absent for a sender outside agterm) and <span style="font-family: &quot;Fragment Mono&quot;, monospace">messageID</span>, never the body), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
+                window or session, after hooks are loaded and the control socket accepts connections), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span> (a message was queued for a pane: <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> is the recipient's, the payload carries its <span style="font-family: &quot;Fragment Mono&quot;, monospace">paneID</span>, the sender as <span style="font-family: &quot;Fragment Mono&quot;, monospace">from</span> (absent for a sender outside agterm) and <span style="font-family: &quot;Fragment Mono&quot;, monospace">messageID</span>, never the body), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">router</span> (a <a href="#router" style="color: #b4cdf2">route</a> changed, carrying its key as
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, its <span style="font-family: &quot;Fragment Mono&quot;, monospace">address</span>, the <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">added</span>,
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">removed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">online</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">offline</span>, and
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">reason</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">exited</span> when its process ended; the human line reads
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS router NAME STATE ADDRESS [reason=REASON]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">path</span>, the rule's <span style="font-family: &quot;Fragment Mono&quot;, monospace">selector</span> list and <span style="font-family: &quot;Fragment Mono&quot;, monospace">pane</span>, plus
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">host</span> for a file copied from another host; the human line reads
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS opener.run NAME PANE selector=SELECTORS path=PATH [host=HOST]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">progress</span> (a pane's or overlay's OSC 9;4 report or <span style="font-family: &quot;Fragment Mono&quot;, monospace">session progress</span> write changed state, carrying
@@ -4519,8 +4524,113 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">session overlay hide</span>: the click replaces it and shows the new
                 page, and a clicked picture, markdown, HTML or text file does the same. A page that is only out of sight under a newer
                 pane overlay, or one the presenting Mac shows, is not replaced. A plain http link
-                uses the overlay only for an unqualified host name such as localhost, a .local name or a private or link-local IP address;
+                uses the overlay only for an unqualified host name such as localhost, a .localhost or .local name or a private or link-local IP address;
                 http to any other host opens in the browser. mailto, ftp and file links are unaffected. Same setting as Settings ▸ General ▸ Open links in.
+              </p>
+            </div>
+          </section>
+
+          <section id="router" style="scroll-margin-top: 88px; padding-top: 56px">
+            <h2
+              style="
+                font-family: &quot;Newsreader&quot;, Georgia, serif;
+                font-weight: 500;
+                font-size: 32px;
+                letter-spacing: -0.015em;
+                margin: 0 0 16px;
+                padding-bottom: 12px;
+                border-bottom: 1px solid rgba(218, 229, 249, 0.08);
+              "
+            >
+              router
+            </h2>
+            <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 0 0 16px">
+              Names under <span style="font-family: &quot;Fragment Mono&quot;, monospace">.localhost</span> for dev servers, TCP ports and folders on this Mac. App-global, and not available on agterm-server. A session that added routes lists their addresses as <span style="font-family: &quot;Fragment Mono&quot;, monospace">routes</span> in <a href="#tree" style="color: #b4cdf2">tree</a>, and each change is a <span style="font-family: &quot;Fragment Mono&quot;, monospace">router</span> <a href="#events" style="color: #b4cdf2">event</a>. See <a href="/docs#router" style="color: #b4cdf2">Router</a> in the guide.
+            </p>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router run NAME [--path P] [--strip-path] [--https-only] [--note T] [--port N] [--companion [--timeout S] [--json]] -- COMMAND...
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Run a dev server and give it a name. Starts the command in this terminal, finds the port it listens on and adds the route <span style="font-family: &quot;Fragment Mono&quot;, monospace">http://NAME.localhost</span>. With several open ports it takes the one that shows a web page; <span style="font-family: &quot;Fragment Mono&quot;, monospace">--port</span> names another. The route follows the server to a new port and goes away when the command ends. The exit code is the command's own.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">--companion</span> runs it in a new <a href="#session" style="color: #b4cdf2">companion</a> of the calling session instead, prints the address and the companion's id once the route is there, and returns. With no route after <span style="font-family: &quot;Fragment Mono&quot;, monospace">--timeout</span> seconds, 60 by default, it exits 124 and the companion stays open.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router add NAME TARGET [--path P] [--strip-path] [--https-only] [--note T] [--owner-pid PID]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Name a server that already runs. TARGET is a port, or an <span style="font-family: &quot;Fragment Mono&quot;, monospace">http://</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">https://</span> address on this Mac. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--path /api</span> answers only that path and what is under it; <span style="font-family: &quot;Fragment Mono&quot;, monospace">--strip-path</span> removes it before the request reaches the server. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--https-only</span> sends http requests to https. The route stays until it is removed, also after a restart; with <span style="font-family: &quot;Fragment Mono&quot;, monospace">--owner-pid</span> it goes away with that process. A route with the same name and path is replaced. Prints the address.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> the route in <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.routes</span> and its key, <span style="font-family: &quot;Fragment Mono&quot;, monospace">NAME/PATH</span>, as <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.id</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router add NAME --folder DIR
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Serve the files of a folder, with the same options. <span style="font-family: &quot;Fragment Mono&quot;, monospace">index.html</span> answers for its folder; a folder without one shows a list of its files.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router add NAME TARGET --tcp [--listen PORT]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Name a database or another server that does not speak HTTP. Clients connect to <span style="font-family: &quot;Fragment Mono&quot;, monospace">NAME.localhost:PORT</span>. Without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--listen</span> a free port is chosen and printed.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router remove NAME[/PATH] [--path P]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.remove</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Remove a route. Its server keeps running.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router list
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.list</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                List the routes. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.routes</span>, each with <span style="font-family: &quot;Fragment Mono&quot;, monospace">key</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">address</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">kind</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">http</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">tcp</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">target</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">project</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">online</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">problem</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">note</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> (the session that added it), <span style="font-family: &quot;Fragment Mono&quot;, monospace">ownerPID</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">httpsOnly</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">stripPath</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router status
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.status</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the open ports, the certificate and what keeps the router from working, such as <span style="font-family: &quot;Fragment Mono&quot;, monospace">Port 80 is in use</span>. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.router</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">http</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">https</span> (omitted while that port is not open), <span style="font-family: &quot;Fragment Mono&quot;, monospace">routes</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">online</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">certificate</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">none</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">not-trusted</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">trusted</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">broken</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">certificateFile</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">problems</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl router trust
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.trust</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Make macOS trust the router's certificate, so <span style="font-family: &quot;Fragment Mono&quot;, monospace">https://</span> names open with no warning. macOS shows its own password dialog and the command waits for it. The certificate can sign only names under <span style="font-family: &quot;Fragment Mono&quot;, monospace">.localhost</span>.
               </p>
             </div>
           </section>

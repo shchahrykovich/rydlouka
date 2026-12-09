@@ -162,6 +162,12 @@ public protocol ControlActions {
     func appIdentity() -> ControlResponse
     /// `update.check` asks the app's updater to check now; a host with no updater refuses.
     func checkForUpdates() async -> ControlResponse
+    /// `router.*` drive the router for `*.localhost` names; a host without one refuses.
+    func addRoute(_ route: LocalRoute) async -> ControlResponse
+    func removeRoute(_ key: String) async -> ControlResponse
+    func listRoutes() async -> ControlResponse
+    func routerStatus() async -> ControlResponse
+    func trustRouterCertificate() async -> ControlResponse
     func reloadGhosttyConfig() -> ControlResponse
     func sendNotification(_ target: String?, window: String?, title: String?, body: String) -> ControlResponse
     func setTheme(args: ControlArgs?) -> ControlResponse

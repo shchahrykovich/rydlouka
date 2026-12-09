@@ -293,6 +293,10 @@ struct EventCommandsTests {
         #expect(human[16] == "00:00:00 pane.focused api left pane-id=-")
         #expect(human[17] == "00:00:00 message api pane-id=tok from=S:Q id=m1")
         #expect(human[18] == "00:00:00 message api pane-id=tok from=- id=m2")
+        let route = ControlEvent(seq: 96, ts: 0, kind: .router,
+                                 payload: ControlEventPayload(name: "shop", state: "removed", reason: "exited", address: "http://shop.localhost"))
+        #expect(EventFormatter.human(route, timeZone: TimeZone(secondsFromGMT: 0)!)
+            == "00:00:00 router shop removed http://shop.localhost reason=exited")
 
         for event in events {
             let line = try EventFormatter.json(event)

@@ -2,22 +2,23 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces, top-level sessions; split panes; toggle scratch; run/hide/show overlays;
+  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide/show overlays;
   read exit status; show HTML pages (taking dropped files), URLs or dev servers in an overlay/page row;
+  name dev servers and host HTML folders at NAME.localhost;
   post a HUD/caption/notification/sidebar activity line/progress bar; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
   into or restart a pane by id, copy selection, set clipboard, paste files/images, search scrollback; manage windows, font size,
-  theme; reload/edit the keymap, event hooks, agterm-scoped ghostty config; run a custom command/file renderer; read
-  a closed window's screen; subscribe to status, notify, progress, lifecycle, selection,
+  theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
+  a closed window's screen; subscribe to status, progress, lifecycle, selection,
   pane, tree and launch events; wait on agent status.
   Covers window/workspace/session addressing, session links, AGTERM_* variables,
   other Macs' sessions/windows, agterm-server hosts, iPhone pairing, cookbook recipes, version/upgrades, troubleshooting,
-  filing bugs/feature requests.
+  filing bugs/requests.
 when_to_use: >
   Trigger on: agterm, agtermctl, AGTERM_SESSION_ID, and, from inside a session, plain requests such as
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -749,6 +750,11 @@ return to the sessions; read back from `windowView`).
 Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width` default to the frontmost but take a
 `--window` selector to target any open window.
 
+**router** — `router run NAME [--companion] -- COMMAND` (start a dev server and give it the name `NAME.localhost`) ·
+`router add NAME PORT` · `router add NAME --folder DIR` (host HTML files) · `router add NAME PORT --tcp [--listen PORT]` ·
+`router list` · `router remove NAME` · `router status` · `router trust`. This Mac only; see
+[Naming a dev server or hosting a folder](#naming-a-dev-server-or-hosting-a-folder).
+
 **notify** — `notify <body> [--title T]` — post a desktop notification attributed to a session. To signal that you need the user, prefer `session status` (`blocked`/`completed`), a persistent typed attention state rather than a one-shot banner; keep `notify` for a one-off nudge.
 
 **msg** — `msg send TEXT|--stdin --to SESSION:PANE [--to ...]` or `--all [--workspace W]` · `msg read [--ack] [--wait [--timeout N]]` ·
@@ -1130,6 +1136,40 @@ unless the page uses them, and none of the default look.
 
 reference.md has the full detail under `session overlay open --html`: slot conflicts and the refusals.
 Outside agterm (see [Am I inside agterm?](#am-i-inside-agterm)) `open <file>` is the fallback.
+
+## Naming a dev server or hosting a folder
+
+The router gives a server on this Mac a name instead of a port: `http://shop.localhost` in place of
+`localhost:5173`. Use it whenever you start a dev server for the user, or make HTML they should open in a browser.
+`*.localhost` needs no DNS and no `/etc/hosts`. The user sees the routes in the sidebar's **Router** view, which
+only shows them: adding and removing is your job.
+
+```bash
+agtermctl router list                                           # what exists: the same name and path is replaced
+agtermctl router run shop --companion -- npm run dev            # start it, print the address and the companion's id
+agtermctl router add shop 8000 --path /api                      # a server that already runs, under a path
+agtermctl router add report.shop --folder ./report              # host a folder of HTML, no server needed
+agtermctl router add db.shop 5432 --tcp --listen 15432          # a database: db.shop.localhost:15432
+agtermctl router remove shop/api                                # the server itself keeps running
+```
+
+- Start a dev server with `router run NAME --companion -- COMMAND`. It opens a companion of your session, finds the
+  port the command listens on, prints the address and returns, so it does not block you. Give the user that address.
+  Exit 124 means no port was opened within `--timeout` (60 s); read the output with
+  `session text --target COMPANION-ID`. Without `--companion` the command runs in your own shell until it ends.
+- The route of `router run` goes away when the command ends. To stop the server, close the companion.
+- Name the main server after the project folder (`shop`), others under it (`api.shop`), and a branch or worktree
+  `feat-login.shop`. The last part of the name is the project the Router view groups by.
+- With `--path /blog` the server still receives `/blog/...`, so the app must be built for that path. `--strip-path`
+  removes it from the request, but links the app writes without the path then break. Ask the user before you change
+  an app's base path.
+- `--folder` serves `index.html`, or a list of the files when there is none. Changes show on a browser reload.
+- If a server refuses the name as a blocked host, allow `.localhost` in its own dev configuration.
+- Use the printed address as it is. It starts with `https://` only once the certificate is trusted.
+  `router trust` opens a macOS password dialog, so run it only when the user asks for it.
+- `router status` prints what is wrong, for example `Port 80 is in use`. Tell the user which port is in use;
+  do not stop other programs to free it.
+- Not available for a session on another Mac or an agterm-server host: the names lead to this Mac only.
 
 ## Interactive pages
 

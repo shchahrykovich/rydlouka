@@ -353,6 +353,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public let tintOn: [String]?
     /// The row's own icon images by state and theme (`session.icon`); omitted for the built-in glyph.
     public var icon: RowIcon?
+    /// The addresses of the routes this session added with `router.add`; omitted when there are none.
+    public var routes: [String]?
     /// The parent's id for a companion; omitted for a top-level session.
     public let parent: String?
     /// True for a parent whose companions are folded; omitted otherwise.

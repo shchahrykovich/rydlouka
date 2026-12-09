@@ -249,6 +249,7 @@
             <div style="height: 16px"></div>
             <span style="color: #949dac; font-size: 11px; letter-spacing: 0.12em; padding: 4px 12px">HELP</span>
             <a href="#claude" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Claude usage</a>
+            <a href="#router" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Router</a>
             <a href="#restore" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Restore &amp; persistence</a>
             <a href="#troubleshooting" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9"
               >Troubleshooting</a
@@ -801,7 +802,7 @@ Back and Forward after the sidebar toggle, both available after a step back.
 </figure>
 <p><strong>Dock menu.</strong> Right-clicking agterm's Dock icon offers New Session, New Window, Quick Terminal, Dashboard, recent sessions and sessions needing attention, all for the last-active window. They stay with that window even if another one comes forward while the menu is open. New Window belongs to no window and is always available.</p>
 <p><strong>Menu bar icon.</strong> A shovel in the macOS menu bar opens the same menu. It shows a dot while a session in any open window is blocked or completed. Turn it off with <strong>Menu bar icon</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
-<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. <strong>Usage</strong> shows <a href="#claude">what Claude Code costs</a>; the other two are empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
+<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. <strong>Usage</strong> shows <a href="#claude">what Claude Code costs</a>, <strong>Router</strong> shows <a href="#router">the names of your dev servers</a>, and Automations is empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <p id="status-bar"><strong>Status bar.</strong> A bar along the bottom of the window, under the sidebar and the terminals, shows the number of sessions and companions in the window. Turn it off with <strong>Status bar</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <h3 id="navigation-close">Where you land after a close</h3>
 <p>Closing the session you are in returns you to the session you most recently worked in, not to the row next to it.</p>
@@ -1611,6 +1612,10 @@ agtermctl notify &quot;needs input&quot; --target &quot;$AGT_SESSION_ID&quot; --
 <tr>
 <td><code>tree.changed</code></td>
 <td>the sidebar tree changes, including an overlay, page or HUD opening or closing. Changes within 100 ms in one window fire once, so it says the tree moved, not what happened</td>
+</tr>
+<tr>
+<td><code>router</code></td>
+<td>a <a href="#router">route</a> is added, removed, starts answering or stops; carries its <code>name</code>, <code>address</code> and <code>state</code> (<code>added</code>, <code>removed</code>, <code>online</code>, <code>offline</code>), and <code>reason</code> <code>exited</code> when the route went away with its process</td>
 </tr>
 <tr>
 <td><code>app.launched</code></td>
@@ -2806,6 +2811,43 @@ timeout = 5</code></pre>
 <li><strong>New Claude session uses</strong> picks the configuration of <strong>New Claude Session</strong>.</li>
 <li><strong>Remove from List</strong> leaves the folder and its sessions on disk. Default stays in the list.</li>
 </ul>
+</section>
+
+          <!-- ROUTER -->
+          <section id="router" class="doc-v2" style="scroll-margin-top: 88px; padding-top: 56px">
+<h2>Router</h2>
+<p>The router gives a server on this Mac a name instead of a port: <code>http://site.localhost</code> in place of <code>localhost:5173</code>. It also hosts folders of HTML files. The names need no setup, work while agterm runs, and lead to this Mac only.</p>
+<p>You do not add names by hand. Ask your agent, with the <a href="#install-help">agent skill</a> installed:</p>
+<ul>
+<li>“Start npm run dev and give it a name”</li>
+<li>“Make an HTML report and host it”</li>
+<li>“Give my Postgres a name”</li>
+</ul>
+<p>The same works from a terminal:</p>
+<pre><code>agtermctl router run site -- npm run dev             # start a server and name it
+agtermctl router add site 8000 --path /api           # a server that already runs
+agtermctl router add report.site --folder ./report   # a folder of HTML files
+agtermctl router add db.site 5432 --tcp --listen 15432</code></pre>
+<p>See <a href="/commands#router">router</a> in the command reference for every option.</p>
+<h3 id="router-view">The Router view</h3>
+<p><strong>Router</strong> in the <a href="#sidebar-menu">sidebar menu</a> lists the names by project, which is the last part of a name: <code>site</code> and <code>api.site</code> are both in <code>site</code>. Click a project to fold it.</p>
+<ul>
+<li>A green dot means that the server answers. An empty one means that it does not, and the line under it says why.</li>
+<li>Click a name to open it in the browser. For a TCP route the click copies the address.</li>
+<li>Point at a row for its buttons: go to the session that added it, open it in the browser, copy the address.</li>
+</ul>
+<p>A session that added names shows them under its own name in the sidebar, before its <a href="#status-info">session info</a> and under the same setting.</p>
+<h3 id="router-life">How long a name lasts</h3>
+<p>A name made with <code>router run</code> goes away when its command ends. A name made with <code>router add</code> stays until it is removed, also after a restart. Names do not answer while agterm is closed.</p>
+<h3 id="router-attention">When Router shows a mark</h3>
+<p>An orange mark beside <strong>Router</strong> means that something needs you. Point at it, or open the view, to see what.</p>
+<table>
+<thead><tr><th>Message</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Trust the certificate</td><td>Browsers warn about <code>https://</code> names until you trust the router's certificate. Run <code>agtermctl router trust</code>, or ask your agent to; macOS asks for your password once. The certificate can sign only names under <code>.localhost</code>. <code>http://</code> names work without it.</td></tr>
+<tr><td>Port 80 or 443 is in use</td><td>Another program on this Mac has the port. Quit it, and the names start to answer by themselves. Until then HTTP names do not work; TCP names do.</td></tr>
+</tbody>
+</table>
 </section>
 
           <!-- RESTORE -->

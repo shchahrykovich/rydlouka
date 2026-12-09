@@ -292,6 +292,13 @@ struct SocketClient {
         if let recent = response.result?.recent {
             return formatRecent(recent)
         }
+        if let routes = response.result?.routes {
+            // router.add and router.remove name their one route in `id`
+            return formatRoutes(routes, status: response.result?.router, isList: response.result?.id == nil)
+        }
+        if let router = response.result?.router {
+            return formatRouterStatus(router)
+        }
         if let open = response.result?.recentOpen {
             let reopened = "reopened \(open.item.kind) \(open.item.title)"
             return open.complete ? reopened : reopened + " (incomplete: the entry stays in the list)"

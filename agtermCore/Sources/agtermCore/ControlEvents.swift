@@ -17,6 +17,7 @@ public enum ControlEventKind: String, Codable, CaseIterable, Sendable, Equatable
     case message
     case openerRun = "opener.run"
     case progress
+    case router
 }
 
 /// Kind-specific event data. Optional fields keep the encoded payload compact while preserving one
@@ -60,8 +61,10 @@ public struct ControlEventPayload: Codable, Sendable, Equatable {
     public var transition: String?
     /// The `progress` report's percent, nil when it carried none.
     public var percent: Int?
-    /// Why a `progress` report was cleared.
+    /// Why a `progress` report was cleared, or `exited` on a `router` event whose route went away with its process.
     public var reason: String?
+    /// The `router` route's address; its `name` is the route's key and its `state` added, removed, online or offline.
+    public var address: String?
 
     public init(name: String? = nil, status: String? = nil, pane: String? = nil,
                 blink: Bool? = nil, color: String? = nil, shape: String? = nil,
@@ -69,7 +72,8 @@ public struct ControlEventPayload: Codable, Sendable, Equatable {
                 host: String? = nil, paneID: String? = nil, parent: String? = nil,
                 from: String? = nil, messageID: String? = nil, remoteSessionID: String? = nil,
                 path: String? = nil, selector: String? = nil, state: String? = nil,
-                transition: String? = nil, percent: Int? = nil, reason: String? = nil) {
+                transition: String? = nil, percent: Int? = nil, reason: String? = nil, address: String? = nil) {
+        self.address = address
         self.state = state
         self.transition = transition
         self.percent = percent

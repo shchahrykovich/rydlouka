@@ -98,6 +98,11 @@ The event kinds and payloads are:
   `HH:MM:SS progress NAME PANE TRANSITION [STATE] [PERCENT%] [reason=REASON]`. agterm-server emits it only for
   bars set with `session progress`, their expiry and restart included.
 
+- `router`: a [route](#router) changed. `name` is its key (`shop/api`), `address` what a user opens, and `state`
+  is `added`, `removed`, `online` or `offline`; `reason` is `exited` on a route removed because its process ended.
+  `session` is the session that added it, absent when there was none. The human line reads
+  `HH:MM:SS router NAME STATE ADDRESS [reason=REASON]`.
+
 Every event has `seq` (app-wide sequence), `ts` (Unix timestamp), `kind`, optional
 `window`/`workspace`/`session` ids, and `payload`. Human mode prints one compact line. `--json` emits
 one bare `ControlEvent` JSON object per line and flushes promptly.
@@ -2179,7 +2184,8 @@ expect points to convert to columns without one.
 in the window's terminal area, or `terminal` to return to its sessions, and prints the view shown. A view takes
 the keyboard, so `session type` still reaches the hidden session but a user's keys do not. Selecting any session
 (`session select` included) returns to `terminal`. Same `--window` selector as `sidebar width`; refused by
-agterm-server. Read back from the tree's top-level `windowView`. Usage is for the person at the screen; the other two are empty for now.
+agterm-server. Read back from the tree's top-level `windowView`. Router shows the routes of [router](#router); Usage is for the
+person at the screen; Automations is empty for now.
 
 ## notify
 
@@ -2524,6 +2530,49 @@ only for a host the page could load: an unqualified name such as `localhost`, a 
 address; `http` to any other host name opens in the browser. `mailto`, `ftp` and `file` links are
 unaffected. The setting is the one in Settings > General > Open links in. App-global; refuses a target or
 `--window`. Read back `linkOpenMode` at the top of `tree --json`. No event reports a change.
+
+## router
+
+Names under `.localhost` for servers and folders on this Mac. Routes live in the running app: the names stop
+answering when it quits and come back when it starts. The sidebar's Router view lists them and changes nothing.
+
+- `agtermctl router run NAME [--path P] [--strip-path] [--https-only] [--note T] [--port N] -- COMMAND...` - run
+  COMMAND in this terminal, find the port it listens on and add the route. The address goes to stderr as
+  `ADDRESS → TARGET`; output, Ctrl+C and the exit code are the command's own. With several open ports it takes the
+  one that shows a web page, and `--port` names another. If the server moves to another port the route follows.
+  The route ends with the command. `--note` defaults to the command line.
+- `agtermctl router run NAME --companion [--timeout S] [--json] -- COMMAND...` - the same in a new companion of the
+  calling session, without selecting it. Prints the address and `companion ID`, or with `--json` the route, whose
+  `session` is the companion. Exits 124 when no route appeared within `--timeout` (default 60); the companion stays.
+- `agtermctl router add NAME TARGET [--path P] [--strip-path] [--https-only] [--note T] [--owner-pid PID]` - name a
+  server that already runs. TARGET is a port, or `http://` or `https://` with `127.0.0.1`, `localhost` or `[::1]`.
+- `agtermctl router add NAME --folder DIR` - serve the files of a folder, with the same options. `index.html` answers for its
+  folder, and a folder without one shows a list of its files. `/` is refused.
+- `agtermctl router add NAME TARGET --tcp [--listen PORT]` - a TCP port for a server that does not speak HTTP. TARGET is a port or
+  `tcp://HOST:PORT`. Clients connect to `NAME.localhost:PORT`; without `--listen` a free port is chosen and printed.
+- `agtermctl router remove NAME[/PATH] [--path P]` - remove a route; its server keeps running.
+- `agtermctl router list` - every route with its address, target and whether the target answers now.
+- `agtermctl router status` - the open ports, the number of routes, the certificate and the problems.
+- `agtermctl router trust` - make macOS trust the router's certificate. macOS shows a password dialog and the command
+  waits for it. The certificate can sign only names under `.localhost`.
+
+`add` replaces a route with the same name and path, and prints the address. A route stays until it is removed, also
+after a restart; one with `--owner-pid`, or made by `run`, goes away with its process. A name is labels of `a-z`,
+`0-9` and `-`, joined by dots, without `.localhost`; its last label is the project. `router` is reserved:
+`http://router.localhost` lists the routes. The longest matching `--path` wins. Only programs on this Mac can connect.
+
+The shared ports are 80 and 443, open only while there is an HTTP route. When one is taken, `router status` says
+`Port 80 is in use`, the routes are kept, and the router tries again by itself. Addresses start with `http://` until the
+certificate is trusted. A program with a trust list of its own, such as Node or Python, takes `certificateFile`.
+
+JSON: `result.routes` holds the routes: `key` (what `remove` takes), `address`, `kind` (`http` or `tcp`), `target`
+(a folder as `file:///...`), `project`, `online`, and when set `problem`, `note`, `session`, `ownerPID`, `httpsOnly`
+and `stripPath`. `add` and `remove` answer the one route and its key as `result.id`. `result.router`, absent on `remove`, holds `http` and
+`https` (the open ports), `routes`, `online`, `certificate` (`none`, `not-trusted`, `trusted` or `broken`),
+`certificateFile` and `problems`. A session that added routes lists their addresses as `routes` in `tree`. Changes are
+[`router` events](#events).
+
+All of them are app-global. agterm-server refuses them.
 
 ## config
 

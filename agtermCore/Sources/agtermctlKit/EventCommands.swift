@@ -120,6 +120,9 @@ enum EventFormatter {
             return "\(time) \(event.kind.rawValue) \(name) \(event.payload.pane ?? "-")"
                 + " selector=\(event.payload.selector ?? "-") path=\(event.payload.path ?? "-")"
                 + (event.payload.host.map { " host=\($0)" } ?? "")
+        case .router:
+            return "\(time) \(event.kind.rawValue) \(name) \(event.payload.state ?? "-") \(event.payload.address ?? "-")"
+                + (event.payload.reason.map { " reason=\($0)" } ?? "")
         case .progress:
             let p = event.payload
             return ([time, event.kind.rawValue, name, p.pane ?? "-", p.transition ?? "-"] + [p.state].compactMap { $0 }
