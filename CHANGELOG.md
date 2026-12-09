@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.2.0 - 2026-12-09
+
+### New Features
+
+- **Router.** A server on this Mac gets a name instead of a port: `http://site.localhost` in place of `localhost:5173`. `rydloukactl router run site -- npm run dev` starts a server, finds its port and names it until the command ends. `router add` names a server that already runs, a folder of HTML files or a TCP port such as a database. The Router view in the sidebar menu lists the names and shows which servers answer, and a session shows the names it added. `rydloukactl router trust` makes macOS trust the certificate for `https://` names. The names work on this Mac only, while Rydlouka runs
+- **Claude usage.** The Usage view in the sidebar menu shows what Claude Code sessions on this Mac cost at API prices: a table of sessions, a page for each session with its summary, timeline, context and transcript, the cost of each tool, and the limits of your plan. The status bar shows how much of today's part and of the week's limit each configuration has used. Sessions on other computers are not counted
+- **Claude configurations.** Settings ▸ Claude lists Claude Code folders, each with its own login, settings, skills and limits, and adds new ones. File ▸ New Claude Session opens a session that runs `claude`, and New Claude Session With picks the configuration
+
+### Improved
+
+- includes the changes of agterm v0.46.1, listed in the section below. New since Rydlouka 1.1.0: Settings ▸ Phones ▸ Inactivity timer, off by default, and a pane restarted in a session attached from another Mac is led by this Mac again
+- the command line names itself `rydloukactl` in its help and in the message a second launch prints, and the app bundle has a `rydloukactl` link beside `agtermctl`
+
+### Bug Fixes
+
+- "No session selected" was dark text on a dark background when macOS was light and the terminal theme dark
+- `⌘.` on a page that failed to load follows the keyboard layout, so ⌘E on Dvorak - QWERTY ⌘ no longer closes it
+
 ## v1.1.0 - 2026-12-09
 
 ### New Features
