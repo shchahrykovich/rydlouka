@@ -82,10 +82,10 @@ struct SurfaceTargetOptions: ParsableArguments {
     var target: String = "active"
 }
 
-/// Agtermctl is the root `agtermctl` command. The local-only subcommands `control-api.md` lists never open the socket.
+/// Agtermctl is the root command, named for the fork (`ForkBranding.cliName`). The local-only subcommands `control-api.md` lists never open the socket.
 public struct Agtermctl: ParsableCommand {
     public static let configuration = CommandConfiguration(
-        commandName: "agtermctl",
+        commandName: ForkBranding.cliName,
         abstract: "Drive agterm over its control socket, and install its terminfo entry on other hosts.",
         subcommands: [Tree.self, Events.self, Workspace.self, Session.self, Surface.self, Dashboard.self, Window.self, Quick.self,
                       Sidebar.self, Notify.self, Msg.self, Font.self, Keymap.self, Hooks.self, Browser.self, Config.self, Theme.self, Pick.self,

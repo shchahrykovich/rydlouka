@@ -189,6 +189,8 @@ targets:
           [ -f "$stamp_src" ] || { echo "zmx build stamp not found at $stamp_src" >&2; exit 1; }
           mkdir -p "$(dirname "$cli_dest")" "$(dirname "$license_dest")"
           cp -f "$src" "$cli_dest"
+          # ForkBranding.cliName, so an agent looking inside the bundle finds the fork's name; relative, so the seal accepts it
+          ln -sfn agtermctl "$(dirname "$cli_dest")/rydloukactl"
           cp -f "$host_src" "$host_dest"
           cp -f "$zmx_src" "$zmx_dest"
           cp -f "$license_src" "$license_dest"

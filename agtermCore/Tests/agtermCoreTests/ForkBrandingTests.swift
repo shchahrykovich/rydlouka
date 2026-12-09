@@ -73,4 +73,9 @@ struct ForkBrandingTests {
             #expect(ForkBranding.skillNote.contains("`RYDLOUKA_\(key)`"))
         }
     }
+
+    @Test func aSecondInstanceIsPointedAtTheForkCLI() {
+        #expect(ForkBranding.instanceRunningReason(stateDirectory: "/s")
+            == "another instance is already running on /s; control it with rydloukactl")
+    }
 }

@@ -61,7 +61,7 @@ struct agtermApp: App {
             stateDirectoryLock = lock
             return
         case .heldByAnother:
-            reason = "another instance is already running on \(directory.path); control it with agtermctl"
+            reason = ForkBranding.instanceRunningReason(stateDirectory: directory.path)
         case .unavailable(let detail):
             reason = "cannot claim the state directory: \(detail)"
         }

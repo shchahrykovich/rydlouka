@@ -23,6 +23,11 @@ public enum ForkBranding {
         return result
     }
 
+    /// Why a second launch on a held state directory exits; it names the CLI an agent should reach for.
+    public static func instanceRunningReason(stateDirectory path: String) -> String {
+        "another instance is already running on \(path); control it with \(cliName)"
+    }
+
     static let skillNote = """
     > **Rydlouka is a fork of agterm.** Rydlouka is the new name of the same terminal: everything this skill says \
     about agterm applies to Rydlouka.
