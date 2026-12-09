@@ -53,6 +53,17 @@ extension View {
     }
 }
 
+/// What the terminal area says when no session is selected.
+struct NoSessionNotice: View {
+    let chromeText: Color
+
+    var body: some View {
+        // a system color follows macOS, and the terminal theme can be dark while macOS is light
+        Text("No session selected")
+            .foregroundStyle(chromeText.opacity(0.66))
+    }
+}
+
 /// `WindowContentView`'s detail deck: every session's terminal content — panes, split, scratch, and both
 /// overlay kinds — plus the inactive-pane mute.
 extension WindowContentView {
@@ -63,8 +74,7 @@ extension WindowContentView {
         let sessions = store.workspaces.flatMap(\.sessions)
         TerminalDeck {
             if store.activeSession == nil {
-                Text("No session selected")
-                    .foregroundStyle(.secondary)
+                NoSessionNotice(chromeText: chromeText)
             }
             ForEach(sessions, id: \.id) { session in
                 let isActive = session.id == store.selectedSessionID
