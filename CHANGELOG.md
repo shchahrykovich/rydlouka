@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1 - 2026-12-09
+
+### Improved
+
+- **Trust the router certificate with a button.** The Router view has **Trust Certificate…** in place of a request to copy for an agent. macOS asks for your password once, and `https://` names then open with no warning. If macOS refuses, the view shows why. `rydloukactl router trust` still does the same
+
 ## v1.2.0 - 2026-12-09
 
 ### New Features
