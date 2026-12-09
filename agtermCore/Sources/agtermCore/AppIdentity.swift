@@ -5,6 +5,11 @@ import Foundation
 /// number a recipe checks its minimum against; `commit` is diagnostics only and never part of that
 /// comparison.
 public struct AppIdentity: Codable, Sendable, Equatable {
+    /// The name the user sees in the menu bar, the Dock and dialogs; `CFBundleName` in Info.plist matches it.
+    public static let displayName = "Rydlouka"
+    /// The macOS state directory under Application Support, and the `-debug` sibling's stem.
+    public static let stateDirectoryName = "rydlouka"
+
     public let version: String
     /// The build's git commit, omitted for a build that recorded none.
     public let commit: String?

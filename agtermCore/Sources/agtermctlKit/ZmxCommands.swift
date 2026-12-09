@@ -48,7 +48,7 @@ struct Zmx: ParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: "Reset live sessions that are unsupervised or predate the recorded zmx update, then reopen.",
             discussion: """
-            The same operation as Agterm > Reset Live Sessions, without the dialog. A live session created \
+            The same operation as \(AppIdentity.displayName) > Reset Live Sessions, without the dialog. A live session created \
             before the session host existed keeps its own macOS permission identity, so every new version \
             of a tool in it asks for the microphone again. The reset ends those sessions' processes at the \
             next launch and recreates them under the host, starting their captured commands again where \
@@ -56,7 +56,7 @@ struct Zmx: ParsableCommand {
             build: live sessions keep the zmx they started with through updates. Other supervised sessions \
             are left alone.
 
-            agterm quits and reopens itself right after answering. Running work in the affected sessions \
+            \(AppIdentity.displayName) quits and reopens itself right after answering. Running work in the affected sessions \
             stops, and agent conversations may need to be resumed by hand. Run from inside one of those \
             sessions, this kills the shell this agtermctl runs in.
 

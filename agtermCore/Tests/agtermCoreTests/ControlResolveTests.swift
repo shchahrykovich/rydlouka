@@ -130,6 +130,14 @@ struct ControlResolveTests {
         #expect(path == "/Users/x/Library/Application Support/agterm/agterm.sock")
     }
 
+    #if os(macOS)
+    @Test func theAppAndTheCLIDefaultToTheSameRydloukaStateDirectory() {
+        let cli = ControlResolve.defaultStateDirectory(environment: ["HOME": NSHomeDirectory()])
+        #expect(cli == PersistenceStore.defaultDirectory.path)
+        #expect(URL(fileURLWithPath: cli).lastPathComponent == "rydlouka")
+    }
+    #endif
+
     @Test func ownershipLockSitsBesideTheSocketItGuards() {
         let socket = ControlResolve.socketPath(stateDir: "/tmp/agterm-state", appSupport: "/unused")
         #expect(ControlResolve.ownershipLockPath(forSocket: socket) == "/tmp/agterm-state/agterm.sock.lock")

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 shots="$HOME/Library/Containers/com.umputun.agtermUITests.xctrunner/Data/tmp/agterm-shots"
 out=build/screenshots
-helper="$PWD/build/DerivedData/Build/Products/Debug/agterm.app/Contents/MacOS/agterm-session-host"
+helper="$PWD/build/DerivedData/Build/Products/Debug/Rydlouka.app/Contents/MacOS/agterm-session-host"
 domain="gui/$(id -u)"
 
 # each test's session host outlives the app and has no idle exit; stop only a host this run's tests

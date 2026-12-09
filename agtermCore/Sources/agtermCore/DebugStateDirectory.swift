@@ -11,7 +11,7 @@ public enum DebugStateDirectory {
     }
 
     /// configStateDirectory is the state directory `ConfigPaths.configDirectory` should see: nil for the
-    /// `agterm-debug` sibling, so an unisolated Debug launch reads the default config directory. The test
+    /// `-debug` sibling, so an unisolated Debug launch reads the default config directory. The test
     /// is the exact path, so a launch naming that sibling explicitly, Release included, gets the same.
     public static func configStateDirectory(environment: [String: String], liveDirectory: URL) -> String? {
         guard let stateDir = environment[environmentKey], stateDir != sibling(of: liveDirectory) else { return nil }
@@ -19,6 +19,6 @@ public enum DebugStateDirectory {
     }
 
     private static func sibling(of liveDirectory: URL) -> String {
-        liveDirectory.deletingLastPathComponent().appendingPathComponent("agterm-debug", isDirectory: true).path
+        liveDirectory.deletingLastPathComponent().appendingPathComponent(AppIdentity.stateDirectoryName + "-debug", isDirectory: true).path
     }
 }

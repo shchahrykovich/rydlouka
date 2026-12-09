@@ -110,8 +110,12 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.umputun.agterm
-        PRODUCT_NAME: agterm
+        PRODUCT_BUNDLE_IDENTIFIER: com.shchahrykovich.rydlouka
+        # The bundle file, and so the Dock/Finder name, is Rydlouka.app; the executable and the Swift module
+        # keep `agterm`, so paths inside the bundle and `@testable import agterm` do not change.
+        PRODUCT_NAME: Rydlouka
+        EXECUTABLE_NAME: agterm
+        PRODUCT_MODULE_NAME: agterm
         INFOPLIST_FILE: agterm/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: agterm/agterm.entitlements
@@ -133,11 +137,11 @@ targets:
       configs:
         # Debug/dev builds get a DISTINCT bundle id. XCUITest terminates any running instance of the
         # app-under-test's bundle id before launching, so a shared id would kill the deployed Release
-        # app the user runs daily. Release keeps the real id (com.umputun.agterm) — only Debug is
+        # app the user runs daily. Release keeps the real id (com.shchahrykovich.rydlouka) — only Debug is
         # isolated. State/socket are path-based, not bundle-id-derived: a Debug launch without
         # AGTERM_STATE_DIR adopts its own agterm-debug directory (DebugStateDirectory).
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.umputun.agterm.debug
+          PRODUCT_BUNDLE_IDENTIFIER: com.shchahrykovich.rydlouka.debug
           # Debug alone needs the three hardened-runtime exceptions; see the header of the file.
           CODE_SIGN_ENTITLEMENTS: agterm/agterm-debug.entitlements
           # a scheme nothing opens, so Launch Services never hands agterm:// links to a Debug build
@@ -254,7 +258,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # XCTest instantiates it at bundle load; it makes every hosted window transparent.
         INFOPLIST_KEY_NSPrincipalClass: HostedWindowHider
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/agterm.app/Contents/MacOS/agterm"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Rydlouka.app/Contents/MacOS/agterm"
         BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_IDENTITY: "-"
         # Hosted AppKit tests call isolated app code on the main actor; strict

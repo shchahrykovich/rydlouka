@@ -117,7 +117,7 @@ extension agtermApp {
     @CommandsBuilder
     var appCommands: some Commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About Agterm") { showAboutPanel() }
+                Button("About \(AppIdentity.displayName)") { showAboutPanel() }
                 Button("Check for Updates…") { updates.checkForUpdates() }
                     .disabled(!updates.canCheck)
             }

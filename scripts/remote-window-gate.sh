@@ -6,11 +6,11 @@
 #
 # usage: AGTERM_STATE_DIR=/tmp/agw scripts/remote-window-gate.sh [COUNT]
 #   COUNT            sessions created on the server, default 20
-#   AGTERM_GATE_APP  the Debug bundle, default build/DerivedData/Build/Products/Debug/agterm.app
+#   AGTERM_GATE_APP  the Debug bundle, default build/DerivedData/Build/Products/Debug/Rydlouka.app
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="${AGTERM_GATE_APP:-$ROOT/build/DerivedData/Build/Products/Debug/agterm.app}"
+APP="${AGTERM_GATE_APP:-$ROOT/build/DerivedData/Build/Products/Debug/Rydlouka.app}"
 COUNT="${1:-20}"
 CONTAINER=agterm-server-test
 KEYS="$ROOT/build/server-container"

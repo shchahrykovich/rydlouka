@@ -406,7 +406,7 @@ jobs:
       - name: Report the compilation cache
         run: echo "restored '${{ steps.cas.outputs.cache-matched-key }}', $(du -sh build/cas | cut -f1)"
       - name: Surface teardown under mailbox pressure
-        run: python3 scripts/test-surface-teardown.py build/DerivedData/Build/Products/Release/agterm.app --evidence surface-teardown
+        run: python3 scripts/test-surface-teardown.py build/DerivedData/Build/Products/Release/Rydlouka.app --evidence surface-teardown
       - name: Upload surface teardown diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -419,7 +419,7 @@ jobs:
       - name: Verify helper signatures and entitlements
         shell: bash
         run: |
-          app=build/DerivedData/Build/Products/Release/agterm.app
+          app=build/DerivedData/Build/Products/Release/Rydlouka.app
           for name in agtermctl zmx agterm-session-host; do
             helper="$app/Contents/MacOS/$name"
             [ -f "$helper" ] || { echo "$name not found at $helper" >&2; exit 1; }
@@ -437,7 +437,7 @@ jobs:
       - name: Verify the app's Release entitlements
         shell: bash
         run: |
-          app=build/DerivedData/Build/Products/Release/agterm.app
+          app=build/DerivedData/Build/Products/Release/Rydlouka.app
           [ -d "$app" ] || { echo "app not found at $app" >&2; exit 1; }
           # values and their types, not just names. A key set to <false/> is not granted and macOS treats
           # it exactly like a missing one, so a name-only compare would pass that through; and codesign

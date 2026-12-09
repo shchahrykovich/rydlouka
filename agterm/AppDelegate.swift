@@ -430,7 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let className = NSStringFromClass(type(of: window))
         return className.contains("SwiftUI")
-            && window.title == "Agterm"
+            && window.title == AppIdentity.displayName
             && window.styleMask.contains(.titled)
             && window.canBecomeKey
     }
@@ -465,7 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsModel?.settings.confirmQuit == false { return .terminateNow }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Quit Agterm?"
+        alert.messageText = "Quit \(AppIdentity.displayName)?"
         alert.informativeText = QuitPrompt.message(windows: counts.windows, sessions: counts.sessions,
                                                    mode: GhosttyApp.shared.restoreLaunchDecision.active)
         alert.addButton(withTitle: "Quit")

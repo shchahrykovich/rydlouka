@@ -7,9 +7,9 @@
 	<key>CFBundleExecutable</key>
 	<string>agterm</string>
 	<key>CFBundleName</key>
-	<string>Agterm</string>
+	<string>Rydlouka</string>
 	<key>CFBundleDisplayName</key>
-	<string>Agterm</string>
+	<string>Rydlouka</string>
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
@@ -41,49 +41,49 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Umputun</string>
 	<key>NSAppDataUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, docker talking to Docker Desktop) request access to other applications' data through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, docker talking to Docker Desktop) request access to other applications' data through Rydlouka.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, an osascript one-liner or a build script) request permission to control other apps through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, an osascript one-liner or a build script) request permission to control other apps through Rydlouka.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, a system-audio capture or transcription tool) request permission to record system audio through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, a system-audio capture or transcription tool) request permission to record system audio through Rydlouka.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Command-line tools you run inside agterm request Bluetooth access through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request Bluetooth access through Rydlouka.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your calendars through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your calendars through Rydlouka.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your calendars through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your calendars through Rydlouka.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-	<string>Command-line tools you run inside agterm request permission to add events to your calendars through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request permission to add events to your calendars through Rydlouka.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, ffmpeg capturing video) request camera access through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, ffmpeg capturing video) request camera access through Rydlouka.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your contacts through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your contacts through Rydlouka.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your Desktop folder through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your Desktop folder through Rydlouka.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your Documents folder through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your Documents folder through Rydlouka.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your Downloads folder through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your Downloads folder through Rydlouka.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, connecting to a .local host) request local network access through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, connecting to a .local host) request local network access through Rydlouka.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>Command-line tools you run inside agterm request your location through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request your location through Rydlouka.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, voice dictation in Claude Code) request microphone access through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, voice dictation in Claude Code) request microphone access through Rydlouka.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to files on network volumes through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to files on network volumes through Rydlouka.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, osxphotos) request access to your photo library through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, osxphotos) request access to your photo library through Rydlouka.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your reminders through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your reminders through Rydlouka.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to your reminders through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to your reminders through Rydlouka.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Command-line tools you run inside agterm request access to files on removable volumes through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request access to files on removable volumes through Rydlouka.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Command-line tools you run inside agterm request speech recognition through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka request speech recognition through Rydlouka.</string>
 	<key>NSSystemAdministrationUsageDescription</key>
-	<string>Command-line tools you run inside agterm (for example, dscl editing a directory record) request permission to change system configuration through agterm.</string>
+	<string>Command-line tools you run inside Rydlouka (for example, dscl editing a directory record) request permission to change system configuration through Rydlouka.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

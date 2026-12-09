@@ -153,7 +153,7 @@ private struct GeneralSettingsView: View {
                     Text("Restore sessions").help("What each pane comes back with at launch: a new shell, its last command started again, or the same program still running")
                 }
                 .accessibilityIdentifier("settings-restore-mode")
-                SettingHint("Changes apply after restarting agterm.")
+                SettingHint("Changes apply after restarting \(AppIdentity.displayName).")
                     .accessibilityIdentifier("settings-restore-restart-hint")
                 if model.settings.effectiveRestoreMode == .live,
                    let reason = GhosttyApp.shared.liveRestoreUnavailableReason {
@@ -190,7 +190,7 @@ private struct GeneralSettingsView: View {
                 }
                 .accessibilityIdentifier("settings-quick-terminal-size")
                 Toggle(isOn: inheritGlobalGhosttyConfig) {
-                    Text("Use my global Ghostty config").help("Load your standalone Ghostty settings in agterm too")
+                    Text("Use my global Ghostty config").help("Load your standalone Ghostty settings in \(AppIdentity.displayName) too")
                 }
                 .accessibilityIdentifier("settings-inherit-global-ghostty")
                 SettingHint("Also loads ~/.config/ghostty/config.")
@@ -420,7 +420,7 @@ private struct NotificationsSettingsView: View {
                     Text("Once").tag(DockBounce.once)
                     Text("Until focused").tag(DockBounce.untilFocused)
                 } label: {
-                    Text("Bounce Dock icon").help("How the Dock icon bounces when a notification arrives while agterm is in the background")
+                    Text("Bounce Dock icon").help("How the Dock icon bounces when a notification arrives while \(AppIdentity.displayName) is in the background")
                 }
                 .accessibilityIdentifier("settings-dock-bounce")
 
@@ -745,7 +745,7 @@ private struct KeyMappingSettingsView: View {
                         Text(source.name).tag(String?.some(source.id))
                     }
                 } label: {
-                    Text("Layout in agterm").help("A keyboard layout selected whenever agterm has focus. Your earlier one returns in other apps")
+                    Text("Layout in \(AppIdentity.displayName)").help("A keyboard layout selected whenever \(AppIdentity.displayName) has focus. Your earlier one returns in other apps")
                 }
                 .accessibilityIdentifier("settings-terminal-input-source")
                 .onAppear { enabledInputSources = TerminalInputSource.enabledSources() }
@@ -758,7 +758,7 @@ private struct KeyMappingSettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 } label: {
-                    Text("Mode").help("Lock undoes a layout switch inside agterm at once. Switch on focus keeps it until you leave")
+                    Text("Mode").help("Lock undoes a layout switch inside \(AppIdentity.displayName) at once. Switch on focus keeps it until you leave")
                 }
                 .disabled(model.settings.terminalInputSource == nil)
                 .accessibilityIdentifier("settings-input-source-mode")

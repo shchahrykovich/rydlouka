@@ -153,7 +153,7 @@ struct ServerInstaller {
     }
 
     private func releaseInfo() throws -> (version: String, checksums: String) {
-        let refusal = "this agtermctl is not inside a release agterm.app; scripts/install-server.sh installs from a source tree"
+        let refusal = "this agtermctl is not inside a release \(AppIdentity.displayName).app; scripts/install-server.sh installs from a source tree"
         guard let bundle = effects.bundle(), let identity = AppIdentity.installed(bundleURL: bundle) else {
             throw SocketClientError(refusal)
         }

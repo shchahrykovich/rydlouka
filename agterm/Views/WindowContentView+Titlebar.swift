@@ -282,7 +282,7 @@ extension WindowContentView {
 }
 
 /// The OS window title: the active session's display name, suffixed as "session — window" for a custom
-/// (user-set) window name; auto "window N" names are omitted, and "Agterm" when nothing is selected. Always
+/// (user-set) window name; auto "window N" names are omitted, and the app name when nothing is selected. Always
 /// the real name, regardless of the Interface toggles that gate only the on-screen `TitlebarLabel`, so
 /// Mission Control and the Window menu stay labelled.
 struct WindowTitleSync: View {
@@ -298,7 +298,7 @@ struct WindowTitleSync: View {
     }
 
     private var title: String {
-        let session = store.activeSession?.displayName ?? "Agterm"
+        let session = store.activeSession?.displayName ?? AppIdentity.displayName
         guard let name = library.customWindowName(for: windowID) else { return session }
         return "\(session) — \(name)"
     }
@@ -370,7 +370,7 @@ struct TitlebarLabel: View {
         return TitlebarComposition.compose(
             TitlebarComposition.Parts(
                 workspaceName: workspace?.name,
-                sessionName: showsSessionName ? (store.activeSession?.displayName ?? "Agterm") : nil,
+                sessionName: showsSessionName ? (store.activeSession?.displayName ?? AppIdentity.displayName) : nil,
                 windowName: showsWindowName ? library.customWindowName(for: windowID) : nil,
                 context: showsContext ? store.activeSession?.effectiveContext : nil,
                 detail: store.activeSession?.subtitleDetail ?? "",

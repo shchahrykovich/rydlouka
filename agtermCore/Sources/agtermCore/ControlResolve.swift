@@ -69,7 +69,7 @@ public enum ControlResolve {
     }
 
     /// defaultStateDirectory is the state directory when `AGTERM_STATE_DIR` is unset:
-    /// `~/Library/Application Support/agterm` on macOS; on Linux, where agterm-server lives, `$XDG_STATE_HOME/agterm`
+    /// `~/Library/Application Support/<AppIdentity.stateDirectoryName>` on macOS; on Linux, where agterm-server lives, `$XDG_STATE_HOME/agterm`
     /// (an absolute value only) or `~/.local/state/agterm`, so a bare ssh command finds it. `/tmp/agterm` with no HOME.
     public static func defaultStateDirectory(environment: [String: String]) -> String {
         #if os(Linux)
@@ -78,7 +78,7 @@ public enum ControlResolve {
         }
         return environment["HOME"].map { ($0 as NSString).appendingPathComponent(".local/state/agterm") } ?? "/tmp/agterm"
         #else
-        return environment["HOME"].map { ($0 as NSString).appendingPathComponent("Library/Application Support/agterm") }
+        return environment["HOME"].map { ($0 as NSString).appendingPathComponent("Library/Application Support/" + AppIdentity.stateDirectoryName) }
             ?? "/tmp/agterm"
         #endif
     }

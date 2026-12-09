@@ -525,7 +525,7 @@ class ControlAPITestCase: XCTestCase {
     func openAskCLI(_ arguments: [String]) throws -> String {
         let process = Process()
         process.executableURL = Bundle.main.bundleURL.deletingLastPathComponent()
-            .appendingPathComponent("agterm.app/Contents/MacOS/agtermctl")
+            .appendingPathComponent("Rydlouka.app/Contents/MacOS/agtermctl")
         process.arguments = ["ask", "Choose an action", "--no-block", "--socket", socketPath] + arguments
         let output = Pipe()
         process.standardOutput = output
@@ -561,7 +561,7 @@ class ControlAPITestCase: XCTestCase {
     func runCLI(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
         let process = Process()
         process.executableURL = Bundle.main.bundleURL.deletingLastPathComponent()
-            .appendingPathComponent("agterm.app/Contents/MacOS/agtermctl")
+            .appendingPathComponent("Rydlouka.app/Contents/MacOS/agtermctl")
         process.arguments = arguments + ["--socket", socketPath]
         process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("AGTERM_") }
         let out = Pipe(), err = Pipe()

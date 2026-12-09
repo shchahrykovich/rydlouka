@@ -8,8 +8,8 @@
       "layers" : [
         {
           "glass" : false,
-          "image-name" : "21E595C3-2B37-478F-8762-21397D63C722.png",
-          "name" : "21E595C3-2B37-478F-8762-21397D63C722"
+          "image-name" : "shovel.png",
+          "name" : "shovel"
         }
       ],
       "opacity" : 1,

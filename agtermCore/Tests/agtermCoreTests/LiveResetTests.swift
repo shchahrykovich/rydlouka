@@ -446,27 +446,27 @@ struct LiveResetTests {
     func dialogTextNamesTheSessionsThatPredateTheUpdate(sessions: Int, outdated: Int, sentence: String) {
         let text = LiveReset.dialogText(sessionCount: sessions, outdatedSessions: outdated)
         #expect(text.body.hasPrefix(sentence))
-        #expect(text.body.contains("will be recreated on the current one. Agterm quits and reopens itself"))
+        #expect(text.body.contains("will be recreated on the current one. Rydlouka quits and reopens itself"))
         #expect(!text.body.lowercased().contains("zmx"))
     }
 
     @Test(arguments: [
-        (sessions: 1, stale: 1, sentence: "1 live session will be reset. It runs under a helper from an earlier agterm version"),
-        (sessions: 3, stale: 3, sentence: "3 live sessions will be reset. They all run under a helper from an earlier agterm version"),
-        (sessions: 3, stale: 1, sentence: "3 live sessions will be reset. 1 of them runs under a helper from an earlier agterm version"),
-        (sessions: 3, stale: 2, sentence: "3 live sessions will be reset. 2 of them run under a helper from an earlier agterm version"),
+        (sessions: 1, stale: 1, sentence: "1 live session will be reset. It runs under a helper from an earlier Rydlouka version"),
+        (sessions: 3, stale: 3, sentence: "3 live sessions will be reset. They all run under a helper from an earlier Rydlouka version"),
+        (sessions: 3, stale: 1, sentence: "3 live sessions will be reset. 1 of them runs under a helper from an earlier Rydlouka version"),
+        (sessions: 3, stale: 2, sentence: "3 live sessions will be reset. 2 of them run under a helper from an earlier Rydlouka version"),
     ])
     func dialogTextNamesTheSessionsOnAnEarlierHelper(sessions: Int, stale: Int, sentence: String) {
         let text = LiveReset.dialogText(sessionCount: sessions, staleHostSessions: stale)
         #expect(text.body.hasPrefix(sentence))
-        #expect(text.body.contains("or login and will be moved to the current one. Agterm quits and reopens itself"))
+        #expect(text.body.contains("or login and will be moved to the current one. Rydlouka quits and reopens itself"))
     }
 
     @Test func dialogTextNamesOutdatedAndStaleHostSessionsTogether() {
         let text = LiveReset.dialogText(sessionCount: 3, outdatedSessions: 1, staleHostSessions: 2)
         #expect(text.body.hasPrefix("3 live sessions will be reset. 1 of them predates the last Live sessions update and "
-            + "will be recreated on the current one. 2 of them run under a helper from an earlier agterm version or login "
-            + "and will be moved to the current one. Agterm quits"))
+            + "will be recreated on the current one. 2 of them run under a helper from an earlier Rydlouka version or login "
+            + "and will be moved to the current one. Rydlouka quits"))
     }
 
     @Test func staleHostSessionCountCountsASplitSessionOnce() {
@@ -496,7 +496,7 @@ struct LiveResetTests {
         let outcome = LiveReset.Outcome(panes: .init(confirmed: 3, killed: 2, gone: 0, skipped: 1), unconfirmed: [],
                                         sessions: .init(affected: 3, reset: 2, partial: 1, unconfirmed: 0), inventoryFailed: false)
         let text = LiveReset.notificationText(outcome: outcome)
-        #expect(text == "The reset covered 2 of 3 live sessions. Run Agterm ▸ Reset Live Sessions… again for the rest.")
+        #expect(text == "The reset covered 2 of 3 live sessions. Run Rydlouka ▸ Reset Live Sessions… again for the rest.")
     }
 
     @Test func notificationReportsSurvivorsBySession() {
@@ -504,7 +504,7 @@ struct LiveResetTests {
                                         unconfirmed: [Self.paneA, Self.paneASplit],
                                         sessions: .init(affected: 2, reset: 1, partial: 1, unconfirmed: 1), inventoryFailed: false)
         let text = LiveReset.notificationText(outcome: outcome)
-        #expect(text == "The reset covered 1 of 2 live sessions. Run Agterm ▸ Reset Live Sessions… again for the rest. "
+        #expect(text == "The reset covered 1 of 2 live sessions. Run Rydlouka ▸ Reset Live Sessions… again for the rest. "
             + "Some previous processes in 1 session may still be running; those commands were not restarted.")
     }
 
@@ -516,7 +516,7 @@ struct LiveResetTests {
 
         let text = LiveReset.notificationText(outcome: outcome)
 
-        #expect(text == "The reset covered 0 of 1 live sessions. Run Agterm ▸ Reset Live Sessions… again for the rest. "
+        #expect(text == "The reset covered 0 of 1 live sessions. Run Rydlouka ▸ Reset Live Sessions… again for the rest. "
             + "Some previous processes in 1 session may still be running; those commands were not restarted.")
     }
 

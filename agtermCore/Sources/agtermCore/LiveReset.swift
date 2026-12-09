@@ -261,7 +261,7 @@ public enum LiveReset {
         return (title: "Reset Live Sessions?",
                 body: "\(sessionCount) \(noun) will be reset. " + outdatedSentence(outdatedSessions, of: sessionCount)
                     + staleHostSentence(staleHostSessions, of: sessionCount)
-                    + "Agterm quits and reopens itself right away with your "
+                    + "\(AppIdentity.displayName) quits and reopens itself right away with your "
                     + "sessions and layout. Commands that were running in those sessions are started again where "
                     + "possible; other work running in them stops, and agent conversations may need to be resumed by hand.")
     }
@@ -275,7 +275,7 @@ public enum LiveReset {
 
     private static func staleHostSentence(_ stale: Int, of total: Int) -> String {
         guard stale > 0 else { return "" }
-        let tail = "under a helper from an earlier agterm version or login and will be moved to the current one. "
+        let tail = "under a helper from an earlier \(AppIdentity.displayName) version or login and will be moved to the current one. "
         if stale == total { return (total == 1 ? "It runs " : "They all run ") + tail }
         return stale == 1 ? "1 of them runs " + tail : "\(stale) of them run " + tail
     }
@@ -284,7 +284,7 @@ public enum LiveReset {
         if outcome.inventoryFailed { return "Live sessions were not reset: the session list could not be read." }
         guard outcome.sessions.partial > 0 else { return nil }
         var text = "The reset covered \(outcome.sessions.reset) of \(outcome.sessions.affected) live sessions. "
-            + "Run Agterm ▸ Reset Live Sessions… again for the rest."
+            + "Run \(AppIdentity.displayName) ▸ Reset Live Sessions… again for the rest."
         if outcome.sessions.unconfirmed > 0 {
             let noun = outcome.sessions.unconfirmed == 1 ? "session" : "sessions"
             text += " Some previous processes in \(outcome.sessions.unconfirmed) \(noun) may still be running; "

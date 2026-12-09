@@ -4,11 +4,11 @@
 # usage: AGTERM_STATE_DIR=/tmp/agg scripts/linux-origin-gate.sh HOST [SESSION]
 #   HOST     an ssh destination the user's own ssh resolves with key auth (ssh://user@127.0.0.1:2222 works)
 #   SESSION  the origin session id from `zmx tree HOST`; the first one listed when omitted
-#   AGTERM_GATE_APP  the Debug bundle, default build/DerivedData/Build/Products/Debug/agterm.app
+#   AGTERM_GATE_APP  the Debug bundle, default build/DerivedData/Build/Products/Debug/Rydlouka.app
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="${AGTERM_GATE_APP:-$ROOT/build/DerivedData/Build/Products/Debug/agterm.app}"
+APP="${AGTERM_GATE_APP:-$ROOT/build/DerivedData/Build/Products/Debug/Rydlouka.app}"
 DEADLINE=15
 CALL_LIMIT=20
 FAILED=0
@@ -27,7 +27,8 @@ check_state_dir() {
   [[ -n "$dir" ]] || die "AGTERM_STATE_DIR is unset; export a short /tmp directory"
   dir="${dir%/}"
   case "$dir" in
-    "$HOME/Library/Application Support/agterm" | "$HOME/Library/Application Support/agterm-debug")
+    "$HOME/Library/Application Support/agterm" | "$HOME/Library/Application Support/agterm-debug" \
+      | "$HOME/Library/Application Support/rydlouka" | "$HOME/Library/Application Support/rydlouka-debug")
       die "AGTERM_STATE_DIR names a shared state dir ($dir)" ;;
     /tmp/* | /private/tmp/*) ;;
     *) die "AGTERM_STATE_DIR must be under /tmp, got $dir" ;;
@@ -176,8 +177,8 @@ cleanup() {
   [[ -z "$PAGE" ]] || rctl session overlay close --target "$SESSION" >/dev/null 2>&1 || true
   [[ -z "$PAGE" ]] || rctl_shell "rm -f $PAGE" >/dev/null 2>&1 || true
   stop_app
-  leftovers="$(lsappinfo list 2>/dev/null | grep -A4 'agterm.debug' || true)"
-  [[ -z "$leftovers" ]] || printf 'linux-origin-gate: lsappinfo still lists agterm.debug:\n%s\n' "$leftovers" >&2
+  leftovers="$(lsappinfo list 2>/dev/null | grep -A4 'rydlouka.debug' || true)"
+  [[ -z "$leftovers" ]] || printf 'linux-origin-gate: lsappinfo still lists rydlouka.debug:\n%s\n' "$leftovers" >&2
 }
 trap cleanup EXIT
 

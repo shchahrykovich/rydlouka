@@ -34,7 +34,7 @@ paths:
   written with relative paths acts on HOME, not the repository. When ExitWorktree reports no active
   session, leave the removal to a session started in the main checkout.
 - Before removing a worktree, and after any hosted or UI test run, run
-  `lsappinfo list | grep -A4 agterm.debug`.
+  `lsappinfo list | grep -A4 rydlouka.debug`.
   An entry marked `exited-with-subordinates` that lists `relatedCoalitionPIDs` is held by those pids:
   identify them with `ps -p`, stop the ones that are leaked test processes, and report anything else to
   Eugene.
@@ -54,9 +54,9 @@ paths:
   Foreground programs can survive without a tty; stop any survivors by pid.
 - `make deploy` copies Release to `~/Applications`, whose app, PATH CLI, and installed hooks shadow Debug.
   Test fresh CLI/hooks with the Debug binary or redeploy and reinstall them. Debug uses
-  `com.umputun.agterm.debug`, distinct from Release.
+  `com.shchahrykovich.rydlouka.debug`, distinct from Release.
 - A Debug build launched with `AGTERM_STATE_DIR` unset or empty adopts
-  `~/Library/Application Support/agterm-debug` (`DebugStateDirectory`), exporting it so its shells and
+  `~/Library/Application Support/rydlouka-debug` (`DebugStateDirectory`), exporting it so its shells and
   their `agtermctl` resolve the same socket. A non-empty value always wins, the live directory included.
   Config is not adopted: that launch reads the default config directory, `~/.config/agterm` unless the
   setting names another. Manual runs still pass a short `/tmp`

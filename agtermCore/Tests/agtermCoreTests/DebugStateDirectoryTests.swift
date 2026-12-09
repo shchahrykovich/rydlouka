@@ -3,13 +3,13 @@ import Testing
 @testable import agtermCore
 
 struct DebugStateDirectoryTests {
-    static let live = URL(fileURLWithPath: "/Users/me/Library/Application Support/agterm", isDirectory: true)
+    static let live = URL(fileURLWithPath: "/Users/me/Library/Application Support/rydlouka", isDirectory: true)
 
     @Test func anUnisolatedLaunchAdoptsASiblingOfTheLiveDirectory() {
         #expect(DebugStateDirectory.adopted(environment: [:], liveDirectory: Self.live)
-            == "/Users/me/Library/Application Support/agterm-debug")
+            == "/Users/me/Library/Application Support/rydlouka-debug")
         #expect(DebugStateDirectory.adopted(environment: ["AGTERM_STATE_DIR": ""], liveDirectory: Self.live)
-            == "/Users/me/Library/Application Support/agterm-debug")
+            == "/Users/me/Library/Application Support/rydlouka-debug")
     }
 
     @Test func anExplicitDirectoryIsKeptEvenWhenItIsTheLiveOne() {
@@ -19,7 +19,7 @@ struct DebugStateDirectoryTests {
     }
 
     @Test func theAdoptedDirectoryKeepsTheUsersConfigAndAnyOtherRedirectsIt() {
-        let adopted = "/Users/me/Library/Application Support/agterm-debug"
+        let adopted = "/Users/me/Library/Application Support/rydlouka-debug"
         #expect(DebugStateDirectory.configStateDirectory(environment: ["AGTERM_STATE_DIR": adopted],
                                                          liveDirectory: Self.live) == nil)
         #expect(DebugStateDirectory.configStateDirectory(environment: [:], liveDirectory: Self.live) == nil)
@@ -30,7 +30,7 @@ struct DebugStateDirectoryTests {
     }
 
     @Test func theAdoptedSocketPathFitsTheUnixSocketLimit() throws {
-        let home = URL(fileURLWithPath: "/Users/averagelongusername/Library/Application Support/agterm", isDirectory: true)
+        let home = URL(fileURLWithPath: "/Users/averagelongusername/Library/Application Support/rydlouka", isDirectory: true)
         let adopted = try #require(DebugStateDirectory.adopted(environment: [:], liveDirectory: home))
         #expect(ControlResolve.socketPath(stateDir: adopted, appSupport: home.path).utf8.count < 104)
     }

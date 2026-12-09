@@ -1871,13 +1871,13 @@ struct CommandsTests {
     @Test func socketPathFallsBackToHome() throws {
         let command = try Tree.parse([])
         let env = ["HOME": "/Users/x"]
-        #expect(command.options.socketPath(env: env) == "/Users/x/Library/Application Support/agterm/agterm.sock")
+        #expect(command.options.socketPath(env: env) == "/Users/x/Library/Application Support/rydlouka/agterm.sock")
     }
 
     @Test func socketPathIgnoresXdgStateHomeOnMac() throws {
         let command = try Tree.parse([])
         let env = ["HOME": "/Users/x", "XDG_STATE_HOME": "/var/state"]
-        #expect(command.options.socketPath(env: env) == "/Users/x/Library/Application Support/agterm/agterm.sock")
+        #expect(command.options.socketPath(env: env) == "/Users/x/Library/Application Support/rydlouka/agterm.sock")
     }
     #endif
 

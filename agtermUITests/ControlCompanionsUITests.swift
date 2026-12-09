@@ -234,7 +234,7 @@ final class ControlCompanionsUITests: ControlAPITestCase {
     private func cliOutput(_ arguments: [String]) throws -> String {
         let process = Process()
         process.executableURL = Bundle.main.bundleURL.deletingLastPathComponent()
-            .appendingPathComponent("agterm.app/Contents/MacOS/agtermctl")
+            .appendingPathComponent("Rydlouka.app/Contents/MacOS/agtermctl")
         process.arguments = arguments + ["--socket", socketPath]
         let output = Pipe()
         process.standardOutput = output

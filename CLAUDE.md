@@ -84,7 +84,7 @@ C-boundary concurrency before changing the bridge.
   `agtermApp.init` registers `ApplePersistenceIgnoreState` because AppKit saved state left by an unclean exit
   otherwise suppresses that window, and with it the socket.
 - `agtermctl` never reads `AGTERM_SOCKET`; it resolves `--socket`, then `AGTERM_STATE_DIR`, then
-  `~/Library/Application Support/agterm`. A shell inside the live terminal therefore defaults onto the
+  `~/Library/Application Support/rydlouka`. A shell inside the live terminal therefore defaults onto the
   live socket, and exporting a short `AGTERM_STATE_DIR` is what keeps inherited commands off it.
 - After launching an instance for manual testing, do not touch it. For an assisted experiment, announce
   every action. Ask before acting when unclear.
@@ -147,7 +147,7 @@ C-boundary concurrency before changing the bridge.
   `Failed to match existing code requirement`. Check both before calling a permission missing;
   a Debug instance can capture its own view in-process instead.
 - After the helper binary is replaced, nehelper refuses Local Network for about 30 s while it rebuilds its
-  UUID cache (`Caching 0 UUID(s)`, then `Caching 1 UUID(s) for com.umputun.agterm`); retry a failed LAN
+  UUID cache (`Caching 0 UUID(s)`, then `Caching 1 UUID(s) for com.shchahrykovich.rydlouka`); retry a failed LAN
   probe after that before treating it as a failure.
 - For maintainer work, ask before splitting a touched long file, except in an autopilot run, which splits
   it as needed and names the split in its report; never raise limits reflexively.
@@ -163,16 +163,17 @@ C-boundary concurrency before changing the bridge.
   “never execute `agterm`/`agtermctl` against the default socket, never launch or quit the app, static
   reading only.”
   A chat peer's copy ends “`chat.py say` replies excepted.”, since that is its only way to answer.
-- Never kill or relaunch the live app (`/Applications/agterm.app` or `~/Applications/agterm.app`).
+- Never kill or relaunch the live app (`~/Applications/Rydlouka.app`, or an `agterm.app` in
+  `/Applications` or `~/Applications`).
   Never run `pkill agterm` or `osascript … to quit` (both also reach dev instances).
   Deployment replaces files but the user decides when to restart.
 - Manual Debug UI work uses a separate `open -n` instance with isolated state and short socket. Address
   its CLI with `--socket` after the subcommand. Stop only its known PID with SIGTERM; clean quit triggers
   the visible quit-confirmation alert. Use clean quit only when testing its final cwd/running-command flush.
 - A stopped Debug instance can leave its Dock tile; a click on it relaunches the bundle with no
-  `AGTERM_STATE_DIR`, which a current build answers from `agterm-debug` and a build predating
+  `AGTERM_STATE_DIR`, which a current build answers from `rydlouka-debug` and a build predating
   `DebugStateDirectory` answers from the live state and daemons. After SIGTERM, confirm the tile is gone
-  with `lsappinfo list | grep agterm.debug` and tell Eugene when one lingers.
+  with `lsappinfo list | grep rydlouka.debug` and tell Eugene when one lingers.
 - A manual-test pane opens in `$HOME`, and a pane restored from a daemon keeps whatever directory it had.
   Never type a bare `claude` into one. Always send `cd <dir> && claude` with a directory Claude Code
   already trusts, `~/dev.umputun/agterm` by default. A session rooted at `$HOME` treats every dotfile and

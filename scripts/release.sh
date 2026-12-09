@@ -64,7 +64,7 @@ if [ "$PUBLISH" = "1" ]; then
     fi
   done
 fi
-APP="$BUILD_DIR/DerivedData/Build/Products/Release/agterm.app"
+APP="$BUILD_DIR/DerivedData/Build/Products/Release/Rydlouka.app"
 APPCAST="$BUILD_DIR/appcast.xml"
 # the feed Sparkle reads; uploaded only after the DMG, so it never advertises an asset that failed to upload
 UPDATE_FEED="https://github.com/umputun/agterm/releases/latest/download/appcast.xml"
