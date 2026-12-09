@@ -38,6 +38,20 @@ extension ServerActions {
         }
     }
 
+    public func setSessionIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse {
+        withSession(target, window: window) { session in
+            store.setIcon(update, forSession: session.id)
+            return ControlResponse(ok: true, result: ControlResult(id: session.id.uuidString))
+        }
+    }
+
+    public func setWorkspaceIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse {
+        withNamedWorkspace(target, window: window) { id in
+            store.setIcon(update, forWorkspace: id)
+            return ControlResponse(ok: true, result: ControlResult(id: id.uuidString))
+        }
+    }
+
     public func setWorkspaceTint(_ target: String?, window: String?, update: ControlTintUpdate) -> ControlResponse {
         withNamedWorkspace(target, window: window) { id in
             store.setTint(update.resolved(over: store.workspaces.first { $0.id == id }?.tint), forWorkspace: id)

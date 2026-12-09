@@ -71,6 +71,27 @@ struct ServerActionsFlagsTests {
         #expect(session.tint == nil)
     }
 
+    @Test func anIconSetIsServedBackAndCarriedOnTheCatalog() async throws {
+        let session = try newSession()
+        let workspace = harness.store.workspaces[0].id
+        let svg = Data(#"<svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8)
+        var set = ControlArgs(mode: "set")
+        set.iconData = svg.base64EncodedString()
+
+        let reply = await harness.actions.serve(ControlRequest(cmd: .sessionIcon, target: session.id.uuidString, args: set))
+        let name = try #require(session.icon?.normalLight)
+        var get = ControlArgs()
+        get.icon = name
+        let fetched = await harness.actions.serve(ControlRequest(cmd: .iconGet, args: get))
+        let entry = try #require(harness.actions.catalogWorkspaces().first { $0.id == workspace })
+
+        #expect(reply.ok)
+        #expect(session.icon == RowIcon(normalLight: name, normalDark: name))
+        #expect(fetched.result?.iconData == svg.base64EncodedString())
+        #expect(entry.icon == RowIcon())
+        #expect(entry.sessions.first { $0.id == session.id }?.fields.icon == session.icon)
+    }
+
     @Test func anUnknownTargetIsRefused() {
         #expect(!harness.actions.setSessionTint(UUID().uuidString, window: nil, update: .clear).ok)
         #expect(!harness.actions.setWorkspaceFlag(UUID().uuidString, window: nil, mode: .on).ok)

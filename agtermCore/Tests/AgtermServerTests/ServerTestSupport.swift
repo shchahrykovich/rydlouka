@@ -269,6 +269,7 @@ final class ServerHarness {
         actions.streams.now = { jobClock }
         actions.streams.presentationHelloDeadline = 60
         actions.recentClosed = recentClosed
+        actions.iconStore = IconStore(directory: URL(fileURLWithPath: scratch.state).appendingPathComponent("icons"))
         actions.processes = processes
         actions.phonePaired = { false }
         // ceilings, not latencies: the start-of-run burst on CI holds the main actor about a minute

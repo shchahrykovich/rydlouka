@@ -93,7 +93,9 @@ extension WorkspaceSidebar.Coordinator {
             // a workspace in the focus set draws the SAME grid glyph at BLACK weight, keyed on MEMBERSHIP
             // alone and NOT on `focusEnabled` — so the marked set stays legible with the filter off, while
             // looking at the whole tree.
-            cell.imageView?.image = store.focusedWorkspaceIDs.contains(node.id) ? focusedWorkspaceIcon : workspaceIcon
+            let focused = store.focusedWorkspaceIDs.contains(node.id)
+            cell.imageView?.image = workspace.flatMap(customIcon).flatMap(RowIconImages.shared.image(named:))
+                ?? (focused ? focusedWorkspaceIcon : workspaceIcon)
             cell.imageView?.setAccessibilityIdentifier("workspace-icon")
             cell.tint = workspace?.tint
         case .session:
@@ -114,10 +116,12 @@ extension WorkspaceSidebar.Coordinator {
             let showSplitIcon = session?.hasSplit == true
             let flagged = store.sidebarMode == .tree && session?.flagged == true
             let notice = session.flatMap(presentationNotice(for:))
-            cell.imageView?.image = session?.content == .page
-                ? (flagged ? flaggedPageSessionIcon : pageSessionIcon)
-                : iconForSession(split: showSplitIcon, axis: session?.splitAxis ?? .leftRight, flagged: flagged,
-                                 remote: session?.remoteHost != nil, disconnected: notice != nil)
+            // a custom image replaces every built-in glyph, the split, page and remote ones included
+            cell.imageView?.image = session.flatMap(customIcon).flatMap(RowIconImages.shared.image(named:))
+                ?? (session?.content == .page
+                    ? (flagged ? flaggedPageSessionIcon : pageSessionIcon)
+                    : iconForSession(split: showSplitIcon, axis: session?.splitAxis ?? .leftRight, flagged: flagged,
+                                     remote: session?.remoteHost != nil, disconnected: notice != nil))
             cell.notice = notice
             cell.imageView?.setAccessibilityIdentifier("session-icon")
             cell.tint = session?.tint

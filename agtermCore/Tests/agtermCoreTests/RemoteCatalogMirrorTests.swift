@@ -919,6 +919,31 @@ final class RemoteCatalogMirrorTests {
         #expect(store.workspaces.first?.tint == workspaceTint)
     }
 
+    @Test func iconsFollowTheCatalogAndAnOlderServerLeavesThemToThisMac() throws {
+        let image = UUID().uuidString.lowercased() + ".svg"
+        var marked = session(panes: [pane()])
+        var older = session(panes: [pane()])
+        marked.fields.icon = RowIcon(normalLight: image)
+        _ = open([marked, older])
+        store.setIcon(.set(image, variants: [.markedDark]), forSession: older.id)
+        let row = try #require(store.session(withID: marked.id))
+        let arrived = row.icon
+
+        marked.fields.icon = RowIcon()
+        older.fields.name = "renamed"
+        delta(1, .sessionChanged(marked.fields))
+        delta(2, .sessionChanged(older.fields))
+        delta(3, .workspaceChanged(id: workspaceID, name: "w", tint: "", icon: RowIcon(normalDark: image)))
+        let workspaceIcon = store.workspaces.first?.icon
+        delta(4, .workspaceChanged(id: workspaceID, name: "renamed"))
+
+        #expect(arrived == RowIcon(normalLight: image))
+        #expect(row.icon == nil)
+        #expect(store.session(withID: older.id)?.icon == RowIcon(markedDark: image))
+        #expect(workspaceIcon == RowIcon(normalDark: image))
+        #expect(store.workspaces.first?.icon == workspaceIcon)
+    }
+
     @Test func theServerKeepsFlagsOnlyWhenItsCatalogNamesAWorkspaceTint() {
         var flagged = session(panes: [pane()])
         flagged.fields.flagged = true

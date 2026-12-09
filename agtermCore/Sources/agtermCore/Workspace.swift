@@ -12,6 +12,8 @@ public struct Workspace: Identifiable {
     public var isExpanded: Bool
     /// The workspace row's own tint (`workspace.tint`); it never colors the sessions inside.
     public var tint: SidebarTint?
+    /// The workspace row's own icon (`workspace.icon`), replacing the grid glyph.
+    public var icon: RowIcon?
     /// Whether this is the window's implicit root container, whose sessions are shown at the top level of
     /// the sidebar outside any named workspace (`AppStore.rootWorkspace`).
     public let isRoot: Bool

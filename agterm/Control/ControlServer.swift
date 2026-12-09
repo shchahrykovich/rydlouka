@@ -815,6 +815,7 @@ final class ControlServer {
                 .sessionResize, .surfaceZoom,
                 .surfaceCursor,
                 .sessionStatus, .sessionFlag, .sessionContext, .sessionInfo, .sessionProgress, .sessionTint, .workspaceTint, .sessionSeen,
+                .sessionIcon, .workspaceIcon, .iconGet,
                 .sessionRestore, .notify,
                 .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear,
                 .browserLinks,

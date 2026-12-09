@@ -19,8 +19,11 @@ public struct CatalogProjection {
     }
 
     public func workspace(_ workspace: Workspace, sessions: [CatalogSession]) -> CatalogWorkspace {
-        CatalogWorkspace(id: workspace.id, name: workspace.name, tint: workspace.tint?.color.rawValue ?? "",
-                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
+        var entry = CatalogWorkspace(id: workspace.id, name: workspace.name, tint: workspace.tint?.color.rawValue ?? "",
+                                     tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil,
+                                     sessions: sessions)
+        entry.icon = workspace.icon ?? RowIcon()
+        return entry
     }
 
     public func pane(_ identity: UUID) -> CatalogPane {
@@ -34,7 +37,7 @@ public struct CatalogProjection {
             CatalogPage(kind: { if case .url = overlay.source { "url" } else { "file" } }(), identity: overlay.identity,
                         endpoint: endpoint)
         } : nil
-        let fields = CatalogSessionFields(id: session.id, name: session.displayName, parent: session.parentID,
+        var fields = CatalogSessionFields(id: session.id, name: session.displayName, parent: session.parentID,
                                           cwd: session.effectiveCwd, primary: page == nil ? session.paneIdentity : session.id,
                                           axis: session.hasSplit ? session.splitAxis.rawValue : nil,
                                           shown: session.hasSplit && session.isSplit,
@@ -45,6 +48,7 @@ public struct CatalogProjection {
                                           context: activity ? session.context : nil, status: activity ? status(session) : nil,
                                           statusSince: activity ? session.statusSince?.timeIntervalSince1970 : nil,
                                           question: activity ? question(session.id) : nil)
+        fields.icon = session.icon ?? RowIcon()
         let panes = session.ended || page != nil ? [] : Self.identities(of: session).map(pane)
         return Self.fitting(CatalogSession(fields: fields, panes: panes))
     }

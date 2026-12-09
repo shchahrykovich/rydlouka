@@ -7,7 +7,7 @@ struct Workspace: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Workspace commands.",
         subcommands: [New.self, Rename.self, Delete.self, Detach.self, Reattach.self, Select.self, Go.self, Move.self, Focus.self, Filter.self,
-                      FlagCommand.self, Collapse.self, Expand.self, Tint.self]
+                      FlagCommand.self, Collapse.self, Expand.self, Tint.self, Icon.self]
     )
 
     struct New: RequestCommand {

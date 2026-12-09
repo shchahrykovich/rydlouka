@@ -12,12 +12,12 @@ extension RemoteOperation {
     public static let structuralCommands: Set<Command> = [
         .sessionNew, .sessionDuplicate, .sessionCompanionNew, .sessionCompanionPage, .sessionPage, .sessionSplit, .sessionSplitClose, .sessionSwap, .sessionRename, .sessionClose, .sessionTerminate,
         .sessionMove, .sessionScratch, .workspaceNew, .workspaceRename, .workspaceDelete, .workspaceMove,
-        .sessionFlag, .sessionTint, .workspaceFlag, .workspaceTint,
+        .sessionFlag, .sessionTint, .workspaceFlag, .workspaceTint, .sessionIcon, .workspaceIcon,
         .sessionRestart, .sessionCompanionDuplicate, .sessionCompanionConvert, .sessionCompanionMove, .sessionCompanionPromote, .zmxKill, .zmxKillPane,
     ]
 
-    /// markCommands set flag and tint, which only a server carrying them in its catalog keeps.
-    static let markCommands: Set<Command> = [.sessionFlag, .sessionTint, .workspaceFlag, .workspaceTint]
+    /// markCommands set flag, tint and icon, which only a server carrying them in its catalog keeps.
+    static let markCommands: Set<Command> = [.sessionFlag, .sessionTint, .workspaceFlag, .workspaceTint, .sessionIcon, .workspaceIcon]
 
     /// runsLocally is whether a structural command still runs on this Mac in the remote window `store`: a flagged
     /// order, which is each Mac's own, and flag or tint against a server that does not keep them.
@@ -147,6 +147,14 @@ extension RemoteOperation {
                 return namedWorkspace(request.target, in: store) { .operation(.setWorkspaceTint($0, update), select: false) }
             case .success(let update):
                 return session(request.target, in: store) { .operation(.setTint($0, update), select: false) }
+            }
+        case .sessionIcon, .workspaceIcon:
+            switch RowIconRequest.parse(args, command: request.cmd.rawValue) {
+            case .failure(let rejection): return refuse(rejection.message)
+            case .success(let icon) where request.cmd == .workspaceIcon:
+                return namedWorkspace(request.target, in: store) { .operation(.setWorkspaceIcon($0, icon), select: false) }
+            case .success(let icon):
+                return session(request.target, in: store) { .operation(.setIcon($0, icon), select: false) }
             }
         case .workspaceFlag:
             guard let mode = ControlToggleMode.parse(args.mode) else { return refuse("invalid workspace flag mode: \(args.mode ?? "toggle")") }

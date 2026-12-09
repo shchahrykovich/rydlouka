@@ -25,6 +25,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case workspaceExpand = "workspace.expand"
     case workspaceFlag = "workspace.flag"
     case workspaceTint = "workspace.tint"
+    case workspaceIcon = "workspace.icon"
     case sessionType = "session.type"
     case sessionStatus = "session.status"
     case sessionFlag = "session.flag"
@@ -32,6 +33,9 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionInfo = "session.info"
     case sessionProgress = "session.progress"
     case sessionTint = "session.tint"
+    case sessionIcon = "session.icon"
+    /// iconGet answers one row icon image by name, for a viewer showing this host's rows.
+    case iconGet = "icon.get"
     case sessionSeen = "session.seen"
     case sessionRestore = "session.restore"
     case sessionCollapse = "session.collapse"
@@ -554,6 +558,15 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var viewer: String?
     /// context is an excerpt of the agent's text leading to an `ask.agent` question, shown with it in the phone list.
     public var context: String?
+    /// iconData is the base64 SVG or PNG a `session.icon`/`workspace.icon` set stores.
+    public var iconData: String?
+    /// iconState picks the images a row icon set or clear touches (`ControlIconUpdate.states`); a set defaults to normal,
+    /// a clear to both.
+    public var iconState: String?
+    /// iconTheme picks the light or dark image (`ControlIconUpdate.themes`); omitted touches both.
+    public var iconTheme: String?
+    /// icon names the image `icon.get` answers.
+    public var icon: String?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -728,6 +741,8 @@ public struct ControlRequest: Codable, Sendable, Equatable {
 /// for `session.copy`. All optional.
 public struct ControlResult: Codable, Sendable, Equatable {
     public var id: String?
+    /// iconData is `icon.get`'s image, base64.
+    public var iconData: String?
     /// Applied window frame dimensions in integer points, echoed by `window.resize`.
     public var width: Int?
     public var height: Int?

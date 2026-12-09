@@ -46,6 +46,8 @@ public final class ServerActions: ControlActions {
     /// phonePaired says whether this user has paired a phone, the only viewer an agent question is held for.
     var phonePaired: () -> Bool = { AuthorizedPhones.anyPaired(file: HostIdentity.current().defaultKeysFile) }
     var heldSweep: Task<Void, Never>?
+    /// iconStore holds the row icon images under the state directory; nil refuses the icon commands.
+    public var iconStore: IconStore?
 
     init(store: AppStore, catalog: CatalogRoot, identity: AppIdentity, panes: ServerPanes, events: ServerEvents,
          overlayJobs: OverlayJobs = OverlayJobs(), phonePush: PhonePush? = nil) {

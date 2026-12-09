@@ -49,6 +49,8 @@ final class MockControlActions: ControlActions {
         case sessionProgress(target: String?, window: String?, ControlProgressWrite)
         case sessionTint(target: String?, window: String?, ControlTintUpdate)
         case workspaceTint(target: String?, window: String?, ControlTintUpdate)
+        case sessionIcon(target: String?, window: String?, ControlIconUpdate)
+        case workspaceIcon(target: String?, window: String?, ControlIconUpdate)
         case markSessionSeen(target: String?, window: String?)
         case sessionStatus(target: String?, window: String?, ControlSessionStatusUpdate)
         case sessionRestore(target: String?, window: String?, ControlSessionRestoreUpdate)
@@ -446,6 +448,19 @@ final class MockControlActions: ControlActions {
 
     func setWorkspaceTint(_ target: String?, window: String?, update: ControlTintUpdate) -> ControlResponse {
         calls.append(.workspaceTint(target: target, window: window, update))
+        return ControlResponse(ok: true)
+    }
+
+    /// iconStore is nil until a test gives it a folder, which refuses the icon commands as an older host does.
+    var iconStore: IconStore?
+
+    func setSessionIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse {
+        calls.append(.sessionIcon(target: target, window: window, update))
+        return ControlResponse(ok: true)
+    }
+
+    func setWorkspaceIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse {
+        calls.append(.workspaceIcon(target: target, window: window, update))
         return ControlResponse(ok: true)
     }
 

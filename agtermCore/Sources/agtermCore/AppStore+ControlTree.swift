@@ -61,7 +61,7 @@ extension AppStore {
                                               pendingMessages: pendingMessages(session, pane: pane, token: token),
                                               remote: remotelyPresented(session, pane: pane))
                 }
-                return ControlSessionNode(id: session.id.uuidString, name: session.displayName,
+                var node = ControlSessionNode(id: session.id.uuidString, name: session.displayName,
                                           cwd: (session.content == .page ? parent(of: session) : nil)?.effectiveCwd
                                               ?? session.effectiveCwd, title: session.oscTitle,
                                           active: session.id == activeID,
@@ -130,13 +130,17 @@ extension AppStore {
                                           content: session.content == .page ? "page" : nil, info: session.effectiveInfo,
                                           remoteSessionID: session.remoteSessionID, followsCompanions: session.parentID == nil && session.remotePresentation?.followsCompanions == true ? true : nil,
                                           progress: progressNodes(of: session))
+                node.icon = session.icon
+                return node
             }
-            return ControlWorkspaceNode(id: workspace.id.uuidString, name: workspace.name,
+            var node = ControlWorkspaceNode(id: workspace.id.uuidString, name: workspace.name,
                                         active: workspace.id == activeWorkspaceID,
                                         focused: focusedWorkspaceIDs.contains(workspace.id) ? true : nil,
                                         collapsed: workspace.isExpanded ? nil : true,
                                         tint: workspace.tint?.color.rawValue,
                                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
+            node.icon = workspace.icon
+            return node
         }
         var tree = ControlTree(workspaces: nodes, idleMs: idleMs(), autoFollowMs: autoFollowMs,
                            attentionIncludesActive: attentionIncludesActive,

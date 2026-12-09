@@ -387,6 +387,16 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("workspace.tint"))
     }
 
+    var iconStore: IconStore? { nil }
+
+    func setSessionIcon(_: String?, window _: String?, update _: ControlIconUpdate) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.icon"))
+    }
+
+    func setWorkspaceIcon(_: String?, window _: String?, update _: ControlIconUpdate) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("workspace.icon"))
+    }
+
     /// A host that predates tints creates an untinted session through its own form and refuses a tint,
     /// so the request never answers ok over a tint it dropped.
     func createSession(_ options: ControlSessionCreateOptions, tint: SidebarTint?) -> ControlResponse {

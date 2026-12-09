@@ -119,6 +119,8 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     public var collapsed: Bool?
     /// The workspace row's tint; nil = none, and absent from the file so an untinted tree stays unchanged.
     public var tint: SidebarTint?
+    /// The workspace row's icon; nil = the grid glyph, and absent from the file.
+    public var icon: RowIcon?
     /// attached holds the workspace's rows attached from another host; nil when it has none.
     public var attached: [AttachedSessionSnapshot]?
     /// true only for the window's root container; absent for every named workspace, so a tree without top-level
@@ -137,7 +139,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sessions, collapsed, tint, attached, root
+        case id, name, sessions, collapsed, tint, icon, attached, root
     }
 
     /// Custom decode so `collapsed` is LOSSY, matching the other two snapshot types: the synthesized
@@ -150,6 +152,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
         sessions = try c.decode([SessionSnapshot].self, forKey: .sessions)
         collapsed = (try? c.decodeIfPresent(Bool.self, forKey: .collapsed)) ?? nil
         tint = (try? c.decodeIfPresent(SidebarTint.self, forKey: .tint)) ?? nil
+        icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         attached = (try? c.decodeIfPresent([AttachedSessionSnapshot].self, forKey: .attached)) ?? nil
         root = (try? c.decodeIfPresent(Bool.self, forKey: .root)) ?? nil
     }
@@ -186,6 +189,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var context: String?
     /// The sidebar row's tint (`session.tint`); nil = none.
     public var tint: SidebarTint?
+    /// The sidebar row's icon (`session.icon`); nil = the built-in glyph.
+    public var icon: RowIcon?
     /// The main pane's foreground command (full argv) as of the last clean quit or the last
     /// `restore.capture`, re-run on restore in `rerun` launch mode. nil at a shell prompt, or in another
     /// mode, which gates every capture site.
@@ -280,7 +285,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         case fontSize, splitCwd, splitRatio, flagged
         case foregroundCommand, splitForegroundCommand, initialCommand, commandWait
         case splitInitialCommand, splitCommandWait, backgroundWatermark, paneBackgrounds
-        case restoreCommand, splitRestoreCommand, context, lastSelectedAt, tint, parentID, collapsed, page, ended
+        case restoreCommand, splitRestoreCommand, context, lastSelectedAt, tint, icon, parentID, collapsed, page, ended
         case scratchPaneIdentity, leads
     }
 
@@ -317,6 +322,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         splitRestoreCommand = (try? c.decodeIfPresent(String.self, forKey: .splitRestoreCommand)) ?? nil
         lastSelectedAt = (try? c.decodeIfPresent(Double.self, forKey: .lastSelectedAt)) ?? nil
         tint = (try? c.decodeIfPresent(SidebarTint.self, forKey: .tint)) ?? nil
+        icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         parentID = (try? c.decodeIfPresent(UUID.self, forKey: .parentID)) ?? nil
         collapsed = (try? c.decodeIfPresent(Bool.self, forKey: .collapsed)) ?? nil
         // a present descriptor this build cannot use keeps the row a page, so it never spawns a shell or a daemon

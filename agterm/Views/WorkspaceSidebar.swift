@@ -100,11 +100,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // (GhosttyApp.notificationBadgeEnabled) is NOT observable and drives a re-reconcile via
         // .agtermAppearanceChanged, like toolbarMode.
         _ = store.workspaces.map {
-            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.sessions.map {
+            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.icon, $0.sessions.map {
                 ($0.id, $0.displayName, $0.hasSplit, $0.splitAxis, $0.unseenCount, $0.agentIndicator, $0.flagged,
-                 $0.remoteConnection, $0.tint, $0.effectiveInfo, $0.ended, store.shownProgress(of: $0))
+                 $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, store.shownProgress(of: $0))
             })
         }
+        _ = RowIconImages.shared.revision
         _ = store.selectedSessionID
         _ = store.sidebarSelectionIDs
         // sidebarMode flips the whole data source (tree ↔ flagged view), so a mode change must rebuild.
@@ -418,10 +419,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
             var parentIDs: [UUID?] = []
         }
 
-        /// A row's visible content: label (workspace name or session `displayName`), split-rectangle icon,
-        /// the gated unseen-badge count and the agent-status indicator. A delta reloads just that row, except
-        /// a session's label alone, which its live cell takes in place. Uses `hasSplit` (not `isSplit`) so
-        /// the icon persists while a split is hidden.
+        /// A row's visible content: label, split icon (`hasSplit`, so it stays while hidden), custom icon image, badge and
+        /// status. A delta reloads just that row, except a session's label alone, which its live cell takes in place.
         private struct RowContent: Equatable {
             var label: String
             let hasSplit: Bool
@@ -439,6 +438,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             var presentationNotice: String?
             /// The row's own tint, so a recolor or a clear reloads just that row.
             var tint: SidebarTint?
+            var icon: String?
             var foldedAttention: [CompanionStatus] = []
             // a text-only relabel leaves the companion accessibility label stale
             var companion = false
@@ -546,7 +546,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
                        unseen: effectiveUnseen(displayedUnseen(for: workspace)),
                        indicator: AgentIndicator(), flagged: false,
-                       focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint)
+                       focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace))
         }
 
         /// The visible content of a session row. One builder shared by `reloadChangedContentRows` and
@@ -557,7 +557,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                        splitAxis: session.splitAxis,
                        unseen: effectiveUnseen(session.unseenCount),
                        indicator: session.agentIndicator, flagged: session.flagged,
-                       focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint,
+                       focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
                        foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
                        info: sessionInfo(for: session))
         }

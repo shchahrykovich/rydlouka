@@ -347,6 +347,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public let tint: String?
     /// The row parts the tint colors, `icon` and/or `name`; present exactly when `tint` is.
     public let tintOn: [String]?
+    /// The row's own icon images by state and theme (`session.icon`); omitted for the built-in glyph.
+    public var icon: RowIcon?
     /// The parent's id for a companion; omitted for a top-level session.
     public let parent: String?
     /// True for a parent whose companions are folded; omitted otherwise.
@@ -740,6 +742,8 @@ public struct ControlWorkspaceNode: Codable, Sendable, Equatable {
     public let tint: String?
     /// The workspace row parts the tint colors; present exactly when `tint` is.
     public let tintOn: [String]?
+    /// The row's own icon images by state and theme (`workspace.icon`); omitted for the grid glyph.
+    public var icon: RowIcon?
     /// true for the window's root container, omitted for a named workspace. The root has an empty `name` and no row,
     /// so the formula above does not apply: its sessions show at the top level of the ordinary tree while
     /// `!tree.workspaceFilter || focused`, and in every flagged layout by each session's own `flagged`.

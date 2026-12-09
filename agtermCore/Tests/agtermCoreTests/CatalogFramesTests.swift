@@ -70,6 +70,7 @@ struct CatalogFramesTests {
         .delta(epoch: "e1", rev: 2, change: .workspaceChanged(id: UUID(), name: "dev")),
         .delta(epoch: "e1", rev: 2, change: .workspaceChanged(id: UUID(), name: "dev", tint: "red", tintOn: ["name"])),
         .delta(epoch: "e1", rev: 2, change: .workspaceChanged(id: UUID(), name: "dev", tint: "")),
+        .delta(epoch: "e1", rev: 2, change: .workspaceChanged(id: UUID(), name: "dev", icon: RowIcon(normalDark: "\(UUID())".lowercased() + ".svg"))),
         .delta(epoch: "e1", rev: 3, change: .workspaceRemoved(UUID())),
         .delta(epoch: "e1", rev: 4, change: .workspaceOrder([UUID(), UUID()])),
         .delta(epoch: "e1", rev: 5, change: .sessionAdded(CatalogFixture.session(panes: [CatalogFixture.pane(), CatalogFixture.pane()]), workspace: UUID(), index: 1)),

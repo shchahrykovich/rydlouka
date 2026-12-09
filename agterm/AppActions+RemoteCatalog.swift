@@ -58,6 +58,23 @@ extension AppActions {
         return true
     }
 
+    /// sendIcon gives each of `ids` the icon change on the server of a window whose marks are the server's. Answers
+    /// false for any other window.
+    @discardableResult
+    func sendIcon(_ icon: RowIconRequest, forSessions ids: [UUID], in store: AppStore) -> Bool {
+        guard store.marksOnServer else { return false }
+        for id in ids where store.session(withID: id) != nil { performRemote(.setIcon(id, icon), in: store) }
+        return true
+    }
+
+    /// sendWorkspaceIcon gives workspace `id` the icon change on the server, as `sendIcon` does for rows.
+    @discardableResult
+    func sendWorkspaceIcon(_ icon: RowIconRequest, to id: UUID, in store: AppStore) -> Bool {
+        guard store.marksOnServer else { return false }
+        performRemote(.setWorkspaceIcon(id, icon), in: store)
+        return true
+    }
+
     /// setScratchShown shows or hides `session`'s scratch: in a remote window the server's and on an attached row its
     /// origin's, each shown here once the origin says so, otherwise this Mac's.
     func setScratchShown(_ shown: Bool, of session: Session, in store: AppStore) {

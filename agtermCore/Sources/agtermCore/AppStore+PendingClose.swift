@@ -529,12 +529,16 @@ extension AppStore {
     func rebuiltWorkspaceShell(id: UUID, name: String) -> Workspace {
         for closeID in pendingCloseOrder.reversed() {
             guard case .workspace(let close)? = pendingCloseRecords[closeID], close.workspace.id == id else { continue }
-            return Workspace(id: id, name: close.workspace.name, isExpanded: close.workspace.isExpanded,
-                             tint: close.workspace.tint)
+            var workspace = Workspace(id: id, name: close.workspace.name, isExpanded: close.workspace.isExpanded,
+                                      tint: close.workspace.tint)
+            workspace.icon = close.workspace.icon
+            return workspace
         }
         if let snapshot = recentClosedStore?.load().compactMap(\.workspace).first(where: { $0.snapshot.id == id })?.snapshot {
-            return Workspace(id: id, name: snapshot.name, isExpanded: !(snapshot.collapsed ?? false),
-                             tint: snapshot.tint)
+            var workspace = Workspace(id: id, name: snapshot.name, isExpanded: !(snapshot.collapsed ?? false),
+                                      tint: snapshot.tint)
+            workspace.icon = snapshot.icon
+            return workspace
         }
         return Workspace(id: id, name: name)
     }

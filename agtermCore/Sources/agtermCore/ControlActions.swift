@@ -86,6 +86,12 @@ public protocol ControlActions {
     func setSessionTint(_ target: String?, window: String?, update: ControlTintUpdate) -> ControlResponse
     /// Sets or clears a workspace row's own tint.
     func setWorkspaceTint(_ target: String?, window: String?, update: ControlTintUpdate) -> ControlResponse
+    /// The host's row icon images; nil refuses `session.icon`, `workspace.icon` and `icon.get`.
+    var iconStore: IconStore? { get }
+    /// Applies an icon update to a session row; the dispatcher has stored the image.
+    func setSessionIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse
+    /// Applies an icon update to a workspace row.
+    func setWorkspaceIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse
     func markSessionSeen(_ target: String?, window: String?) -> ControlResponse
     func setSessionStatus(_ target: String?, window: String?, update: ControlSessionStatusUpdate) async -> ControlResponse
     /// Write a pane's PERSISTED restore-command override (consumed on the NEXT launch, never this run).

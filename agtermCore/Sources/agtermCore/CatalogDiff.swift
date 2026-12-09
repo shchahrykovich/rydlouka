@@ -8,11 +8,12 @@ extension CatalogSnapshot {
         case .workspaceAdded(let workspace, let index):
             workspaces.removeAll { $0.id == workspace.id }
             workspaces.insert(workspace, at: min(max(index, 0), workspaces.count))
-        case .workspaceChanged(let id, let name, let tint, let tintOn):
+        case .workspaceChanged(let id, let name, let tint, let tintOn, let icon):
             guard let index = workspaces.firstIndex(where: { $0.id == id }) else { return }
             workspaces[index].name = name
             workspaces[index].tint = tint
             workspaces[index].tintOn = tintOn
+            workspaces[index].icon = icon
         case .workspaceRemoved(let id):
             workspaces.removeAll { $0.id == id }
         case .workspaceOrder(let ids):
@@ -68,12 +69,16 @@ extension CatalogSnapshot {
         // move that keeps its row on the viewer, never a removal and an addition
         for (index, workspace) in next.workspaces.enumerated() {
             guard let current = state.workspaces.first(where: { $0.id == workspace.id }) else {
-                emit(.workspaceAdded(CatalogWorkspace(id: workspace.id, name: workspace.name, tint: workspace.tint,
-                                                      tintOn: workspace.tintOn, root: workspace.root, sessions: []), index: index))
+                var added = CatalogWorkspace(id: workspace.id, name: workspace.name, tint: workspace.tint,
+                                             tintOn: workspace.tintOn, root: workspace.root, sessions: [])
+                added.icon = workspace.icon
+                emit(.workspaceAdded(added, index: index))
                 continue
             }
-            if current.name != workspace.name || current.tint != workspace.tint || current.tintOn != workspace.tintOn {
-                emit(.workspaceChanged(id: workspace.id, name: workspace.name, tint: workspace.tint, tintOn: workspace.tintOn))
+            if current.name != workspace.name || current.tint != workspace.tint || current.tintOn != workspace.tintOn
+                || current.icon != workspace.icon {
+                emit(.workspaceChanged(id: workspace.id, name: workspace.name, tint: workspace.tint, tintOn: workspace.tintOn,
+                                       icon: workspace.icon))
             }
         }
         // every session reaches its workspace before any workspace is reordered, so no order lists a row that is

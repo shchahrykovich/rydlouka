@@ -215,6 +215,9 @@ extension WorkspaceSidebar.Coordinator {
             let tint = tintMenuItem(forSessions: sessionTargets)
             tint.isEnabled = !store.marksBlocked
             menu.addItem(tint)
+            let icon = iconMenuItem(forSessions: sessionTargets)
+            icon.isEnabled = !store.marksBlocked
+            menu.addItem(icon)
             if sessionCount == 1 {
                 let reveal = NSMenuItem(title: "Reveal in Finder", action: #selector(menuRevealInFinder(_:)), keyEquivalent: "")
                 reveal.target = self
@@ -273,6 +276,9 @@ extension WorkspaceSidebar.Coordinator {
             let workspaceTint = tintMenuItem(forWorkspace: node.id)
             workspaceTint.isEnabled = !store.marksBlocked
             menu.addItem(workspaceTint)
+            let workspaceIcon = iconMenuItem(forWorkspace: node.id)
+            workspaceIcon.isEnabled = !store.marksBlocked
+            menu.addItem(workspaceIcon)
             menu.addItem(.separator())
             let delete = NSMenuItem(title: "Delete Workspace", action: #selector(menuDeleteWorkspace(_:)), keyEquivalent: "")
             delete.target = self

@@ -502,7 +502,7 @@ command &quot;Session here&quot; ctrl+a&gt;n agtermctl session new --cwd &quot;$
 A session's right-click context menu.
 </figcaption>
 </figure>
-<p><strong>Several rows at once.</strong> Shift-click and ⌘-click select several sessions. Right-clicking inside the selection keeps it, so <strong>Flag</strong>, <strong>Tint</strong>, <strong>Close</strong> and <strong>Move to</strong> act on all of them; right-clicking a row outside it narrows the menu to that row. Dragging moves the selection, and dragged sessions keep running.</p>
+<p><strong>Several rows at once.</strong> Shift-click and ⌘-click select several sessions. Right-clicking inside the selection keeps it, so <strong>Flag</strong>, <strong>Tint</strong>, <strong>Icon</strong>, <strong>Close</strong> and <strong>Move to</strong> act on all of them; right-clicking a row outside it narrows the menu to that row. Dragging moves the selection, and dragged sessions keep running.</p>
 <h3 id="workspaces-top-level">Top-Level Sessions</h3>
 <p>The top-level sessions are the sessions outside any workspace, for a shell that belongs to no project. Menus name the group <strong>Top-Level Sessions</strong>.</p>
 <ul>
@@ -1097,7 +1097,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <td>the quick terminal</td>
 </tr>
 <tr>
-<td>flag and tint of the server's rows, so every Mac shows them</td>
+<td>flag, tint and icon of the server's rows, so every Mac shows them</td>
 <td>custom command bodies</td>
 </tr>
 </tbody>
@@ -2560,6 +2560,27 @@ agtermctl session tint clear --target &quot;$AGTERM_SESSION_ID&quot;</code></pre
 <li><code>session new --tint</code> and <code>workspace new --tint</code> create a row already tinted. <code>tree</code> reports <code>tint</code> and <code>tintOn</code>.</li>
 </ul>
 <p>A tint on a local row survives quit and relaunch; a duplicated session starts without one. On a session attached from another Mac the tint stays on this Mac: the row does not show the other Mac's tint, and a tint set here is saved with the row. A remote window's row shows the server's tint, which every Mac shares. On an older agterm, an emoji or a PROD or DEV word in the name gives a visible marker, at the cost of pinning the name: the row then no longer shows the live terminal title.</p>
+<h3 id="status-icon">Row icon</h3>
+<p>A session or workspace row can show its own picture instead of the built-in glyph. Pick an SVG or PNG file from <strong>Icon</strong> in the row menu:</p>
+<ul>
+<li><strong>Choose Image…</strong> is the row's normal image, in light and dark mode.</li>
+<li><strong>Choose Image for Dark Theme…</strong> replaces it while the terminal theme is dark.</li>
+<li><strong>Choose Image for Flagged…</strong> (a session) or <strong>Choose Image for Focused…</strong> (a workspace) is the image while the session is flagged or the workspace is in the focus set.</li>
+<li><strong>Use Built-in Icon</strong> removes every image of the row.</li>
+</ul>
+<pre class="bash"><code>agtermctl session icon set robot.svg --target &quot;$AGTERM_SESSION_ID&quot;
+agtermctl workspace icon set rocket.svg --theme dark --target WORKSPACE_ID
+agtermctl workspace icon set rocket-lit.svg --state focused --target WORKSPACE_ID
+cat logo.svg | agtermctl session icon set - --target &quot;$AGTERM_SESSION_ID&quot;
+agtermctl session icon clear --target &quot;$AGTERM_SESSION_ID&quot;</code></pre>
+<ul>
+<li>A file is at most 32 KB. A PNG is at most 512 by 512 pixels. The picture is drawn at 16 by 16 points, so a simple SVG with a <code>viewBox</code> reads best.</li>
+<li>A session image replaces every built-in glyph: terminal, split, page and remote cloud. The tint does not color it.</li>
+<li>A row with no image for its state or theme uses the same state's image for the other theme, and else the built-in glyph. So a flagged session with only a normal image shows the filled built-in glyph while it is flagged.</li>
+<li><code>tree</code> reports <code>icon</code> with the image names, and <code>agtermctl icon get NAME</code> prints an image as base64.</li>
+<li>An agent can draw the SVG itself and pipe it in. To change the icon of its own workspace, it finds the workspace whose <code>sessions</code> hold <code>$AGTERM_SESSION_ID</code> in <code>tree --json</code>; <code>$AGTERM_WORKSPACE_ID</code> names the workspace the shell started in and does not follow a move.</li>
+</ul>
+<p>Images are saved in the <code>icons</code> folder of the state directory, and an icon survives quit and relaunch; a duplicated session starts without one. On a session attached from another Mac the icon stays on this Mac, as a tint does. A remote window's row shows the server's icon, which every Mac showing that window fetches once.</p>
 <h3 id="status-hooks">Install the agent hooks</h3>
 <p><strong>Help ▸ Install Agent Status Hooks…</strong> wires agents up for you:</p>
 <table>

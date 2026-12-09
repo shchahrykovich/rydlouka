@@ -5,8 +5,8 @@ import Foundation
 /// show, is never a target or an anchor. Undo ids and Recent Closed entries are scoped by their own commands.
 @MainActor
 enum OriginCatalogScope {
-    static let unscoped: Set<Command> = [.sessionUndo, .recentOpen, .recentClear, .workspaceNew]
-    static let workspaceTargeted: Set<Command> = [.workspaceRename, .workspaceDelete, .workspaceMove, .workspaceFlag, .workspaceTint]
+    static let unscoped: Set<Command> = [.sessionUndo, .recentOpen, .recentClear, .workspaceNew, .iconGet]
+    static let workspaceTargeted: Set<Command> = [.workspaceRename, .workspaceDelete, .workspaceMove, .workspaceFlag, .workspaceTint, .workspaceIcon]
 
     /// refusal answers why `request` reaches outside `store`, nil when it stays inside.
     static func refusal(_ request: ControlRequest, in store: AppStore) -> String? {

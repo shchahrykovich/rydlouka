@@ -90,6 +90,8 @@ public struct CatalogSessionFields: Codable, Equatable, Sendable {
     public var flagged: Bool?
     public var tint: String?
     public var tintOn: [String]?
+    /// icon is the server's row icon: empty for none, nil only from a server predating icons, whose viewer keeps its own.
+    public var icon: RowIcon?
     /// context and status are sent only to a viewer whose hello asked for activity; nil is also none.
     public var context: String?
     public var status: CatalogStatus?
@@ -205,6 +207,8 @@ public struct CatalogWorkspace: Codable, Equatable, Sendable {
     /// tint is the server's, as on a session: `""` for none, nil only from a server predating it.
     public var tint: String?
     public var tintOn: [String]?
+    /// icon is the server's, as on a session: empty for none, nil only from a server predating icons.
+    public var icon: RowIcon?
     /// root marks the origin's root container, the one a viewer adopts as its own; nil for a named workspace and from
     /// an origin predating it, which a viewer then shows as a named workspace.
     public var root: Bool?
@@ -254,8 +258,8 @@ public struct CatalogSnapshot: Codable, Equatable, Sendable {
 /// CatalogChange is one structural change, applied in order by `CatalogSnapshot.apply`.
 public enum CatalogChange: Equatable, Sendable {
     case workspaceAdded(CatalogWorkspace, index: Int)
-    /// workspaceChanged carries the workspace's name and tint; a server predating the tint sends none.
-    case workspaceChanged(id: UUID, name: String, tint: String? = nil, tintOn: [String]? = nil)
+    /// workspaceChanged carries the workspace's name, tint and icon; a server predating either sends none.
+    case workspaceChanged(id: UUID, name: String, tint: String? = nil, tintOn: [String]? = nil, icon: RowIcon? = nil)
     case workspaceRemoved(UUID)
     case workspaceOrder([UUID])
     case sessionAdded(CatalogSession, workspace: UUID, index: Int)
@@ -343,7 +347,7 @@ extension CatalogFrame {
 extension CatalogFrame: Codable {
     private enum Keys: String, CodingKey {
         case kind, hello, snapshot, index, data, epoch, rev, chunks, reason, final
-        case workspace, session, id, ids, name, pane, identity, tint, tintOn, recent, windows, window, frame
+        case workspace, session, id, ids, name, pane, identity, tint, tintOn, icon, recent, windows, window, frame
     }
 
     public init(from decoder: Decoder) throws {
@@ -385,7 +389,8 @@ extension CatalogFrame: Codable {
         case "workspace.changed":
             return .workspaceChanged(id: try container.decode(UUID.self, forKey: .id), name: try container.decode(String.self, forKey: .name),
                                      tint: try container.decodeIfPresent(String.self, forKey: .tint),
-                                     tintOn: try container.decodeIfPresent([String].self, forKey: .tintOn))
+                                     tintOn: try container.decodeIfPresent([String].self, forKey: .tintOn),
+                                     icon: try? container.decodeIfPresent(RowIcon.self, forKey: .icon))
         case "workspace.removed": return .workspaceRemoved(try container.decode(UUID.self, forKey: .id))
         case "workspace.order": return .workspaceOrder(try container.decode([UUID].self, forKey: .ids))
         case "session.added":
@@ -457,11 +462,12 @@ extension CatalogFrame: Codable {
         case .workspaceAdded(let workspace, let index):
             try container.encode(workspace, forKey: .workspace)
             try container.encode(index, forKey: .index)
-        case .workspaceChanged(let id, let name, let tint, let tintOn):
+        case .workspaceChanged(let id, let name, let tint, let tintOn, let icon):
             try container.encode(id, forKey: .id)
             try container.encode(name, forKey: .name)
             try container.encodeIfPresent(tint, forKey: .tint)
             try container.encodeIfPresent(tintOn, forKey: .tintOn)
+            try container.encodeIfPresent(icon, forKey: .icon)
         case .workspaceRemoved(let id), .sessionRemoved(let id): try container.encode(id, forKey: .id)
         case .workspaceOrder(let ids): try container.encode(ids, forKey: .ids)
         case .sessionAdded(let session, let workspace, let index):

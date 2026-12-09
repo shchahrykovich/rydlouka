@@ -27,6 +27,20 @@ struct RemoteOperationRequestTests {
         return response.error
     }
 
+    @Test func anIconCarriesItsImageToTheServer() throws {
+        let image = iconSVG.base64EncodedString()
+        let set = parse(.sessionIcon, target: second.id.uuidString) { $0.mode = "set"; $0.iconData = image; $0.iconTheme = "dark" }
+        let clear = parse(.workspaceIcon, target: workspace.id.uuidString) { $0.mode = "clear"; $0.iconState = "marked" }
+        let bad = parse(.sessionIcon) { $0.mode = "set"; $0.iconData = Data("x".utf8).base64EncodedString() }
+
+        let icon = RowIconRequest(image: iconSVG, dark: true)
+        #expect(set == .operation(.setIcon(second.id, icon), select: false))
+        #expect(clear == .operation(.setWorkspaceIcon(workspace.id, RowIconRequest(image: nil, marked: true)), select: false))
+        #expect(refusal(bad) == "the image is neither SVG nor PNG")
+        #expect(RemoteOperation.setIcon(second.id, icon).words
+            == ["session", "icon", "set", "--data=" + image, "--theme=dark", "--target", second.id.uuidString])
+    }
+
     @Test func aNewSessionByTheRootTargetGoesToTheOwnersRoot() throws {
         let rootless = refusal(parse(.sessionNew) { $0.workspace = "root" })
         _ = store.ensureRoot()

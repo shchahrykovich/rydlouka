@@ -45,6 +45,12 @@ extension AppStore {
     }
 
     func sessionSnapshot(_ session: Session) -> SessionSnapshot {
+        var snapshot = sessionSnapshotWithoutIcon(session)
+        snapshot.icon = session.icon
+        return snapshot
+    }
+
+    private func sessionSnapshotWithoutIcon(_ session: Session) -> SessionSnapshot {
         // a page owns no pane, so it writes no identity a daemon claim or inventory could read
         if let page = session.pageSnapshot {
             return SessionSnapshot(id: session.id, customName: session.customName, cwd: session.currentCwd ?? session.initialCwd,
@@ -88,10 +94,12 @@ extension AppStore {
     /// Recent Closed record. Only a collapsed workspace writes the flag, so an all-expanded tree matches a
     /// legacy snapshot. Rows attached from another host are left out; the launch snapshot adds them as `attached`.
     func workspaceSnapshot(_ workspace: Workspace) -> WorkspaceSnapshot {
-        WorkspaceSnapshot(id: workspace.id, name: workspace.name,
-                          sessions: workspace.sessions.filter(\.isPersistable).map(sessionSnapshot),
-                          collapsed: workspace.isExpanded ? nil : true, tint: workspace.tint,
-                          root: workspace.isRoot ? true : nil)
+        var snapshot = WorkspaceSnapshot(id: workspace.id, name: workspace.name,
+                                         sessions: workspace.sessions.filter(\.isPersistable).map(sessionSnapshot),
+                                         collapsed: workspace.isExpanded ? nil : true, tint: workspace.tint,
+                                         root: workspace.isRoot ? true : nil)
+        snapshot.icon = workspace.icon
+        return snapshot
     }
 
     /// Rebuilds one session from its snapshot. `launchRestore` marks an APP-BOOTSTRAP restore, the only path
@@ -123,6 +131,7 @@ extension AppStore {
         session.flagged = snapshot.flagged ?? false
         session.context = snapshot.context
         session.tint = snapshot.tint
+        session.icon = snapshot.icon
         session.parentID = snapshot.parentID
         session.isExpanded = !(snapshot.collapsed ?? false)
         session.ended = snapshot.ended ?? false
@@ -158,6 +167,7 @@ extension AppStore {
         session.flagged = snapshot.flagged ?? false
         session.context = snapshot.context
         session.tint = snapshot.tint
+        session.icon = snapshot.icon
         session.parentID = snapshot.parentID
         session.isExpanded = !(snapshot.collapsed ?? false)
         session.lastSelectedAt = snapshot.lastSelectedAt.map(Date.init(timeIntervalSince1970:))
@@ -178,9 +188,11 @@ extension AppStore {
     }
 
     func workspace(from snapshot: WorkspaceSnapshot) -> Workspace {
-        Workspace(id: snapshot.id, name: snapshot.name,
-                  sessions: Self.regroupedCompanions(snapshot.sessions.map { session(from: $0) }),
-                  isExpanded: !(snapshot.collapsed ?? false), tint: snapshot.tint, isRoot: snapshot.root == true)
+        var workspace = Workspace(id: snapshot.id, name: snapshot.name,
+                                  sessions: Self.regroupedCompanions(snapshot.sessions.map { session(from: $0) }),
+                                  isExpanded: !(snapshot.collapsed ?? false), tint: snapshot.tint, isRoot: snapshot.root == true)
+        workspace.icon = snapshot.icon
+        return workspace
     }
 
     /// Rebuilds the tree from a snapshot: fresh `Session`s (surfaces and shells spawn lazily on first
@@ -215,9 +227,11 @@ extension AppStore {
                 return
             }
             // absent/nil collapsed → expanded (back-compat with snapshots written before the field existed).
-            restored.append(Workspace(id: workspaceSnapshot.id, name: workspaceSnapshot.name, sessions: sessions,
+            var workspace = Workspace(id: workspaceSnapshot.id, name: workspaceSnapshot.name, sessions: sessions,
                                       isExpanded: !(workspaceSnapshot.collapsed ?? false),
-                                      tint: workspaceSnapshot.tint, isRoot: workspaceSnapshot.root == true))
+                                      tint: workspaceSnapshot.tint, isRoot: workspaceSnapshot.root == true)
+            workspace.icon = workspaceSnapshot.icon
+            restored.append(workspace)
         }
         for index in workspaces.indices {
             workspaces[index].sessions = Self.regroupedCompanions(workspaces[index].sessions)

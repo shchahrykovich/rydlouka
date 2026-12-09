@@ -125,6 +125,9 @@ public enum RemoteOperation: Equatable, Sendable {
     case setTint(UUID, ControlTintUpdate)
     case setWorkspaceFlag(UUID, on: Bool)
     case setWorkspaceTint(UUID, ControlTintUpdate)
+    /// setIcon and setWorkspaceIcon carry the image itself; the server stores it and its catalog names it.
+    case setIcon(UUID, RowIconRequest)
+    case setWorkspaceIcon(UUID, RowIconRequest)
     /// newWorkspace starts collapsed on this Mac when `collapsed` is set; folds are each Mac's own.
     case newWorkspace(name: String?, collapsed: Bool = false, tint: SidebarTint? = nil)
     case renameWorkspace(UUID, name: String)
@@ -166,6 +169,8 @@ public enum RemoteOperation: Equatable, Sendable {
         case .setTint: "Tint Session"
         case .setWorkspaceFlag(_, let on): on ? "Flag All Sessions" : "Unflag All Sessions"
         case .setWorkspaceTint: "Tint Workspace"
+        case .setIcon: "Set Session Icon"
+        case .setWorkspaceIcon: "Set Workspace Icon"
         case .newWorkspace: "New Workspace"
         case .renameWorkspace: "Rename Workspace"
         case .deleteWorkspace: "Delete Workspace"
@@ -186,14 +191,14 @@ public enum RemoteOperation: Equatable, Sendable {
         switch self {
         case .newSession(let workspace, _, _): .workspace(workspace)
         case .newCompanion(let id, _), .newPage(let id, _, _), .setSplit(let id, _, _), .setScratch(let id, _, _), .closeSplit(let id), .swap(let id),
-             .renameSession(let id, _), .moveSession(let id, _), .closeSession(let id, _), .setFlag(let id, _), .setTint(let id, _), .restart(let id, _, _),
+             .renameSession(let id, _), .moveSession(let id, _), .closeSession(let id, _), .setFlag(let id, _), .setTint(let id, _), .setIcon(let id, _), .restart(let id, _, _),
              .duplicateCompanion(let id), .convertCompanion(let id), .moveCompanion(let id, _, _), .promoteCompanion(let id, _),
              .killDaemon(let id, _, _): .session(id)
         // a batch is marked on its first row
         case .closeSessions(let ids, _), .moveSessions(let ids, _): ids.first.map { .session($0) }
         case .newWorkspace, .newSessionInNamedWorkspace, .clearFlags, .undoClose, .reopenRecent, .clearRecent: nil
         case .renameWorkspace(let id, _), .deleteWorkspace(let id), .moveWorkspace(let id, _), .setWorkspaceFlag(let id, _),
-             .setWorkspaceTint(let id, _): .workspace(id)
+             .setWorkspaceTint(let id, _), .setWorkspaceIcon(let id, _): .workspace(id)
         }
     }
 
@@ -268,6 +273,8 @@ public enum RemoteOperation: Equatable, Sendable {
         case .setTint(let id, let update): ["session", "tint"] + update.words + ["--target", id.uuidString]
         case .setWorkspaceFlag(let id, let on): ["workspace", "flag", on ? "on" : "off", "--target", id.uuidString]
         case .setWorkspaceTint(let id, let update): ["workspace", "tint"] + update.words + ["--target", id.uuidString]
+        case .setIcon(let id, let request): ["session", "icon"] + request.words + ["--target", id.uuidString]
+        case .setWorkspaceIcon(let id, let request): ["workspace", "icon"] + request.words + ["--target", id.uuidString]
         case .newWorkspace(_, let collapsed, let tint): ["workspace", "new"] + (collapsed ? ["--collapsed"] : []) + (tint?.creationWords ?? [])
         case .renameWorkspace(let id, _): ["workspace", "rename", "--target", id.uuidString]
         case .deleteWorkspace(let id): ["workspace", "delete", "--target", id.uuidString]
@@ -578,6 +585,14 @@ public final class RemoteCatalogActions {
         case .lost, .refusedArguments: return ControlResponse(ok: false, error: "\(host) did not answer")
         case .reply(let reply): return reply
         }
+    }
+
+    /// iconImage fetches one row icon image the server's catalog names; nil when it cannot.
+    public func iconImage(named name: String) async -> Data? {
+        guard IconStore.isValidName(name) else { return nil }
+        let reply = await request(["icon", "get", name])
+        guard reply.ok, let encoded = reply.result?.iconData else { return nil }
+        return Data(base64Encoded: encoded)
     }
 
     private static let undoDepth = 20

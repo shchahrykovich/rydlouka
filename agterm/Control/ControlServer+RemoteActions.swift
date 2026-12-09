@@ -154,7 +154,7 @@ extension ControlServer {
         // a clear reaches every row of the server, so it needs no shown one
         case .sessionFlag where request.args?.mode == "clear":
             return resolver.placementStore(window)
-        case .workspaceRename, .workspaceDelete, .workspaceMove, .workspaceFlag, .workspaceTint:
+        case .workspaceRename, .workspaceDelete, .workspaceMove, .workspaceFlag, .workspaceTint, .workspaceIcon:
             return resolver.workspaceStore(request.target, window: window)
         default:
             let target = request.args?.targets?.first ?? request.target

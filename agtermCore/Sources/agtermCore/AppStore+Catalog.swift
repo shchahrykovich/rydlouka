@@ -68,11 +68,16 @@ extension AppStore {
                     workspaces[existing].tint = tint
                     changed = true
                 }
+                if let icon = entry.icon, workspaces[existing].icon != icon.orNil {
+                    workspaces[existing].icon = icon.orNil
+                    changed = true
+                }
                 continue
             }
-            workspaces.insert(Workspace(id: entry.id, name: name, isExpanded: !collapsed.contains(entry.id), tint: tint,
-                                        isRoot: entry.root == true),
-                              at: min(index, workspaces.count))
+            var workspace = Workspace(id: entry.id, name: name, isExpanded: !collapsed.contains(entry.id), tint: tint,
+                                      isRoot: entry.root == true)
+            workspace.icon = entry.icon?.orNil
+            workspaces.insert(workspace, at: min(index, workspaces.count))
             changed = true
         }
         if changed { scheduleTreeChanged() }
@@ -280,6 +285,7 @@ extension AppStore {
     private func applyCatalogMarks(_ session: Session, _ fields: CatalogSessionFields) {
         if let flagged = fields.flagged { setFlag(flagged, forSession: session.id) }
         if fields.tint != nil { setTint(CatalogTint.sidebarTint(fields.tint, on: fields.tintOn), forSession: session.id) }
+        if let icon = fields.icon { replaceIcon(icon.orNil, forSession: session.id) }
     }
 
     /// applyCatalogScratch keeps a row's scratch on the server's: a shown one attaches its daemon, a hidden one keeps

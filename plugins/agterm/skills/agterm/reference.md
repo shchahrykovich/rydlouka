@@ -54,7 +54,7 @@ The event kinds and payloads are:
   closes. Re-selecting the selected session and raising another window emit nothing.
 - `tree.changed`: an empty payload and the affected window id. Name, membership, and ordering changes
   are coalesced for 100 ms per window, as is a `session context` or `session info` set or clear that changes the shown value, a
-  `session tint` or `workspace tint` that changes the row's tint,
+  `session tint` or `workspace tint` that changes the row's tint, a `session icon` or `workspace icon` that changes the row's icon,
   and an overlay, page or HUD opening or closing (`session hud update` emits nothing). It says the tree
   moved, never what happened: a page opened and closed inside the 100 ms shows as one event.
   Read `tree --json` for the current snapshot.
@@ -253,7 +253,8 @@ either style handed over for a remote session), with `pane` omitted for session-
 flagged working-set), `context` (what the session is about — the `session context` value, or on an attached row without
 one the origin's mirrored context; omitted when neither is set), `info`/`infoMarkdown`/`infoHideAfter` (the sidebar info line from `session info`: its source, whether it is markdown, and its configured `--hide-after` seconds; on an attached row without one, the origin's; all omitted when there is no line), `tint`/`tintOn` (the sidebar row's tint color
 and the parts it colors, e.g. `["icon"]` or `["icon","name"]`, the read side of `session tint`; both omitted when
-untinted), `status` (the agent-status — `active`|`completed`|`blocked` — omitted when
+untinted), `icon` (the row's own icon images, the read side of `session icon`: an object with any of `normalLight`,
+`normalDark`, `markedLight`, `markedDark`, each an image name `icon get` reads; omitted for the built-in glyph), `status` (the agent-status — `active`|`completed`|`blocked` — omitted when
 idle), `statusPane` (which pane set that status — `left` (main) | `right` (split) | `scratch` — the
 `--pane` value from `session status`, omitted when unset or idle; gated on the same non-idle condition
 as `status`, so it is never reported without a `status`), `statusBlink` (`true` when the status glyph is
@@ -348,7 +349,8 @@ says, `tree` mode with the filter OFF renders the whole tree regardless of membe
 mode with the filter ON narrows visibility to the members), and `collapsed` (whether this workspace is COLLAPSED in the sidebar tree — the read side of
 `workspace collapse`/`workspace expand` and `workspace new --collapsed`; `true` when collapsed, omitted
 when expanded, so an all-expanded tree carries no `collapsed` keys), `tint`/`tintOn` (the workspace row's own
-tint, the read side of `workspace tint`; both omitted when untinted), and `root` (`true` on the one node holding the
+tint, the read side of `workspace tint`; both omitted when untinted), `icon` (the workspace row's own icon images, the
+read side of `workspace icon`, shaped as on a session; omitted for the grid glyph), and `root` (`true` on the one node holding the
 window's top-level sessions, the sessions outside any workspace: its `name` is empty, it comes last in `workspaces` and
 shows first in the sidebar; omitted on every named workspace).
 
@@ -500,6 +502,19 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   row, with the same colors, `--on` and refusals as `session tint`. It never colors the sessions inside,
   which keep their own tints. Returns the workspace id. Read back from the workspace node's `tint`/`tintOn`.
   The GUI twin is the workspace row menu's Tint submenu; the palette has no workspace entry.
+- `workspace icon set (FILE | -) [--state normal|focused] [--theme light|dark] [--target W] [--window W]` and
+  `workspace icon clear [--state normal|focused] [--theme light|dark]` - give the workspace's own row an SVG or PNG
+  icon in place of the grid glyph; `session icon` takes the same arguments with `--state normal|flagged` for a session
+  row, where the image replaces every built-in glyph (terminal, split, page, cloud). `-` reads the image from standard
+  input. A row has up to four images: the normal and the marked state (`focused`/`flagged`, also spelled `marked`),
+  each for the light and the dark theme. A set with no `--state` is the normal state; with no `--theme` it is both
+  themes. A clear with no `--state` clears both states. A row shows the image for its state and the terminal theme,
+  else the same state's other theme, else the built-in glyph for that state, so a flagged row with no marked image
+  still shows the filled built-in glyph. Refused: a file over 32 KB, a PNG over 512x512, anything that is not SVG
+  (first element `<svg>`) or PNG. Persists across a relaunch. On a server window's row the image goes to the server and
+  every Mac showing that window fetches it. Returns the row id. Read back as the node's `icon`. The GUI twin is the
+  row menu's Icon submenu.
+- `icon get NAME` - print one icon image named in a tree `icon`, as base64 under `--json` (`result.iconData`).
 - `workspace collapse [--target] [--window W]` — collapse ONE workspace's subtree in the sidebar tree
   (hide its sessions); returns the workspace id. The per-workspace counterpart of `sidebar collapse`
   (which collapses ALL but the active workspace) — this targets exactly the addressed workspace and does
