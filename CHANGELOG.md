@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.1.0 - 2026-12-09
+
+### New Features
+
+- **Custom session and workspace icons.** A session or workspace row can show its own SVG or PNG image instead of the built-in glyph. Pick one from **Icon** in the row menu, or use `rydloukactl session icon set FILE` and `rydloukactl workspace icon set FILE`. A row can have up to four images: normal and flagged (or focused for a workspace), each for the light and the dark theme. An agent can draw the SVG itself and pipe it in with `icon set -`. Remote windows show the server's icons
+- **Status bar.** A bar along the bottom of the window shows the window's session count. Settings ▸ Interface ▸ Status bar hides it
+- **Sidebar menu.** The top of the sidebar holds Search, which opens Go to Session, and Automations, Usage and Router. These three views are empty for now. Esc or a click on a session returns to the terminal. `rydloukactl window view terminal|automations|usage|router` switches the view, and `tree` reports it as `windowView`. Settings ▸ Interface ▸ Sidebar menu hides it
+
+### Improved
+
+- an agent in a Rydlouka session sees Rydlouka's own names: **Install Agent Skill** installs the skill as `rydlouka` with `rydloukactl` in every command, **Install Command Line Tool** links `/usr/local/bin/rydloukactl`, and every shell gets `RYDLOUKA_*` copies of the session variables and `TERM_PROGRAM=rydlouka`. Rerun both installers after the update
+
 ## v0.46.0 - 2026-12-07
 
 ### New Features
