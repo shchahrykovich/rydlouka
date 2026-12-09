@@ -29,7 +29,7 @@ final class RestoreCommandUITests: XCTestCase {
         // short socket path in the runner's temp dir: under the ~104-byte sun_path limit AND inside the
         // runner sandbox (the long per-test stateDir subdir + /tmp both fail).
         socketPath = (NSTemporaryDirectory() as NSString)
-            .appendingPathComponent("agtermr-\(UUID().uuidString.prefix(8)).sock")
+            .appendingPathComponent("r\(UUID().uuidString.prefix(4)).sock")
         app.launchEnvironment["AGTERM_CONTROL_SOCKET"] = socketPath
     }
 

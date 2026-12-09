@@ -68,6 +68,8 @@ These run inside the app, so a mistake can kill the host instead of failing an a
   `AGTERM_UITEST_ENABLE_ZMX=1`); each kills its exact test daemons in teardown through the shared
   `reapTestDaemons` in `agtermUITests/ZmxTestDaemons.swift`, so none leak into later tests.
 - Pass a temporary `AGTERM_STATE_DIR` in the launch environment; `agtermApp.restoredStore()` honors it.
+- A test's `AGTERM_CONTROL_SOCKET` lives in the runner's `NSTemporaryDirectory()`, already 92 bytes under a
+  20-character user name, so the file name stays at 10 bytes (`r1A2B.sock`); a longer one fails every socket call.
   Verify the native `Open Directory...` panel manually.
 - **Use `app.launchForUITest()`, never `app.launch()`.** FB11763863 on macOS 15+/Xcode 16+, including
   Xcode 26, can leave a

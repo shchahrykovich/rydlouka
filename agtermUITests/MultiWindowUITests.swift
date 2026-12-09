@@ -34,7 +34,7 @@ final class MultiWindowUITests: XCTestCase {
             .appendingPathComponent("agterm-multiwin-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
         socketPath = (NSTemporaryDirectory() as NSString)
-            .appendingPathComponent("agtermm-\(UUID().uuidString.prefix(8)).sock")
+            .appendingPathComponent("m\(UUID().uuidString.prefix(4)).sock")
         markerDir = URL(fileURLWithPath: (NSTemporaryDirectory() as NSString)
             .appendingPathComponent("agtermm-mark-\(UUID().uuidString.prefix(8))"), isDirectory: true)
         try FileManager.default.createDirectory(at: markerDir, withIntermediateDirectories: true)
