@@ -345,7 +345,9 @@ and polls `router.list`.
 
 The router is app-global and serves this Mac only, an exception the owner approved: the names resolve to the viewer's own
 loopback, so another host's route needs a forward per route. agterm-server refuses the commands (`ServerCommandPolicy`).
-The Router view changes nothing by design: routes are the agent's, and the view has no add, edit or remove.
+The Router view changes no routes by design: they are the agent's, and the view has no add, edit or remove.
+Its one action is Trust Certificate…, the same `Router.trustCertificate` as `router.trust`; a second request while the
+password dialog is open is refused.
 - Ports 80 and 443 open without root only on a wildcard address, so `Listener` refuses each peer that is not loopback.
   Both shared ports open or neither does, and only while an HTTP route exists.
 - A Debug build uses 10080 and 10443, and hosted tests make no router: the installed app owns the standard ports.

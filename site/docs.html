@@ -2844,7 +2844,7 @@ agtermctl router add db.site 5432 --tcp --listen 15432</code></pre>
 <table>
 <thead><tr><th>Message</th><th>What to do</th></tr></thead>
 <tbody>
-<tr><td>Trust the certificate</td><td>Browsers warn about <code>https://</code> names until you trust the router's certificate. Run <code>agtermctl router trust</code>, or ask your agent to; macOS asks for your password once. The certificate can sign only names under <code>.localhost</code>. <code>http://</code> names work without it.</td></tr>
+<tr><td>Trust the certificate</td><td>Browsers warn about <code>https://</code> names until you trust the router's certificate. Click <strong>Trust Certificate…</strong> in the Router view, or run <code>agtermctl router trust</code>; macOS asks for your password once. The certificate can sign only names under <code>.localhost</code>. <code>http://</code> names work without it.</td></tr>
 <tr><td>Port 80 or 443 is in use</td><td>Another program on this Mac has the port. Quit it, and the names start to answer by themselves. Until then HTTP names do not work; TCP names do.</td></tr>
 </tbody>
 </table>

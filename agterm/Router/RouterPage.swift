@@ -10,7 +10,7 @@ enum RouterColor {
 }
 
 /// Router: the names of this Mac's dev servers, TCP ports and folders. It only shows them; an agent changes them
-/// with `router` commands.
+/// with `router` commands. Trusting the certificate is the user's own step, so that has a button.
 struct RouterPage: View {
     let router: Router
     @Binding var folded: Set<String>
@@ -31,7 +31,7 @@ struct RouterPage: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        if let notice = router.notice { RouterNoticeView(notice: notice).padding(.bottom, 6) }
+                        if let notice = router.notice { RouterNoticeView(notice: notice, router: router).padding(.bottom, 6) }
                         ForEach(projects(nodes)) { project in
                             RouterProjectView(project: project, isOpen: isOpen(project.name), session: session, show: actions.show(terminalSession:))
                         }
@@ -253,8 +253,6 @@ private struct RouterIcon: View {
 private struct RouterCopyButton: View {
     let text: String
     let name: String
-    /// A filled button with this text instead of the icon.
-    var title: String?
     var tipShown = true
     @State private var copies = 0
     @State private var isDone = false
@@ -264,22 +262,7 @@ private struct RouterCopyButton: View {
             Self.copy(text)
             copies += 1
         } label: {
-            if let title {
-                // both texts keep the width, so the button does not jump
-                ZStack {
-                    Text(title).opacity(isDone ? 0 : 1)
-                    Text("Copied").opacity(isDone ? 1 : 0)
-                }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.black.opacity(0.85))
-                .padding(.horizontal, 9)
-                .frame(height: 24)
-                .background { RoundedRectangle(cornerRadius: 6).fill(RouterColor.attention) }
-                .contentShape(Rectangle())
-                .fixedSize()
-            } else {
-                RouterIcon(symbol: isDone ? "checkmark" : "doc.on.doc")
-            }
+            RouterIcon(symbol: isDone ? "checkmark" : "doc.on.doc")
         }
             .buttonStyle(.plain)
             .toolTip(name, isShown: tipShown)
@@ -301,6 +284,8 @@ private struct RouterCopyButton: View {
 /// What keeps the router from working as it should, above the list.
 private struct RouterNoticeView: View {
     let notice: Router.Notice
+    let router: Router
+    @State private var failure: String?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -310,9 +295,15 @@ private struct RouterNoticeView: View {
                 Text(RouterText.inUse(ports) + ".").padding(.vertical, 5)
                 Spacer(minLength: 0)
             case .certificateNotTrusted:
-                Self.trustText.fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Self.trustText
+                    if let failure {
+                        Text(failure).foregroundStyle(RouterColor.attention).accessibilityIdentifier("router-trust-failure")
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                RouterCopyButton(text: Self.trustRequest, name: "Copy the request", title: "Copy Request")
+                trustButton
             }
         }
         .font(.system(size: 12.5))
@@ -325,13 +316,38 @@ private struct RouterNoticeView: View {
         .accessibilityIdentifier("router-notice")
     }
 
-    static let trustRequest = "trust the router certificate"
+    private var trustButton: some View {
+        Button(action: trust) {
+            Text("Trust Certificate…")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.black.opacity(0.85))
+                .padding(.horizontal, 9)
+                .frame(height: 24)
+                .background { RoundedRectangle(cornerRadius: 6).fill(RouterColor.attention) }
+                .contentShape(Rectangle())
+                .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .disabled(router.isAskingForTrust)
+        .opacity(router.isAskingForTrust ? 0.5 : 1)
+        .accessibilityIdentifier("router-trust")
+    }
+
+    private func trust() {
+        failure = nil
+        Task {
+            do {
+                try await router.trustCertificate()
+            } catch {
+                failure = (error as? RouterFailure)?.message ?? error.localizedDescription
+            }
+        }
+    }
 
     /// Joined from texts: a `+` between strings would turn the styled parts into their debug description.
     private static var trustText: Text {
         Text("Browsers warn on ") + Text("https://").font(.system(size: 11.5, design: .monospaced))
-            + Text(" names until you trust the router certificate. Ask Claude: ") + Text("“\(trustRequest)”").bold()
-            + Text(". macOS then asks for your password once.")
+            + Text(" names until you trust the router certificate. macOS asks for your password once.")
     }
 
     private var isCertificate: Bool { notice == .certificateNotTrusted }

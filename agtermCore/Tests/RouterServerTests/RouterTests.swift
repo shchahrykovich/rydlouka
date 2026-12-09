@@ -1,5 +1,6 @@
 import agtermCore
 import Foundation
+import os
 import Testing
 @testable import RouterServer
 
@@ -170,6 +171,42 @@ struct RouterTests {
         #expect(router.address(shop) == "http://shop.localhost:\(router.openPorts.http ?? 0)")
         #expect(FileManager.default.fileExists(atPath: router.status.certificateFile ?? ""))
         await router.stop()
+    }
+
+    private func router(trust: @escaping @Sendable (URL) throws -> Void) -> Router {
+        Router(configuration: .init(directory: folder.url, ports: RouterPorts(http: 0, https: 0), interval: .seconds(3_600), trust: trust))
+    }
+
+    @Test(arguments: [("", "the request was cancelled"), ("not allowed", "not allowed")])
+    func refusedTrustSaysWhyAndCanBeAskedAgain(reason: String, shown: String) async throws {
+        let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let router = router { file in
+            asked.withLock { $0.append(file.lastPathComponent) }
+            throw CertificateTrust.Refused(reason: reason)
+        }
+        for _ in 1...2 {
+            await #expect(throws: RouterFailure("macOS did not trust the certificate: \(shown)")) { try await router.trustCertificate() }
+            #expect(!router.isAskingForTrust)
+        }
+        #expect(asked.withLock { $0 } == ["ca.pem", "ca.pem"])
+    }
+
+    @Test func onlyOnePasswordDialogIsOpenAtATime() async throws {
+        let (dialogs, opened) = AsyncStream.makeStream(of: Void.self)
+        let answer = DispatchSemaphore(value: 0)
+        let router = router { _ in
+            opened.yield()
+            answer.wait()
+            throw CertificateTrust.Refused(reason: "")
+        }
+        let first = Task { try await router.trustCertificate() }
+        for await _ in dialogs { break }
+        #expect(router.isAskingForTrust)
+        await #expect(throws: RouterFailure("macOS already asks for the password")) { try await router.trustCertificate() }
+        #expect(router.isAskingForTrust)
+        answer.signal()
+        await #expect(throws: RouterFailure.self) { try await first.value }
+        #expect(!router.isAskingForTrust)
     }
 
     @Test func brokenCertificateLeavesHTTP() async throws {

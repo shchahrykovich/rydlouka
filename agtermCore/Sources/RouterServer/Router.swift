@@ -16,12 +16,16 @@ public final class Router {
         public var interval: Duration
         /// The same while the Router view is on screen.
         public var watchedInterval: Duration
+        /// Asks macOS to trust a certificate file, and returns with the user's answer.
+        public var trust: @Sendable (URL) throws -> Void
 
-        public init(directory: URL, ports: RouterPorts, interval: Duration = .seconds(10), watchedInterval: Duration = .seconds(3)) {
+        public init(directory: URL, ports: RouterPorts, interval: Duration = .seconds(10), watchedInterval: Duration = .seconds(3),
+                    trust: @escaping @Sendable (URL) throws -> Void = { try CertificateTrust.add($0) }) {
             self.directory = directory
             self.ports = ports
             self.interval = interval
             self.watchedInterval = watchedInterval
+            self.trust = trust
         }
     }
 
@@ -45,6 +49,8 @@ public final class Router {
     public private(set) var tcpPortsInUse: [String: Int] = [:]
     public private(set) var certificate = ControlRouterStatus.Certificate.none
     public private(set) var certificateProblem: String?
+    /// True while macOS shows its password dialog for the certificate.
+    public private(set) var isAskingForTrust = false
     /// Why `routes.json` could not be read; the file is kept beside the new one.
     public private(set) var fileProblem: String?
 
@@ -266,12 +272,16 @@ public final class Router {
 
     /// Asks macOS to trust the certificate; returns when the user has answered the password dialog.
     public func trustCertificate() async throws {
+        guard !isAskingForTrust else { throw RouterFailure("macOS already asks for the password") }
+        isAskingForTrust = true
+        defer { isAskingForTrust = false }
         await change { await self.loadCertificates() }
         guard let certificates else { throw RouterFailure(certificateProblem ?? "there is no certificate") }
         await checkTrust()
         guard certificate != .trusted else { return }
+        let trust = configuration.trust
         do {
-            try await Task.detached { try CertificateTrust.add(certificates.certificateFile) }.value
+            try await Task.detached { try trust(certificates.certificateFile) }.value
         } catch {
             let reason = (error as? CertificateTrust.Refused)?.reason ?? error.localizedDescription
             throw RouterFailure("macOS did not trust the certificate: \(reason.isEmpty ? "the request was cancelled" : reason)")
