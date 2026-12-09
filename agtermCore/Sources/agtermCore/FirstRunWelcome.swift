@@ -7,17 +7,17 @@ public enum FirstRunWelcome {
     /// task runs, so its presence says nothing about earlier launches.
     static let priorStateNames = ["settings.json", "workspaces.json", "windows"]
 
-    public static let title = "Welcome to agterm"
+    public static let title = "Welcome to \(AppIdentity.displayName)"
 
     public static let message = """
-    agterm ships optional extras. These two install from here, and all of them from the Help menu at any time:
+    \(AppIdentity.displayName) ships optional extras. These two install from here, and all of them from the Help menu at any time:
 
-    The agent skill teaches Claude Code and Codex to drive agterm over its control socket.
+    The agent skill teaches Claude Code and Codex to drive \(AppIdentity.displayName) over its control socket.
 
     The agent status hooks make an agent session report active, blocked or completed in the sidebar.
 
-    The command line tool puts agtermctl on your PATH. A Homebrew install already has it, so that one is \
-    only for a direct download.
+    The command line tool puts agtermctl on your PATH. A Homebrew install already has it as rydloukactl, \
+    so that one is only for a direct download.
     """
 
     public static let skillOption = "Install the agent skill"

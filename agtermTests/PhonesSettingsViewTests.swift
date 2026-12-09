@@ -140,7 +140,7 @@ struct PhonesSettingsViewTests {
 
         await settings.remove(try #require(settings.phones.first))
 
-        #expect(settings.note?.hasSuffix("on a line agterm did not write, so it can still log in.") == true)
+        #expect(settings.note?.hasSuffix("on a line Rydlouka did not write, so it can still log in.") == true)
     }
 
     @Test func anInviteWhoseSshdReadsAnotherKeysFileIsRefused() async {

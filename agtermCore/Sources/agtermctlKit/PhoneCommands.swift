@@ -356,7 +356,7 @@ struct Phone: ParsableCommand {
                 guard let removal = try phones.remove(target.id) else { throw SocketClientError("no phone \(phone)") }
                 output("removed \(removal.phone.name)")
                 if removal.keyRemainsElsewhere {
-                    output("its key is still in \(phones.file.path) on a line agterm did not write, so it can still log in")
+                    output("its key is still in \(phones.file.path) on a line \(AppIdentity.displayName) did not write, so it can still log in")
                 }
             } catch let failure as AuthorizedPhones.Failure {
                 throw SocketClientError(failure.message)

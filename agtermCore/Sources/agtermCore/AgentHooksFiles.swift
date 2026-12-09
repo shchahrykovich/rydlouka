@@ -426,11 +426,11 @@ extension AgentHooksFiles.CodexResult {
         case .alreadyConfigured:
             return "Codex lifecycle hooks are already present in \(directory)/config.toml. " + approve
         case .hooksExist:
-            return "Your \(directory)/config.toml already defines its own hooks, so agterm left it untouched. " + manual
+            return "Your \(directory)/config.toml already defines its own hooks, so \(AppIdentity.displayName) left it untouched. " + manual
         case .unparseable:
-            return "Your \(directory)/config.toml isn't valid TOML, so agterm left it untouched. Fix it and run this again. " + manual
+            return "Your \(directory)/config.toml isn't valid TOML, so \(AppIdentity.displayName) left it untouched. Fix it and run this again. " + manual
         case .unreadable:
-            return "Your \(directory)/config.toml exists but couldn't be read, so agterm left it untouched."
+            return "Your \(directory)/config.toml exists but couldn't be read, so \(AppIdentity.displayName) left it untouched."
         case .noCodex:
             if codexHome != nil {
                 return "No \(directory) found (your CODEX_HOME), so Codex hooks were skipped. "
@@ -452,9 +452,9 @@ extension AgentHooksFiles.PiResult {
         case .alreadyConfigured:
             return "Pi lifecycle extension is already current at ~/.pi/agent/extensions/agterm-status.ts."
         case .userOwned:
-            return "~/.pi/agent/extensions/agterm-status.ts is user-owned, so agterm left it untouched."
+            return "~/.pi/agent/extensions/agterm-status.ts is user-owned, so \(AppIdentity.displayName) left it untouched."
         case .unreadable:
-            return "~/.pi/agent/extensions/agterm-status.ts exists but could not be read, so agterm left it untouched."
+            return "~/.pi/agent/extensions/agterm-status.ts exists but could not be read, so \(AppIdentity.displayName) left it untouched."
         case .writeFailed:
             return "Pi's lifecycle extension couldn't be written to ~/.pi/agent/extensions/ (check that directory's permissions), so it was skipped."
         case .noPi:
@@ -472,11 +472,11 @@ extension AgentHooksFiles.AgyResult {
         case .alreadyConfigured:
             return "agy hooks are already present in ~/.gemini/config/hooks.json."
         case .userOwned:
-            return "~/.gemini/config/hooks.json has its own \"agterm-status\" hook, so agterm left it untouched."
+            return "~/.gemini/config/hooks.json has its own \"agterm-status\" hook, so \(AppIdentity.displayName) left it untouched."
         case .unparseable:
-            return "Your ~/.gemini/config/hooks.json isn't valid JSON, so agterm left it untouched. Fix it and run this again."
+            return "Your ~/.gemini/config/hooks.json isn't valid JSON, so \(AppIdentity.displayName) left it untouched. Fix it and run this again."
         case .unreadable:
-            return "Your ~/.gemini/config/hooks.json exists but couldn't be read, so agterm left it untouched."
+            return "Your ~/.gemini/config/hooks.json exists but couldn't be read, so \(AppIdentity.displayName) left it untouched."
         case .writeFailed:
             return "agy hooks couldn't be written to ~/.gemini/config/hooks.json (check its permissions, or its link's target), so they were skipped."
         case .noAgy:
@@ -504,11 +504,11 @@ extension AgentHooksFiles.CopilotResult {
             return "Copilot CLI hooks are set up in \(file), but \(cookbook) was left in place because it differs from the "
                 + "published recipe or could not be read or moved; remove agterm's hooks from it, then restart Copilot."
         case .userOwned:
-            return "\(file) holds hooks agterm did not write, so agterm left it untouched."
+            return "\(file) holds hooks \(AppIdentity.displayName) did not write, so \(AppIdentity.displayName) left it untouched."
         case .unparseable:
-            return "Your \(file) isn't valid JSON, so agterm left it untouched. Fix or remove it and run this again."
+            return "Your \(file) isn't valid JSON, so \(AppIdentity.displayName) left it untouched. Fix or remove it and run this again."
         case .unreadable:
-            return "Your \(file) exists but couldn't be read, so agterm left it untouched."
+            return "Your \(file) exists but couldn't be read, so \(AppIdentity.displayName) left it untouched."
         case .writeFailed:
             return "Copilot CLI hooks couldn't be written to \(directory)/hooks/ (check its permissions, or its link's target), so they were skipped."
         case .noCopilot:

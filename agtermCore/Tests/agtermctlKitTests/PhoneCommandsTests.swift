@@ -418,7 +418,7 @@ struct PhoneCommandsTests {
         try handle.write(contentsOf: Data("\(Self.p256)\n".utf8))
         try handle.close()
         #expect(try remove("Pocket") == ["removed Pocket",
-                                          "its key is still in \(file.path) on a line agterm did not write, so it can still log in"])
+                                          "its key is still in \(file.path) on a line Rydlouka did not write, so it can still log in"])
     }
 
     @Test(arguments: [["--port", "0"], ["--port", "65536"], ["a"], ["--address", "-oProxyCommand=x"], ["--address", "a,b"]])

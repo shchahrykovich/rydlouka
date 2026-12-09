@@ -44,7 +44,7 @@ enum SkillInstaller {
             lines.append("Installed for:")
             for entry in report.installed { lines.append("  • \(entry.agent): \(entry.skillDirectory)") }
             lines.append("")
-            lines.append("The agent uses it automatically when you ask it to control agterm. It drives the "
+            lines.append("The agent uses it automatically when you ask it to control \(AppIdentity.displayName). It drives the "
                 + "app via the agtermctl CLI, so install that too if you haven't: Help ▸ Install Command Line Tool…")
         }
         if !report.skipped.isEmpty {

@@ -52,7 +52,7 @@ final class PhonesSettings {
         await refresh()
         switch result {
         case .success(let removal?) where removal.keyRemainsElsewhere:
-            note = "\(phone.name)'s key is still in \(store.file.path) on a line agterm did not write, so it can still log in."
+            note = "\(phone.name)'s key is still in \(store.file.path) on a line \(AppIdentity.displayName) did not write, so it can still log in."
         case .success: note = nil
         case .failure(let error): note = Self.message(error)
         }

@@ -63,6 +63,12 @@ struct FirstRunWelcomeTests {
         #expect(!FirstRunWelcome.hasPriorState(in: dir))
     }
 
+    @Test func theWelcomeNamesRydloukaAndItsHomebrewCommand() {
+        #expect(FirstRunWelcome.title == "Welcome to Rydlouka")
+        #expect(!FirstRunWelcome.message.contains("agterm "))
+        #expect(FirstRunWelcome.message.contains("rydloukactl"))
+    }
+
     @Test func messageNamesEveryHelpMenuInstaller() {
         #expect(FirstRunWelcome.message.contains("agent skill"))
         #expect(FirstRunWelcome.message.contains("agent status hooks"))

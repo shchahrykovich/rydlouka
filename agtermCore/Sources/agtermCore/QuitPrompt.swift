@@ -36,7 +36,7 @@ public enum QuitPrompt {
             } else if keepsLive {
                 lines.append("\(count) \(one ? "keeps running and reconnects" : "keep running and reconnect") after the restart.")
             } else if current == .live && customStateDirectory {
-                lines.append("\(count) \(one ? "ends" : "end") when agterm next opens this state directory.")
+                lines.append("\(count) \(one ? "ends" : "end") when \(AppIdentity.displayName) next opens this state directory.")
             } else if current == .live {
                 lines.append("\(count) \(one ? "ends" : "end") at the next launch.")
             } else {
@@ -48,7 +48,7 @@ public enum QuitPrompt {
             lines.append("Sessions from other hosts keep running there\(hostReconnects).")
         }
         if customStateDirectory, remote || (keepsLive && localSessions > 0) {
-            lines.append("Reopen agterm with the same AGTERM_STATE_DIR to reconnect.")
+            lines.append("Reopen \(AppIdentity.displayName) with the same AGTERM_STATE_DIR to reconnect.")
         }
         return lines.joined(separator: " ")
     }

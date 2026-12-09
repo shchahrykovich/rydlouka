@@ -25,9 +25,9 @@ final class AgentHooksInstallerTests: XCTestCase {
         let expected = [
             "Codex lifecycle hooks merged into ~/.codex/config.toml (any old codex-notify.sh notify line was removed). " + approve,
             "Codex lifecycle hooks are already present in ~/.codex/config.toml. " + approve,
-            "Your ~/.codex/config.toml already defines its own hooks, so agterm left it untouched. " + manual,
-            "Your ~/.codex/config.toml isn't valid TOML, so agterm left it untouched. Fix it and run this again. " + manual,
-            "Your ~/.codex/config.toml exists but couldn't be read, so agterm left it untouched.",
+            "Your ~/.codex/config.toml already defines its own hooks, so Rydlouka left it untouched. " + manual,
+            "Your ~/.codex/config.toml isn't valid TOML, so Rydlouka left it untouched. Fix it and run this again. " + manual,
+            "Your ~/.codex/config.toml exists but couldn't be read, so Rydlouka left it untouched.",
             "No ~/.codex found, so Codex hooks were skipped. Install Codex, then run this again.",
             "jq is not installed, so Codex hooks were skipped: their wrapper needs it. Install jq, then run this again.",
         ]

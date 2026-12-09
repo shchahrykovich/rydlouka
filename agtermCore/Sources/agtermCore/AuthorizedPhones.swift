@@ -122,7 +122,7 @@ public struct AuthorizedPhones: Sendable {
 
         public var message: String {
             switch self {
-            case .keyAddedElsewhere: "this key is already in authorized_keys on a line agterm did not write, so it was not added again"
+            case .keyAddedElsewhere: "this key is already in authorized_keys on a line \(AppIdentity.displayName) did not write, so it was not added again"
             case .emptyName: "the phone needs a name"
             case .danglingLink(let path): "\(path) is a symlink to a file that does not exist; nothing was changed"
             case .notOwned(let path): "\(path) belongs to another user; nothing was changed"
