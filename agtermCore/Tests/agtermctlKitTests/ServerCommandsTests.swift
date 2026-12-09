@@ -88,7 +88,7 @@ struct ServerCommandsTests {
         #expect(code == 0)
         #expect(effects.calls.map(\.phase) == ["probe", "download", "unpack", "installer"])
         #expect(effects.calls[1].detail
-            == "https://github.com/umputun/agterm/releases/download/v1.2.3/agterm-server-1.2.3-linux-x86_64.tar.gz")
+            == "https://github.com/shchahrykovich/rydlouka/releases/download/v1.2.3/agterm-server-1.2.3-linux-x86_64.tar.gz")
         #expect(effects.calls[2].argv.last == "sh -c '\(ServerInstall.unpackScript)'")
         #expect(effects.calls[2].detail == "tarball")
         #expect(effects.printed == ["installed agterm-server 1.2.3 on box"])

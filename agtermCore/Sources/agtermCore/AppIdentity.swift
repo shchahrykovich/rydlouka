@@ -9,6 +9,8 @@ public struct AppIdentity: Codable, Sendable, Equatable {
     public static let displayName = "Rydlouka"
     /// The macOS state directory under Application Support, and the `-debug` sibling's stem.
     public static let stateDirectoryName = "rydlouka"
+    /// The GitHub repository whose releases carry this app's DMG and agterm-server tarballs.
+    public static let releaseRepository = "shchahrykovich/rydlouka"
 
     public let version: String
     /// The build's git commit, omitted for a build that recorded none.

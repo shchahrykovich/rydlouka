@@ -26,7 +26,7 @@ public enum ServerInstall {
     }
 
     public static func downloadURL(version: String, architecture: String) -> URL {
-        URL(string: "https://github.com/umputun/agterm/releases/download/v\(version)/"
+        URL(string: "https://github.com/\(AppIdentity.releaseRepository)/releases/download/v\(version)/"
             + assetName(version: version, architecture: architecture))!
     }
 

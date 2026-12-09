@@ -9,8 +9,10 @@
 # Signing identity: auto-detected from the keychain ("Developer ID Application"),
 # or override with AGTERM_SIGN_IDENTITY. With no identity it produces an AD-HOC
 # DMG (not notarized) — a dry run by default, but set AGTERM_ALLOW_UNSIGNED=1 to
-# --publish it as an unsigned release. Notary creds come from a keychain profile created
-# with `xcrun notarytool store-credentials` (default name: agterm-notary,
+# --publish it as an unsigned release. Notary creds come from the environment or the
+# git-ignored .env.notarize at the repo root (an App Store Connect API key, or an Apple ID
+# with an app-specific password, as in localcron), else from a keychain profile created
+# with `xcrun notarytool store-credentials` (default name: rydlouka-notary,
 # override with AGTERM_NOTARY_PROFILE).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,7 +29,7 @@ if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 TAG="v$VERSION"
-DMG="$BUILD_DIR/agterm-$VERSION.dmg"
+DMG="$BUILD_DIR/rydlouka-$VERSION.dmg"
 
 # ── plugin manifest version ───────────────────────────────────────────────────
 # The agent skill also ships as a Claude Code / Codex plugin, and both plugin
@@ -67,10 +69,11 @@ fi
 APP="$BUILD_DIR/DerivedData/Build/Products/Release/Rydlouka.app"
 APPCAST="$BUILD_DIR/appcast.xml"
 # the feed Sparkle reads; uploaded only after the DMG, so it never advertises an asset that failed to upload
-UPDATE_FEED="https://github.com/umputun/agterm/releases/latest/download/appcast.xml"
+RELEASE_REPO="shchahrykovich/rydlouka"
+UPDATE_FEED="https://github.com/$RELEASE_REPO/releases/latest/download/appcast.xml"
 SPARKLE_BIN="$BUILD_DIR/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
-NOTARY_PROFILE="${AGTERM_NOTARY_PROFILE:-agterm-notary}"
-TAP_REPO="umputun/homebrew-apps"
+NOTARY_PROFILE="${AGTERM_NOTARY_PROFILE:-rydlouka-notary}"
+TAP_REPO="shchahrykovich/homebrew-apps"
 
 # resolve the signing identity: explicit override, else the first Developer ID
 # Application identity in the keychain, else ad-hoc dry-run.
@@ -92,16 +95,30 @@ if [ "$PUBLISH" = "1" ] && [ "$SIGNED" = "0" ] && [ "${AGTERM_ALLOW_UNSIGNED:-0}
   exit 1
 fi
 
+# notary credentials: the environment, else .env.notarize (read into this shell, never exported, so the password
+# reaches no child but notarytool), else the keychain profile.
+if [ -z "${APPLE_ID:-}${APPLE_API_KEY:-}" ] && [ -f "$ROOT/.env.notarize" ]; then
+  # shellcheck disable=SC1091
+  . "$ROOT/.env.notarize"
+fi
+if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
+  NOTARY_ARGS=(--key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+  NOTARY_ARGS=(--apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID")
+else
+  NOTARY_ARGS=(--keychain-profile "$NOTARY_PROFILE")
+fi
+
 # submit a path to the notary service and wait; fail loudly with the log on reject.
 notarize() {
   local path="$1" json status id
   echo "==> notarizing $(basename "$path")"
-  json="$(xcrun notarytool submit "$path" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)"
+  json="$(xcrun notarytool submit "$path" "${NOTARY_ARGS[@]}" --wait --output-format json)"
   status="$(printf '%s' "$json" | jq -r '.status')"
   id="$(printf '%s' "$json" | jq -r '.id')"
   if [ "$status" != "Accepted" ]; then
     echo "notarization failed: status=$status" >&2
-    xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" || true
+    xcrun notarytool log "$id" "${NOTARY_ARGS[@]}" || true
     exit 1
   fi
 }
@@ -131,8 +148,8 @@ release_notes() {
 
 Signed with a Developer ID certificate and notarized by Apple, so macOS Gatekeeper opens it with no extra steps. Apple Silicon (arm64) only, macOS 14 or later.
 
-- **Homebrew:** \`brew install --cask umputun/apps/agterm\`
-- **Direct download:** open the \`.dmg\` and drag \`agterm.app\` into \`/Applications\`.
+- **Homebrew:** \`brew tap shchahrykovich/apps && brew trust shchahrykovich/apps && brew install --cask rydlouka\`
+- **Direct download:** open the \`.dmg\` and drag \`Rydlouka.app\` into \`/Applications\`.
 EOF
 }
 
@@ -200,7 +217,7 @@ fi
 
 # ── notarize + staple the app ─────────────────────────────────────────────────
 if [ "$SIGNED" = "1" ]; then
-  ZIP="$BUILD_DIR/agterm-$VERSION.zip"
+  ZIP="$BUILD_DIR/rydlouka-$VERSION.zip"
   ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
   notarize "$ZIP"
   rm -f "$ZIP"
@@ -215,7 +232,7 @@ rm -rf "$STAGING"; mkdir -p "$STAGING"
 cp -R "$APP" "$STAGING/"
 ln -s /Applications "$STAGING/Applications"
 rm -f "$DMG"
-hdiutil create -volname agterm -srcfolder "$STAGING" -ov -format UDZO "$DMG"
+hdiutil create -volname Rydlouka -srcfolder "$STAGING" -ov -format UDZO "$DMG"
 rm -rf "$STAGING"
 
 # ── sign + notarize + staple the DMG ──────────────────────────────────────────
@@ -232,9 +249,9 @@ fi
 
 # ── Sparkle appcast ───────────────────────────────────────────────────────────
 # the signature must cover the post-staple DMG bytes
-SPARKLE_SIG="$("$SPARKLE_BIN/sign_update" --account agterm "$DMG")" || { echo "sign_update failed: $SPARKLE_SIG" >&2; exit 1; }
+SPARKLE_SIG="$("$SPARKLE_BIN/sign_update" --account rydlouka "$DMG")" || { echo "sign_update failed: $SPARKLE_SIG" >&2; exit 1; }
 ED_SIG="$(sed -nE 's/.*sparkle:edSignature="([^"]+)".*/\1/p' <<<"$SPARKLE_SIG")"
-"$SPARKLE_BIN/sign_update" --account agterm --verify "$DMG" "$ED_SIG"
+"$SPARKLE_BIN/sign_update" --account rydlouka --verify "$DMG" "$ED_SIG"
 NOTES_MD="$(changelog_section)"
 case "$NOTES_MD" in *']]>'*) echo "the CHANGELOG section contains ]]>, which would end the appcast CDATA" >&2; exit 1 ;; esac
 MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
@@ -243,7 +260,7 @@ cat >"$APPCAST" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>agterm</title>
+    <title>Rydlouka</title>
     <item>
       <title>Version $VERSION</title>
       <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
@@ -251,7 +268,7 @@ cat >"$APPCAST" <<EOF
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>$MIN_OS</sparkle:minimumSystemVersion>
       <description sparkle:format="markdown"><![CDATA[$NOTES_MD]]></description>
-      <enclosure url="https://github.com/umputun/agterm/releases/download/$TAG/agterm-$VERSION.dmg" $SPARKLE_SIG type="application/octet-stream"/>
+      <enclosure url="https://github.com/$RELEASE_REPO/releases/download/$TAG/rydlouka-$VERSION.dmg" $SPARKLE_SIG type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
@@ -269,30 +286,31 @@ fi
 echo "==> publishing $TAG"
 NOTES_FILE="$(mktemp)"
 release_notes >"$NOTES_FILE"
-if gh release view "$TAG" >/dev/null 2>&1; then
-  gh release edit "$TAG" --title "Version $VERSION" --notes-file "$NOTES_FILE"
+# -R everywhere: this checkout also has the upstream remote, and gh must never pick umputun/agterm
+if gh release view "$TAG" -R "$RELEASE_REPO" >/dev/null 2>&1; then
+  gh release edit "$TAG" -R "$RELEASE_REPO" --title "Rydlouka $VERSION" --notes-file "$NOTES_FILE"
 else
-  gh release create "$TAG" --title "Version $VERSION" --notes-file "$NOTES_FILE"
+  gh release create "$TAG" -R "$RELEASE_REPO" --target master --latest --title "Rydlouka $VERSION" --notes-file "$NOTES_FILE"
 fi
 rm -f "$NOTES_FILE"
-gh release upload "$TAG" "$DMG" "${SERVER_TARBALLS[@]}" --clobber
-gh release upload "$TAG" "$APPCAST" --clobber
+gh release upload "$TAG" "$DMG" "${SERVER_TARBALLS[@]}" -R "$RELEASE_REPO" --clobber
+gh release upload "$TAG" "$APPCAST" -R "$RELEASE_REPO" --clobber
 
 SHA="$(shasum -a 256 "$DMG" | awk '{print $1}')"
 TAP_DIR="$(mktemp -d)"
 gh repo clone "$TAP_REPO" "$TAP_DIR" -- --depth=1 >/dev/null
-CASK="$TAP_DIR/Casks/agterm.rb"
+CASK="$TAP_DIR/Casks/rydlouka.rb"
 if [ ! -f "$CASK" ]; then
   mkdir -p "$TAP_DIR/Casks"
-  cp "$ROOT/packaging/agterm.rb" "$CASK" # first publish: seed from the in-repo source of truth
+  cp "$ROOT/packaging/rydlouka.rb" "$CASK" # first publish: seed from the in-repo source of truth
 fi
 sed -i '' -E "s/^( *version )\".*\"/\1\"$VERSION\"/" "$CASK"
 sed -i '' -E "s/^( *sha256 )\".*\"/\1\"$SHA\"/" "$CASK"
-git -C "$TAP_DIR" add Casks/agterm.rb
+git -C "$TAP_DIR" add Casks/rydlouka.rb
 if git -C "$TAP_DIR" diff --cached --quiet; then
   echo "==> cask already at $VERSION, nothing to push"
 else
-  git -C "$TAP_DIR" commit -m "agterm $VERSION"
+  git -C "$TAP_DIR" commit -m "rydlouka $VERSION"
   git -C "$TAP_DIR" push
   echo "==> cask bumped to $VERSION"
 fi

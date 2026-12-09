@@ -8,7 +8,7 @@ struct ServerInstallTests {
     @Test func theAssetAndItsURLFollowTheReleaseNaming() {
         #expect(ServerInstall.assetName(version: "1.2.3", architecture: "x86_64") == "agterm-server-1.2.3-linux-x86_64.tar.gz")
         #expect(ServerInstall.downloadURL(version: "1.2.3", architecture: "aarch64").absoluteString
-            == "https://github.com/umputun/agterm/releases/download/v1.2.3/agterm-server-1.2.3-linux-aarch64.tar.gz")
+            == "https://github.com/shchahrykovich/rydlouka/releases/download/v1.2.3/agterm-server-1.2.3-linux-aarch64.tar.gz")
     }
 
     @Test(arguments: ["aarch64\n", "x86_64", "  x86_64 \r\n"])

@@ -43,3 +43,6 @@ __pycache__/
 .claude/*
 !.claude/rules/
 !.claude/demo-paths
+
+# notary credentials for scripts/release.sh, as in localcron
+.env.notarize
