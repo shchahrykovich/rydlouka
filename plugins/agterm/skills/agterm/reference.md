@@ -108,6 +108,10 @@ The event kinds and payloads are:
   when a session wrote it; its text is not in the event. The human line reads
   `HH:MM:SS chat NUMBER NAME STATE [from=WHO] [id=MESSAGE]`.
 
+- `automation`: a run of an [automation](#automation) started, ended or was skipped. `name` is the job, `run` the run, and `state`
+  is `running`, `succeeded`, `failed`, `timed-out`, `canceled` or `skipped`; `reason` says why it failed or was skipped. The human
+  line reads `HH:MM:SS automation NAME STATE [run=RUN] [reason=REASON]`.
+
 Every event has `seq` (app-wide sequence), `ts` (Unix timestamp), `kind`, optional
 `window`/`workspace`/`session` ids, and `payload`. Human mode prints one compact line. `--json` emits
 one bare `ControlEvent` JSON object per line and flushes promptly.
@@ -2192,7 +2196,7 @@ the keyboard, so `session type` still reaches the hidden session but a user's ke
 (`session select` included) returns to `terminal`. Same `--window` selector as `sidebar width`; refused by
 agterm-server. Read back from the tree's top-level `windowView`, `folder` while [`folder show`](#folder) shows one.
 `chat` is the common [chat](#chat); `chat show` opens the channel of a workspace. Router shows the routes of [router](#router); Usage is for the
-person at the screen; Automations is empty for now.
+person at the screen; Automations shows the jobs of [automation](#automation).
 
 ## notify
 
@@ -2580,6 +2584,46 @@ and `stripPath`. `add` and `remove` answer the one route and its key as `result.
 [`router` events](#events).
 
 All of them are app-global. agterm-server refuses them.
+
+## automation
+
+Jobs on a timer. A program in the background runs them, so they go on while the app is closed, and every command but `session` works
+then too. A run that the Mac slept through is made up once. A job that is still busy when its next time comes skips that time.
+
+- `agtermctl automation add NAME --schedule S (--shell CMD | --claude PROMPT | --codex PROMPT) [OPTIONS]` - add a job. NAME is
+  `a-z`, `0-9` and `-`. `--model M`, `--permission-mode MODE` (Claude Code) and `--arg ARG` (repeatable) are for an agent. `--dir DIR`
+  defaults to the current folder, `--timeout T` to `1h`. `--env N=V` and `--secret N=SECRET` set variables and repeat. `--catch-up false`
+  leaves out a missed run. `--note TEXT` says why the job exists. `--disabled` saves it turned off. `--replace` changes a job with this name.
+  `--file JOB.json` reads the `job` object that `get --json` prints.
+- Schedules: five cron fields in local time (`*/5 * * * *`, `30 8 * * mon-fri`), `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`,
+  `@at 2026-11-05 09:00`, `@in 20m`, `@random 4/day gap 3h 09:00-21:00`, `@always`. A job that runs once is removed after its run.
+- `@always` keeps a program running: `--restart always|failure|success`, `--max-restarts N`, `--restart-delay T` (doubles each time),
+  `--stop-code CODE` (repeatable).
+- `agtermctl automation edit NAME [OPTIONS]` - change what the options name. `--env N=` and `--secret N=` remove a variable.
+- `agtermctl automation list` / `get NAME` - the jobs, or one in full.
+- `agtermctl automation enable|disable NAME` / `remove NAME` - `remove` deletes its runs and logs too.
+- `agtermctl automation run NAME [--early]` - run now. `--early` takes the next run of the schedule instead of one more.
+- `agtermctl automation cancel RUN|NAME [--force]` - stop a run with everything it started.
+- `agtermctl automation runs [NAME] [--limit N]` / `log RUN|NAME [--limit BYTES]` - the runs, newest first, and the end of an output.
+- `agtermctl automation session RUN|NAME` - open a session: the live terminal while Claude Code works, its conversation after the run, and
+  else a shell in the job's folder. Prints the id of the session. Needs the app.
+- `agtermctl automation preview SCHEDULE [--count N]` - the schedule in words and its next times.
+- `agtermctl automation status` / `pause` / `resume` / `set [--max-concurrent N] [--log-budget MB]` - 2 jobs at once and 1024 MB of logs
+  by default.
+- `agtermctl automation secret set NAME [--description TEXT] [--keep-value]` / `secret list` / `secret remove NAME` - values live in the login
+  keychain. The value is typed or comes from the standard input. Nothing prints it, and a log has `<secret NAME>` in its place. A job reads
+  a secret only after the user clicked Allow… in Automations, Jobs; another task, folder or variable asks again.
+- Inside a run, where `RYDLOUKA_RUN_ID` is set: `agtermctl automation message TEXT` posts in the common chat, at most 3 for one run, and
+  `agtermctl automation report success|error [NOTE]` sets the result, whatever the exit code is.
+
+JSON: `result.automation` holds what the command answers. `jobs` have `job` (what `--file` takes), `words`, and when set `nextRun`,
+`activeRun`, `lastRun`, `secretsAllowed` and `monitor`. `runs` have `id`, `job`, `trigger` (`schedule`, `catch-up`, `manual`, `early`, `restart`),
+`status` (`queued`, `running`, `succeeded`, `failed`, `timed-out`, `canceled`, `skipped`), `queuedAt`, and when set `dueAt`, `startedAt`,
+`endedAt`, `exitCode`, `pid`, `log`, `logBytes`, `message`, `asks`, `session` and `report`. `status` has `jobs`, `running`, `monitors`, `queued`,
+`paused`, `maxConcurrent`, `logBudget`, `logBytes`, `folder`, `nextJob` and `nextRun`. Times are Unix times. `missingSecrets`, after `add`, names
+the secrets without a value. Runs are [`automation` events](#events).
+
+The jobs are those of this Mac. agterm-server refuses the commands.
 
 ## folder
 

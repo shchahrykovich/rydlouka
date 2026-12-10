@@ -206,6 +206,7 @@
             <a href="#hooks" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">hooks</a>
             <a href="#browser" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">browser</a>
             <a href="#router" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">router</a>
+            <a href="#automation" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">automation</a>
             <a href="#folder" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">folder</a>
             <a href="#chat" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">chat</a>
             <a href="#config" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">config</a>
@@ -767,7 +768,7 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">removed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">online</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">offline</span>, and
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">reason</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">exited</span> when its process ended; the human line reads
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS router NAME STATE ADDRESS [reason=REASON]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span> (a <a href="#chat" style="color: #b4cdf2">chat</a> changed, carrying its number as <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span>, its <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span> and the <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">created</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">renamed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">removed</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span>; a message also has its author as <span style="font-family: &quot;Fragment Mono&quot;, monospace">from</span> and its <span style="font-family: &quot;Fragment Mono&quot;, monospace">messageID</span>, never the text, and the event's <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> is the agent's; the human line reads 
-                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS chat NUMBER NAME STATE [from=NAME] [id=ID]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS chat NUMBER NAME STATE [from=NAME] [id=ID]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">automation</span> (a run of an <a href="#automation" style="color: #b4cdf2">automation</a> started, ended or was skipped, carrying the job as <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, the <span style="font-family: &quot;Fragment Mono&quot;, monospace">run</span>, its <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span>, and the <span style="font-family: &quot;Fragment Mono&quot;, monospace">reason</span> of a run that failed or was skipped; the human line reads <span style="font-family: &quot;Fragment Mono&quot;, monospace">HH:MM:SS automation NAME STATE [run=RUN] [reason=REASON]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">path</span>, the rule's <span style="font-family: &quot;Fragment Mono&quot;, monospace">selector</span> list and <span style="font-family: &quot;Fragment Mono&quot;, monospace">pane</span>, plus
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">host</span> for a file copied from another host; the human line reads
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS opener.run NAME PANE selector=SELECTORS path=PATH [host=HOST]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">progress</span> (a pane's or overlay's OSC 9;4 report or <span style="font-family: &quot;Fragment Mono&quot;, monospace">session progress</span> write changed state, carrying
@@ -4647,6 +4648,243 @@
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.trust</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 Make macOS trust the router's certificate, so <span style="font-family: &quot;Fragment Mono&quot;, monospace">https://</span> names open with no warning. macOS shows its own password dialog and the command waits for it. The certificate can sign only names under <span style="font-family: &quot;Fragment Mono&quot;, monospace">.localhost</span>.
+              </p>
+            </div>
+          </section>
+
+          <section id="automation" style="scroll-margin-top: 88px; padding-top: 56px">
+            <h2
+              style="
+                font-family: &quot;Newsreader&quot;, Georgia, serif;
+                font-weight: 500;
+                font-size: 32px;
+                letter-spacing: -0.015em;
+                margin: 0 0 16px;
+                padding-bottom: 12px;
+                border-bottom: 1px solid rgba(218, 229, 249, 0.08);
+              "
+            >
+              automation
+            </h2>
+            <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 0 0 16px">
+              Jobs on a timer: shell commands and tasks for Claude Code and Codex. App-global, for this Mac, and not available on agterm-server. All but <span style="font-family: &quot;Fragment Mono&quot;, monospace">automation session</span> also work while agterm is closed. Each start and end of a run is an <span style="font-family: &quot;Fragment Mono&quot;, monospace">automation</span> <a href="#events" style="color: #b4cdf2">event</a>. See <a href="/docs#automations" style="color: #b4cdf2">Automations</a> in the guide.
+            </p>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation add NAME --schedule S (--shell CMD | --claude PROMPT | --codex PROMPT) [--model M] [--dir DIR] [--env N=V ...] [--secret N=SECRET ...] [--timeout T] [--note TEXT] [--replace] [--disabled] [--file JOB.json]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Add a job. NAME has <span style="font-family: &quot;Fragment Mono&quot;, monospace">a-z</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">0-9</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span>. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--schedule</span> takes five cron fields, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@hourly</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@daily</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@weekly</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@monthly</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@yearly</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@at 2026-11-05 09:00</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@in 20m</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">@random 4/day gap 3h 09:00-21:00</span>, or <span style="font-family: &quot;Fragment Mono&quot;, monospace">@always</span> for a program that is kept running; see <a href="/docs#automations-schedules" style="color: #b4cdf2">Schedules</a>.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">--shell</span> runs a command with your shell, <span style="font-family: &quot;Fragment Mono&quot;, monospace">--claude</span> gives a task to Claude Code and <span style="font-family: &quot;Fragment Mono&quot;, monospace">--codex</span> to Codex. For an agent, <span style="font-family: &quot;Fragment Mono&quot;, monospace">--model</span> names the model, <span style="font-family: &quot;Fragment Mono&quot;, monospace">--permission-mode</span> the permission mode of Claude Code, and <span style="font-family: &quot;Fragment Mono&quot;, monospace">--arg</span>, repeatable, adds one argument. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--dir</span> is the folder, by default the current one. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--env</span> sets a variable and <span style="font-family: &quot;Fragment Mono&quot;, monospace">--secret</span> one with the value of a <a href="/docs#automations-secrets" style="color: #b4cdf2">secret</a>; both repeat. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--timeout</span> is the time limit of a run, <span style="font-family: &quot;Fragment Mono&quot;, monospace">1h</span> by default. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--catch-up false</span> leaves out a run that the Mac slept through.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                For <span style="font-family: &quot;Fragment Mono&quot;, monospace">@always</span>: <span style="font-family: &quot;Fragment Mono&quot;, monospace">--restart</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">always</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">failure</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">success</span> says when the program starts again, <span style="font-family: &quot;Fragment Mono&quot;, monospace">--max-restarts</span> how often in a row, <span style="font-family: &quot;Fragment Mono&quot;, monospace">--restart-delay</span> the first wait, which doubles each time, and <span style="font-family: &quot;Fragment Mono&quot;, monospace">--stop-code</span>, repeatable, an exit code after which it stays stopped.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">--file</span> reads a job from JSON, <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> from the standard input, and the other options change it. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--replace</span> changes a job that has the name already; without it such a name is refused. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--disabled</span> saves the job without starting its schedule.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> the job in <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.jobs</span>, and in <span style="font-family: &quot;Fragment Mono&quot;, monospace">missingSecrets</span> the secrets that have no value yet.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation edit NAME [the options of add]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.get, automation.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Change what the options name; everything else stays. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--env NAME=</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">--secret NAME=</span> remove a variable.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation list
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.list</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the jobs with the schedule in words, the next time and the last result.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.jobs</span>, each with <span style="font-family: &quot;Fragment Mono&quot;, monospace">job</span> (what <span style="font-family: &quot;Fragment Mono&quot;, monospace">add</span> takes), <span style="font-family: &quot;Fragment Mono&quot;, monospace">words</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">nextRun</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">activeRun</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">lastRun</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">secretsAllowed</span> and, for a program that is kept running, <span style="font-family: &quot;Fragment Mono&quot;, monospace">monitor</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">running</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">waiting</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">stopped</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">off</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">restarts</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span>. Times are Unix times.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation get NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.get</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print one job in full.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation remove NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.remove</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Remove a job with its runs and their logs.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation enable|disable NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.enable</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Turn a job on or off. One that is off stays in the list, and <span style="font-family: &quot;Fragment Mono&quot;, monospace">run</span> still starts it.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation run NAME [--early]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.run</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Run a job now, also while the schedules are paused. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--early</span> takes the next run of the schedule now, so it does not run again at that time. <strong style="color: #b5bbc6">Returns</strong> the run in <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.runs</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation cancel RUN|NAME [--force]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.cancel</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Stop a run with everything it started. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--force</span> kills it at once.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation runs [NAME] [--limit N]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.runs</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the runs, the newest first: 50 without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--limit</span>.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.runs</span>, each with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">sync.12</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">job</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">trigger</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">schedule</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">catch-up</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">manual</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">early</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">restart</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">status</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">queued</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">running</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">succeeded</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">failed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">timed-out</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">canceled</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">skipped</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">queuedAt</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">dueAt</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">startedAt</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">endedAt</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">exitCode</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">pid</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">log</span> (the path of the file), <span style="font-family: &quot;Fragment Mono&quot;, monospace">logBytes</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span> (why it failed), <span style="font-family: &quot;Fragment Mono&quot;, monospace">asks</span> (what its agent waits for you to allow), <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> (of Claude Code) and <span style="font-family: &quot;Fragment Mono&quot;, monospace">report</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation log RUN|NAME [--limit BYTES]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.log</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the end of a run's output, 64 KB without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--limit</span> and 1 MB at most. A name gives the newest run. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.log</span>, and <span style="font-family: &quot;Fragment Mono&quot;, monospace">truncated</span> when the file has more.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation session RUN|NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.session</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Open a session for a run: the live terminal while Claude Code works, its conversation after the run, and else a shell in the job's folder. Needs agterm to be open. <strong style="color: #b5bbc6">Returns</strong> the id of the session.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation preview SCHEDULE [--count N]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.preview</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Say in words what a schedule means and print its next times, 5 without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--count</span>. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.words</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">times</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation status
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.status</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print how many jobs run and what runs next. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.status</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">jobs</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">running</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">monitors</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">queued</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">paused</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">maxConcurrent</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">logBudget</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">logBytes</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">folder</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">nextJob</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">nextRun</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation pause|resume
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.set</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Stop starting jobs on their schedules, or start again. What runs goes on, and the times in the pause are not made up.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation set [--max-concurrent N] [--log-budget MB]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.set</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Change how many jobs run at once, 1 to 16 and 2 by default, and how much room all logs get, 1024 MB by default. Read back from <span style="font-family: &quot;Fragment Mono&quot;, monospace">automation status</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation secret set NAME [--description TEXT] [--keep-value]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.secret.set</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Save a secret in the login keychain. The value is asked for, or read from the standard input; no option takes it, since an argument stays in the history of the shell. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--keep-value</span> changes the description only. A job reads a secret only after you click <strong style="color: #b5bbc6">Allow…</strong> in the Automations view.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation secret list
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.secrets</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the secrets without their values. <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.automation.secrets</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">updatedAt</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">usedBy</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">description</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">problem</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation secret remove NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.secret.remove</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Remove a secret and its value.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation message TEXT [--run RUN]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.message</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                For a program inside a run: post a message in the common chat, at most 3 for one run. The run is taken from <span style="font-family: &quot;Fragment Mono&quot;, monospace">RYDLOUKA_RUN_ID</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl automation report success|error [NOTE] [--run RUN]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">automation.report</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                For a program inside a run: say whether the work succeeded, whatever the exit code is. NOTE is shown in the list of runs.
               </p>
             </div>
           </section>

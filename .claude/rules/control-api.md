@@ -271,6 +271,10 @@ renumbering. Do not reintroduce a count anywhere.
 - `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`
 - `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
   command with no public surface
+- `automation.list`, `automation.get`, `automation.add`, `automation.remove`, `automation.enable`, `automation.run`,
+  `automation.cancel`, `automation.runs`, `automation.log`, `automation.preview`, `automation.status`, `automation.set`,
+  `automation.secrets`, `automation.secret.set`, `automation.secret.remove`, `automation.message`, `automation.report`,
+  `automation.session`
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches
 - `zmx.list`, `zmx.screen`, `zmx.prune`, `zmx.kill`, `zmx.kill.pane`, `zmx.reset`, `zmx.tree`, `zmx.attach`, `zmx.attach.group`, `zmx.present`
 - `catalog.subscribe`, `catalog.op`: served by agterm-server, and by a Mac in Live sessions mode for the window the
@@ -384,6 +388,20 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   not changed. The card in the chat shows the command and the answer is given in the terminal, never in the chat.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows
   messages, folders and waits only.
+
+Automations are jobs of this Mac: their folders, keychain and terminals are here, so agterm-server refuses the commands.
+- `agterm-automations` owns the jobs and runs them. The app passes every command on to its socket except `automation.session`,
+  which needs a window; the CLI asks that socket itself while the app is closed. Only the app sends `AutomationAppRequest`.
+- The installed app registers it as a launchd agent (`SMAppService`), so jobs run while the app is closed and macOS lists it under
+  Login Items. A Debug build or an app on another state directory starts it as a child that ends with the app.
+- Nothing starts before the first job is added: `<stateDir>/automations/jobs.json` is the marker.
+- A secret's value is never in a reply, an event or a log, and the CLI has no option for it. A job reads its secrets only after the
+  user clicked Allow in the app, and `AutomationJob.secretScope` says which changes ask again. There is no command for that by design:
+  an agent could give itself the permission.
+- A Claude Code job runs in a zmx session of its own folder (`AutomationPlace.terminals`), so a window can attach to it.
+  The end comes from Claude Code's hooks (`ScheduledAgent`), never from the screen.
+- A run with an open terminal ends 2 minutes after the last answer (`typingGrace`), or the job would never run again.
+- `add` with `--replace` takes the whole job; `edit` is `get` plus `add` in the CLI, so it has no command of its own.
 
 Claude usage (the Usage page, the limits in the status bar, Settings > Claude) is for the person at the screen:
 it deliberately has no command, read-back or CLI, and the skill does not describe it.

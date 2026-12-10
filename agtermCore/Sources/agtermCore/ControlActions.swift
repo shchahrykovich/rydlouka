@@ -171,6 +171,8 @@ public protocol ControlActions {
     /// `folder.*` and `chat.*`; a host without a window refuses both.
     func perform(_ command: FolderCommand, in scope: ChatScope) async -> ControlResponse
     func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse
+    /// `automation.*`; a host without scheduled jobs refuses.
+    func perform(_ command: AutomationCommand) async -> ControlResponse
     func reloadGhosttyConfig() -> ControlResponse
     func sendNotification(_ target: String?, window: String?, title: String?, body: String) -> ControlResponse
     func setTheme(args: ControlArgs?) -> ControlResponse

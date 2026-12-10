@@ -14,6 +14,10 @@ final class ChatCenter {
     /// What the user has typed and not sent, by chat.
     var drafts: [Int: String] = [:]
     @ObservationIgnored var chooseFolder: @MainActor (AppStore) -> String? = WorkspaceSidebar.Coordinator.folderFromPanel
+    /// What the background program of the automations said last; they answer in the common chat.
+    @ObservationIgnored var automations: @MainActor () -> AutomationSnapshot? = { nil }
+    /// The automation that answers now, by chat; none while Rydlouka does.
+    private(set) var answering: [Int: String] = [:]
 
     @ObservationIgnored private let library: WindowLibrary
     @ObservationIgnored private let configurations: () -> ClaudeConfigurations
@@ -21,6 +25,8 @@ final class ChatCenter {
     @ObservationIgnored private var runs: [Int: ChatProcess] = [:]
     /// The chats with a message that Rydlouka has to answer.
     @ObservationIgnored private var wanted: Set<Int> = []
+    /// What the user asked automations, oldest first.
+    @ObservationIgnored private var questions: [(job: String, message: ChatMessage)] = []
 
     init(chats: Chats, library: WindowLibrary, state: URL, configurations: @escaping () -> ClaudeConfigurations, answerer: Answerer? = nil) {
         self.chats = chats
@@ -65,6 +71,9 @@ final class ChatCenter {
     /// The folders a message of the chat can name.
     func folders(of channel: ChatChannel) -> [WorkspaceFolder] { home(of: channel)?.folders ?? [] }
 
+    /// The automations a message of the chat can name.
+    func automations(of channel: ChatChannel) -> [AutomationNode] { channel.isCommon ? automations()?.jobs ?? [] : [] }
+
     /// Adds the folder that the user chooses; nil when they cancel.
     func addFolder(to workspace: UUID) throws -> WorkspaceFolder? {
         guard let store = stores.first(where: { $0.workspaces.contains { $0.id == workspace } }) else { throw WorkspaceFolderRefusal.noSuchWorkspace }
@@ -86,18 +95,20 @@ final class ChatCenter {
 
     // MARK: - Writing
 
-    /// Posts what the user wrote. The folders it names get it as a task; without one, or when it names her,
-    /// Rydlouka answers.
+    /// Posts what the user wrote. The folders it names get it as a task, and the automations it names answer it; without one, or when it
+    /// names her, Rydlouka answers.
     func say(_ text: String, in number: Int) async throws {
         guard let channel = chats.channel(number), case let text = text.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
         let message = try chats.post(text, to: number, author: .user, name: "You")
-        let folders = folders(of: channel)
-        guard let mention = ChatMention.parse(text, folders: folders.map(\.name) + [ChatMention.assistant]),
+        let folders = folders(of: channel), jobs = automations(of: channel).map(\.id)
+        guard let mention = ChatMention.parse(text, folders: folders.map(\.name) + jobs + [ChatMention.assistant]),
               !mention.folders.contains(ChatMention.assistant) else {
             wanted.insert(number)
             return answer(in: number)
         }
-        guard !mention.task.isEmpty else { return report("Write the task after the name.", in: number) }
+        guard !mention.task.isEmpty else { return report("Write the \(channel.isCommon ? "question" : "task") after the name.", in: number) }
+        questions += mention.folders.filter(jobs.contains).map { ($0, message) }
+        answer(in: number)
         var done: [String] = []
         for folder in folders where mention.folders.contains(folder.name) {
             do {
@@ -122,6 +133,11 @@ final class ChatCenter {
         return try await agents.give(task, to: folder, in: store, place: place(channel, workspace: workspace.name, folders: workspace.folders))
     }
 
+    /// What jobs have to tell the user; false when the chat cannot take it.
+    func post(_ messages: [AutomationMessage]) -> Bool {
+        messages.allSatisfy { (try? chats.post($0.text, to: ChatChannel.commonNumber, author: .agent, name: $0.job)) != nil }
+    }
+
     private func report(_ text: String, in number: Int) {
         _ = try? chats.post(text, to: number, author: .app, name: ForkBranding.assistantName)
     }
@@ -130,6 +146,7 @@ final class ChatCenter {
 
     func stop(_ number: Int) {
         wanted.remove(number)
+        if number == ChatChannel.commonNumber { questions = [] }
         runs[number]?.stop()
     }
 
@@ -137,13 +154,18 @@ final class ChatCenter {
 
     /// One answer at a time: what is written meanwhile is read in the next one.
     private func answer(in number: Int) {
-        guard runs[number] == nil, wanted.remove(number) != nil else { return }
+        guard runs[number] == nil else { return }
+        let isForHer = wanted.remove(number) != nil
+        let question = isForHer || number != ChatChannel.commonNumber || questions.isEmpty ? nil : questions.removeFirst()
+        guard isForHer || question != nil else { return }
         let run = ChatProcess()
         runs[number] = run
+        answering[number] = question?.job
         chats.setActivity("", of: number)
         Task {
-            await turn(in: number, run: run)
+            if let question { await reply(of: question.job, to: question.message, run: run) } else { await turn(in: number, run: run) }
             runs[number] = nil
+            answering[number] = nil
             chats.setActivity(nil, of: number)
             answer(in: number)
         }
@@ -166,13 +188,36 @@ final class ChatCenter {
             }
             let (reply, steps) = try answer.get()
             try chats.setClaude(reply.session, through: last.id, of: number)
-            let summary = ChatClaude.summary(steps)
-            let isSilent = reply.text.allSatisfy(\.isWhitespace)
-            let text = isSilent ? summary == nil ? "I have no answer to this." : "Done." : reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            try chats.post(text, to: number, author: .assistant, name: ForkBranding.assistantName, note: summary)
+            try post(reply, steps, in: number, author: .assistant, name: ForkBranding.assistantName)
         } catch {
             report(error.localizedDescription, in: number)
         }
+    }
+
+    /// An automation answers once and remembers nothing: what it needs is in its runs and in the chat.
+    private func reply(of job: String, to message: ChatMessage, run: ChatProcess) async {
+        do {
+            guard let channel = chats.channel(message.chat), let known = automations(), let node = known.jobs.first(where: { $0.id == job }) else {
+                throw AutomationError("The automation \(job) is gone.")
+            }
+            let runs = known.runs.lazy.filter { $0.job == job }.prefix(10).map { AutomationText.line($0) }
+            let about = AutomationText.details(node) + "\nIts last runs, newest first:\n" + (runs.isEmpty ? "none" : runs.joined(separator: "\n"))
+            let place = ChatPlace(chat: channel.number, title: channel.title, workspace: nil, workspaceID: nil, folders: [], cli: agents.cli)
+            let claude = ChatClaude(configuration: configurations().forNewSession, place: place, session: nil,
+                                    automation: ChatAutomation(name: job, about: about, folder: node.job.dir))
+            let prompt = ChatClaude.prompt([Self.line(message)], earlier: try chats.earlier(than: message).map(Self.line))
+            let (reply, steps) = try await ask(claude, prompt, run: run, number: channel.number).get()
+            try post(reply, steps, in: channel.number, author: .agent, name: job)
+        } catch {
+            report(error.localizedDescription, in: message.chat)
+        }
+    }
+
+    private func post(_ reply: ChatClaude.Reply, _ steps: [String], in number: Int, author: ChatMessage.Author, name: String) throws {
+        let summary = ChatClaude.summary(steps)
+        let isSilent = reply.text.allSatisfy(\.isWhitespace)
+        let text = isSilent ? summary == nil ? "I have no answer to this." : "Done." : reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        try chats.post(text, to: number, author: author, name: name, note: summary)
     }
 
     private static func line(_ message: ChatMessage) -> ChatClaude.Line {

@@ -32,6 +32,7 @@ struct ServerCommandPolicyTests {
         "the Mac app's own router": [.routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust],
         "folders and chats of a Mac window": [.folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession,
                                               .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits],
+        "the Mac app's own scheduled jobs": Set(AutomationCommand.all),
         "makes a Mac viewer": [.zmxAttach, .zmxAttachGroup, .sessionRemoteNew],
         "UI-test seam": [.debugAppearance],
         "deferred to docs/backlog/server-user-event-hooks.md": [.hooksList, .hooksReload],

@@ -70,6 +70,33 @@ struct ChatClaudeTests {
         }
     }
 
+    @Test func everyCommandAboutAutomationsThatSheIsToldIsAllowed() {
+        let rules = place(workspace: nil).answering
+        let allowed = ChatClaude.tools(cli: cli)
+        let named = Set(rules.matches(of: /automation ([a-z|]+)/).flatMap { $0.1.split(separator: "|") }.map(String.init))
+        #expect(named.isSuperset(of: ["list", "add", "edit", "remove", "preview", "cancel", "enable", "disable", "run"]))
+        for command in named { #expect(allowed.contains("Bash(\(cli) automation \(command):*)"), "\(command)") }
+        #expect(!allowed.contains { $0.contains("automation secret set") }, "a value would be in the chat")
+    }
+
+    @Test func anAutomationAnswersForItselfAlone() throws {
+        let automation = ChatAutomation(name: "deps-check", about: "last  yesterday: Failed", folder: "/work/deps")
+        _ = try ChatClaude(configuration: try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#), place: place(workspace: nil, folders: []),
+                           session: nil, automation: automation)
+            .answer("why?", directory: root.path, environment: ["SHELL": "/bin/sh", "PATH": "/usr/bin:/bin"], onActivity: { _ in })
+        let arguments = try written("arguments")
+        #expect(arguments.contains(#"You are the automation "deps-check""#) && arguments.contains("last  yesterday: Failed"))
+        #expect(arguments.contains("--add-dir\n/work/deps\n"))
+        #expect(arguments.contains("Bash(\(cli) automation edit deps-check:*)"))
+        for other in ["automation remove", "automation add", "automation edit:", "folder task"] { #expect(!arguments.contains("Bash(\(cli) \(other)"), "\(other)") }
+    }
+
+    @Test(arguments: [("automation add deps-check --shell 'cli automation remove x'", "Adds the automation deps-check"),
+                      ("automation run a", "Runs the automation a"), ("automation log a.1", "Reads the automations"), ("tree --json", nil)] as [(String, String?)])
+    func aCommandAboutAutomationsIsNamed(_ command: String, _ activity: String?) {
+        #expect(ChatPlace.automationActivity("/bin/cli " + command) == activity)
+    }
+
     /// A start file of the user's shell often ends with `cd`.
     @Test func itRunsInItsFolderWhenTheShellLeavesIt() throws {
         let shell = root.appendingPathComponent("shell")

@@ -113,7 +113,7 @@ paths:
   the built Release app. The first guards issue #396: `--deep` with `--entitlements` stamps the app's TCC
   entitlements onto bundled helpers. `scripts/release.sh` repeats it after its
   Developer ID re-sign, which runs after CI's copy and is not covered by it.
-  The helper check covers `agtermctl`, zmx and `agterm-session-host` and also verifies their signatures. Use
+  The helper check covers `agtermctl`, zmx, `agterm-session-host` and `agterm-automations` and also verifies their signatures. Use
   `codesign -d --entitlements -`; the `:-` spelling is deprecated and warns.
 - The second pins the ad-hoc Release app's set to the seven TCC keys plus `disable-library-validation`, which an
   ad-hoc app needs to load `Sparkle.framework`, so neither a JIT exception nor a dropped TCC key can ship. The

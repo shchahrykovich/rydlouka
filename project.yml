@@ -58,6 +58,8 @@ targets:
           - "Resources/zmx"
           - "Resources/agent-status"
           - "Resources/hud"
+          # the launchd file of the automations, which the helper phase puts in Contents/Library
+          - "LaunchAgents"
           - "Resources/markdown"
           # committed SOURCE for agterm's own bundled theme(s); setup.sh stages it
           # into Resources/ghostty/themes (above), so the source dir itself must not
@@ -173,10 +175,13 @@ targets:
           [ "${AGTERM_HELPER_HASHING:-}" = 1 ] && helper+=(-Xswiftc -enable-incremental-file-hashing)
           swift build "${helper[@]}" --product agtermctl
           swift build "${helper[@]}" --product agterm-session-host
+          swift build "${helper[@]}" --product agterm-automations
           src="$(swift build "${helper[@]}" --product agtermctl --show-bin-path)/agtermctl"
           host_src="$(dirname "$src")/agterm-session-host"
+          automations_src="$(dirname "$src")/agterm-automations"
           cli_dest="$CODESIGNING_FOLDER_PATH/Contents/MacOS/agtermctl"
           host_dest="$CODESIGNING_FOLDER_PATH/Contents/MacOS/agterm-session-host"
+          automations_dest="$CODESIGNING_FOLDER_PATH/Contents/MacOS/agterm-automations"
           zmx_src="$SRCROOT/agterm/Resources/zmx/zmx"
           zmx_dest="$CODESIGNING_FOLDER_PATH/Contents/MacOS/zmx"
           license_src="$SRCROOT/agterm/Resources/zmx/LICENSE"
@@ -192,6 +197,12 @@ targets:
           # ForkBranding.cliName, so an agent looking inside the bundle finds the fork's name; relative, so the seal accepts it
           ln -sfn agtermctl "$(dirname "$cli_dest")/rydloukactl"
           cp -f "$host_src" "$host_dest"
+          cp -f "$automations_src" "$automations_dest"
+          # launchd runs the installed app's automations; a Debug build starts its own and must not offer launchd a second one
+          if [ "$CONFIGURATION" != Debug ]; then
+            mkdir -p "$CODESIGNING_FOLDER_PATH/Contents/Library/LaunchAgents"
+            cp -f "$SRCROOT/agterm/LaunchAgents/"*.plist "$CODESIGNING_FOLDER_PATH/Contents/Library/LaunchAgents/"
+          fi
           cp -f "$zmx_src" "$zmx_dest"
           cp -f "$license_src" "$license_dest"
           cp -f "$stamp_src" "$stamp_dest"
@@ -200,6 +211,7 @@ targets:
           # can't be clobbered by Xcode's own final code-sign, which also adds the required timestamp).
           codesign --force --options runtime --sign - "$cli_dest"
           codesign --force --options runtime --sign - "$host_dest"
+          codesign --force --options runtime --sign - "$automations_dest"
           codesign --force --options runtime --sign - "$zmx_dest"
           # re-seal the whole app: this phase can run AFTER Xcode's own code-sign on incremental
           # builds, so adding the helper would otherwise break the seal. --deep because a clean

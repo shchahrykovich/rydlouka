@@ -420,7 +420,7 @@ jobs:
         shell: bash
         run: |
           app=build/DerivedData/Build/Products/Release/Rydlouka.app
-          for name in agtermctl zmx agterm-session-host; do
+          for name in agtermctl zmx agterm-session-host agterm-automations; do
             helper="$app/Contents/MacOS/$name"
             [ -f "$helper" ] || { echo "$name not found at $helper" >&2; exit 1; }
             codesign --verify --strict "$helper"

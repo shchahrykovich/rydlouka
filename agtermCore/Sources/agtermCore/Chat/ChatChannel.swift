@@ -71,18 +71,21 @@ public struct ChatMessage: Equatable, Identifiable, Sendable {
 public enum ChatChoice: Equatable, Identifiable, Sendable {
     case assistant
     case folder(WorkspaceFolder)
+    /// A job that answers for itself, in the common chat.
+    case automation(AutomationNode)
     case addFolder
 
     public var id: String {
         switch self {
         case .assistant: ChatMention.assistant
         case .folder(let folder): "folder:" + folder.name
+        case .automation(let node): "automation:" + node.id
         case .addFolder: "add-folder"
         }
     }
 }
 
-/// A message of the user split into the folders it names and the task for them.
+/// A message of the user split into the folders or automations it names and the task for them.
 public struct ChatMention: Equatable, Sendable {
     /// The name that calls the assistant, in every chat; no folder can have it.
     public static let assistant = ForkBranding.assistantName.lowercased()
@@ -143,9 +146,11 @@ public struct ChatMention: Equatable, Sendable {
     }
 
     /// nil when no name is being typed, or the only name with the typed part is there in full; empty when no name has it.
-    public static func choices(for text: String, among folders: [WorkspaceFolder], canAddFolder: Bool) -> [ChatChoice]? {
+    public static func choices(for text: String, among folders: [WorkspaceFolder], automations: [AutomationNode] = [],
+                               canAddFolder: Bool) -> [ChatChoice]? {
         guard let part = typed(in: text)?.lowercased() else { return nil }
         let names = [(name: assistant, choice: ChatChoice.assistant)] + folders.map { ($0.name.lowercased(), .folder($0)) }
+            + automations.map { ($0.id, .automation($0)) }
         let found = names.filter { part.isEmpty || $0.name.contains(part) }
         if found.count == 1, found[0].name == part { return nil }
         let ranks = found.map { $0.name == part ? 0 : $0.name.hasPrefix(part) ? 1 : 2 }

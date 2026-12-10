@@ -7,10 +7,15 @@ import agtermCore
 @MainActor
 class ChatTestCase: XCTestCase {
     final class Stand: @unchecked Sendable {
+        private struct Question {
+            let prompt: String
+            let claude: ChatClaude
+        }
+
         private let lock = NSLock()
         private var states: [UUID: RunningSession.State] = [:]
         private var replies: [Result<ChatClaude.Reply, ChatClaude.Failure>] = []
-        private var asked: [(prompt: String, session: String?, place: ChatPlace)] = []
+        private var asked: [Question] = []
         private var gate: DispatchSemaphore?
 
         var running: [UUID: RunningSession.State] {
@@ -19,8 +24,9 @@ class ChatTestCase: XCTestCase {
         }
 
         var prompts: [String] { lock.withLock { asked.map(\.prompt) } }
-        var sessions: [String?] { lock.withLock { asked.map(\.session) } }
-        var places: [ChatPlace] { lock.withLock { asked.map(\.place) } }
+        var sessions: [String?] { lock.withLock { asked.map(\.claude.session) } }
+        var places: [ChatPlace] { lock.withLock { asked.map(\.claude.place) } }
+        var automations: [ChatAutomation?] { lock.withLock { asked.map(\.claude.automation) } }
 
         func reply(_ results: Result<ChatClaude.Reply, ChatClaude.Failure>...) { lock.withLock { replies += results } }
 
@@ -36,7 +42,7 @@ class ChatTestCase: XCTestCase {
 
         func answer(_ claude: ChatClaude, _ prompt: String) throws -> ChatClaude.Reply {
             let (gate, result) = lock.withLock {
-                asked.append((prompt, claude.session, claude.place))
+                asked.append(Question(prompt: prompt, claude: claude))
                 return (self.gate, replies.isEmpty ? .success(ChatClaude.Reply(text: "ok", session: "s")) : replies.removeFirst())
             }
             if let gate, gate.wait(timeout: .now() + 30) == .success { gate.signal() }

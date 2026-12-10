@@ -504,6 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LiveInvites.shared.revokeAll()
         controlServer?.stop()
         actions?.chatCenter?.stopAll()
+        actions?.automations?.stop()
         customCommandRunner?.stop()
         TerminalInputSource.shared.stop()
         // clear the OS-level Dock badge — it outlives the process while unseenCount is ephemeral, so a quit

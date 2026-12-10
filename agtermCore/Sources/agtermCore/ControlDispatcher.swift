@@ -94,6 +94,10 @@ public struct ControlDispatcher {
             return await dispatchFolderCommand(request)
         case .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits:
             return await dispatchChatCommand(request)
+        case .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel, .automationRuns,
+                .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
+                .automationSecretRemove, .automationMessage, .automationReport, .automationSession:
+            return await dispatchAutomationCommand(request)
         case .quickType, .quickText:
             return await dispatchQuickCommand(request)
         case .windowNew, .windowList, .windowSelect, .windowGo, .windowClose, .windowRename,

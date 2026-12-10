@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 log=build/helper-prebuild.log
 
-# keep the two helper commands in their own process group
+# keep the helper commands in their own process group
 set -m
 # the same invocation as project.yml's helper phase, whose build this prebuild serves; Debug app builds pass
 # AGTERM_HELPER_CONFIG=debug
@@ -13,7 +13,8 @@ scratch="$PWD/agtermCore/.build/helpers"
 helper=(--package-path "$PWD/agtermCore" --scratch-path "$scratch" -c "${AGTERM_HELPER_CONFIG:-release}")
 [ "${AGTERM_HELPER_HASHING:-}" = 1 ] && helper+=(-Xswiftc -enable-incremental-file-hashing)
 (swift build "${helper[@]}" --product agtermctl &&
-  swift build "${helper[@]}" --product agterm-session-host) >"$log" 2>&1 &
+  swift build "${helper[@]}" --product agterm-session-host &&
+  swift build "${helper[@]}" --product agterm-automations) >"$log" 2>&1 &
 helpers=$!
 set +m
 prebuilt=

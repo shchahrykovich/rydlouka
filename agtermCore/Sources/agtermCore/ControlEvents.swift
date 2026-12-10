@@ -19,6 +19,7 @@ public enum ControlEventKind: String, Codable, CaseIterable, Sendable, Equatable
     case progress
     case router
     case chat
+    case automation
 }
 
 /// Kind-specific event data. Optional fields keep the encoded payload compact while preserving one
@@ -69,6 +70,9 @@ public struct ControlEventPayload: Codable, Sendable, Equatable {
     /// The `chat` event's chat number. Its `name` is the chat's, its `state` message, created, renamed or removed, its
     /// `from` the author and its `messageID` the message's number; the text is never carried.
     public var chat: Int?
+    /// The `automation` event's run. Its `name` is the job, its `state` a status of the run, and its `reason` why the run failed
+    /// or did not start.
+    public var run: String?
 
     public init(name: String? = nil, status: String? = nil, pane: String? = nil,
                 blink: Bool? = nil, color: String? = nil, shape: String? = nil,

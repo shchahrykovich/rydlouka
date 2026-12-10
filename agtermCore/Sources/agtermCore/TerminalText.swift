@@ -29,7 +29,7 @@ public enum TerminalText {
     /// strippingEscapes drops an ESC and whatever sequence follows it: CSI (`ESC [` … final byte `@`-`~`), OSC (`ESC ]` … BEL
     /// or ST), DCS/SOS/PM/APC strings (… ST), intermediate forms (`ESC (` … final byte), and the two-character forms. A trailing partial sequence is dropped with it, since a cut tail
     /// can end mid-escape.
-    static func strippingEscapes(_ text: String) -> String {
+    public static func strippingEscapes(_ text: String) -> String {
         guard text.unicodeScalars.contains(where: { $0.value == 0x1B }) else { return text }
         var result = String.UnicodeScalarView()
         let scalars = Array(text.unicodeScalars)

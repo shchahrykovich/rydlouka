@@ -301,6 +301,10 @@ struct EventCommandsTests {
         (chat.chat, chat.from, chat.messageID) = (3, "docs", "12")
         #expect(EventFormatter.human(ControlEvent(seq: 97, ts: 0, kind: .chat, payload: chat), timeZone: TimeZone(secondsFromGMT: 0)!)
             == "00:00:00 chat 3 general message from=docs id=12")
+        var run = ControlEventPayload(name: "deps", state: "failed", reason: "exit code 2")
+        run.run = "deps.4"
+        #expect(EventFormatter.human(ControlEvent(seq: 98, ts: 0, kind: .automation, payload: run), timeZone: TimeZone(secondsFromGMT: 0)!)
+            == "00:00:00 automation deps failed run=deps.4 reason=exit code 2")
 
         for event in events {
             let line = try EventFormatter.json(event)

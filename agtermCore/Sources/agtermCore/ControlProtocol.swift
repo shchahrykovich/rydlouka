@@ -203,6 +203,25 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case chatRemove = "chat.remove"
     /// chatWaits is a Claude Code hook saying that its session waits for an answer, or works again; not in the catalog.
     case chatWaits = "chat.waits"
+    /// automation.* drive the scheduled jobs of this Mac. Their background program answers them too while the app is closed.
+    case automationList = "automation.list"
+    case automationGet = "automation.get"
+    case automationAdd = "automation.add"
+    case automationRemove = "automation.remove"
+    case automationEnable = "automation.enable"
+    case automationRun = "automation.run"
+    case automationCancel = "automation.cancel"
+    case automationRuns = "automation.runs"
+    case automationLog = "automation.log"
+    case automationPreview = "automation.preview"
+    case automationStatus = "automation.status"
+    case automationSet = "automation.set"
+    case automationSecrets = "automation.secrets"
+    case automationSecretSet = "automation.secret.set"
+    case automationSecretRemove = "automation.secret.remove"
+    case automationMessage = "automation.message"
+    case automationReport = "automation.report"
+    case automationSession = "automation.session"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an
@@ -594,6 +613,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var route: LocalRoute?
     /// chat is the number of a chat.
     public var chat: Int?
+    /// automation holds what `automation.*` take besides the target.
+    public var automation: AutomationArgs?
     /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first
     /// place where a folder or a workspace is looked for.
     public var session: String?
@@ -892,6 +913,8 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var folders: [ControlFolderNode]?
     public var chats: [ControlChatNode]?
     public var chatMessages: [ControlChatMessage]?
+    /// automation answers `automation.*`.
+    public var automation: AutomationReply?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
                 windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,

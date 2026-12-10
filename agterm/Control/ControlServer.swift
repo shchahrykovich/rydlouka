@@ -699,7 +699,7 @@ final class ControlServer {
         // update.check waits on the feed, session.paste may copy files to an origin, session.rename may wait on its answer
         [.zmxTree, .zmxAttach, .zmxAttachGroup, .sessionRestart, .sessionRename, .sessionCompanionNew, .sessionCompanionDuplicate,
          .sessionCompanionPage, .sessionRemoteNew, .windowRemoteOpen, .updateCheck, .sessionPaste,
-         .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderTask].contains(cmd)
+         .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderTask].contains(cmd) || AutomationCommand.all.contains(cmd)
     }
 
     // these polling reads cannot change window nodes; skip the AppKit rebuild
@@ -808,17 +808,14 @@ final class ControlServer {
         case .tree, .eventsRead, .sessionNew, .sessionDuplicate, .sessionSelect, .sessionGo, .sessionClose, .sessionTerminate, .sessionUndo,
                 .sessionRename, .sessionReveal, .sessionMove,
                 .workspaceNew, .workspaceSelect, .workspaceGo, .workspaceRename, .workspaceDelete, .workspaceMove,
-                .workspaceFocus,
-                .workspaceFilter, .workspaceCollapse, .workspaceExpand, .workspaceFlag,
+                .workspaceFocus, .workspaceFilter, .workspaceCollapse, .workspaceExpand, .workspaceFlag,
                 .sessionCollapse, .sessionExpand, .sessionCompanionNew, .sessionCompanionPage, .sessionPage, .sessionCompanionDuplicate,
                 .sessionCompanionConvert, .sessionCompanionMove, .sessionCompanionPromote, .sessionCompanionPageAttach,
                 .sessionSplit, .sessionSplitClose, .sessionSwap, .sessionLead, .sessionRestart, .sessionScratch, .sessionFocus,
-                .sessionResize, .surfaceZoom,
-                .surfaceCursor,
+                .sessionResize, .surfaceZoom, .surfaceCursor,
                 .sessionStatus, .sessionFlag, .sessionContext, .sessionInfo, .sessionProgress, .sessionTint, .workspaceTint, .sessionSeen,
                 .sessionIcon, .workspaceIcon, .iconGet, .sessionRestore, .notify,
-                .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear,
-                .browserLinks,
+                .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear, .browserLinks,
                 .configReload, .themeSet, .themeList,
                 .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarExpand, .sidebarCollapse,
                 .sidebarWidth, .windowView, .sessionType, .sessionCopy,
@@ -837,7 +834,10 @@ final class ControlServer {
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck,
                 .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
-                .folderMove, .folderSession, .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits:
+                .folderMove, .folderSession, .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits,
+                .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel,
+                .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
+                .automationSecretRemove, .automationMessage, .automationReport, .automationSession:
             return ControlResponse(ok: false, error: "control dispatcher did not handle \(request.cmd.rawValue)")
         case .debugAppearance:
             return setDebugAppearance(args: request.args)

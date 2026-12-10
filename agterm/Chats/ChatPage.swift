@@ -62,7 +62,7 @@ private struct ChatMessages: View {
     var body: some View {
         let messages = chats.loaded[channel.number] ?? []
         let waits = chats.waiting(in: channel.number)
-        let names = (workspace?.folders.map(\.name) ?? []) + [ChatMention.assistant]
+        let names = (workspace?.folders.map(\.name) ?? []) + center.automations(of: channel).map(\.id) + [ChatMention.assistant]
         ScrollViewReader { scroll in
             list(messages, waits: waits, names: names)
                 // what the user just wrote is always on screen
@@ -91,7 +91,8 @@ private struct ChatMessages: View {
                                 openSession: { actions.show(terminalSession: item.session) })
                 }
                 if let activity = chats.activity[channel.number] {
-                    ChatTypingRow(step: activity, chromeText: chromeText, stop: { center.stop(channel.number) })
+                    ChatTypingRow(automation: center.answering[channel.number], step: activity, chromeText: chromeText,
+                                  stop: { center.stop(channel.number) })
                 }
             }
             .padding(.horizontal, 24)
@@ -108,7 +109,10 @@ private struct ChatMessages: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(channel.title).font(.system(size: 20, weight: .semibold))
             Text(workspace.map { "Every agent in \($0.name) can write here. You can write too: Rydlouka answers and helps with the sessions of this workspace." }
-                ?? "Every agent on this Mac can write here. You can write too: Rydlouka answers and helps with the sessions of all workspaces.")
+                ?? """
+                Every agent and automation on this Mac can write here. You can write too: Rydlouka answers and helps with the sessions of all \
+                workspaces. Name an automation with @ to ask it.
+                """)
                 .opacity(0.75)
         }
         .frame(maxWidth: 560, alignment: .leading)
@@ -134,7 +138,8 @@ private struct ChatMessageRow: View {
     let openSession: (() -> Void)?
 
     var body: some View {
-        ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession) {
+        ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
+                isAutomation: message.author == .agent && message.session == nil && folders.contains(message.name)) {
             if message.author != .user { note }
             Text(text)
                 .lineSpacing(3)
@@ -193,6 +198,7 @@ private struct ChatRow<Content: View>: View {
     let at: Date?
     let chromeText: Color
     let openSession: (() -> Void)?
+    var isAutomation = false
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -233,7 +239,7 @@ private struct ChatRow<Content: View>: View {
         switch author {
         case .user: Text("You")
         case .assistant, .app: AssistantPicture(size: 34)
-        case .agent: Image(systemName: "terminal").font(.system(size: 14, weight: .regular))
+        case .agent: Image(systemName: isAutomation ? WindowView.automations.symbolName : "terminal").font(.system(size: 14, weight: .regular))
         }
     }
 
@@ -278,14 +284,16 @@ private struct ChatWaitRow: View {
     }
 }
 
-/// Rydlouka while she works on an answer, with what she does now.
+/// Rydlouka, or an automation, while it works on an answer, with what it does now.
 private struct ChatTypingRow: View {
+    let automation: String?
     let step: String
     let chromeText: Color
     let stop: () -> Void
 
     var body: some View {
-        ChatRow(author: .assistant, name: ForkBranding.assistantName, at: nil, chromeText: chromeText, openSession: nil) {
+        ChatRow(author: automation == nil ? .assistant : .agent, name: automation ?? ForkBranding.assistantName, at: nil, chromeText: chromeText,
+                openSession: nil, isAutomation: automation != nil) {
             HStack(spacing: 8) {
                 if !step.isEmpty { Text(step).font(.system(size: 12)).opacity(0.75).lineLimit(1) }
                 Button("Stop", action: stop).controlSize(.small).accessibilityIdentifier("chat-stop")
@@ -312,7 +320,8 @@ private struct TypingDots: View {
     }
 }
 
-/// The field of a chat. `@` opens the list of who can be named above it: Rydlouka and the folders of the workspace.
+/// The field of a chat. `@` opens the list of who can be named above it: Rydlouka, and the folders of the workspace or, in the common chat,
+/// the automations.
 private struct ChatField: View {
     let center: ChatCenter
     let channel: ChatChannel
@@ -331,7 +340,8 @@ private struct ChatField: View {
     }
 
     private var choices: [ChatChoice]? {
-        listIsClosed ? nil : ChatMention.choices(for: draft.wrappedValue, among: workspace?.folders ?? [], canAddFolder: workspace != nil)
+        listIsClosed ? nil : ChatMention.choices(for: draft.wrappedValue, among: workspace?.folders ?? [],
+                                                 automations: center.automations(of: channel), canAddFolder: workspace != nil)
     }
 
     var body: some View {
@@ -378,10 +388,20 @@ private struct ChatField: View {
             if ChatMention.typed(in: text) == nil { listIsClosed = false }
         }
         // after the page itself, which takes the keyboard when it appears
-        .task(id: keyboardFree) { if keyboardFree { focused = true } }
+        .task(id: keyboardFree) {
+            guard keyboardFree else { return }
+            focused = true
+            guard !isEmpty else { return }
+            // the field selects its text when it gets the keyboard; the next key would replace a draft
+            try? await Task.sleep(for: .milliseconds(50))
+            (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
+        }
     }
 
-    private var prompt: String { workspace != nil ? "Write to Rydlouka, or @ a folder" : "Write to Rydlouka" }
+    private var prompt: String {
+        if workspace != nil { return "Write to Rydlouka, or @ a folder" }
+        return center.automations(of: channel).isEmpty ? "Write to Rydlouka" : "Write to Rydlouka, or @ an automation"
+    }
 
     private var isEmpty: Bool { draft.wrappedValue.allSatisfy(\.isWhitespace) }
 
@@ -414,11 +434,17 @@ private struct ChatField: View {
         let (title, detail) = switch choice {
         case .assistant: (ForkBranding.assistantName, "Helps with the terminal")
         case .folder(let folder): (folder.name, state(of: folder))
+        case .automation(let node): (node.id, AutomationText.capitalized(node.words))
         case .addFolder: ("Add Folder…", "\(workspace?.name ?? "") has no folders yet")
         }
         return HStack(spacing: 8) {
             Group {
-                if choice == .assistant { AssistantPicture(size: 20) } else { Image(systemName: choice == .addFolder ? "folder.badge.plus" : "folder") }
+                switch choice {
+                case .assistant: AssistantPicture(size: 20)
+                case .folder: Image(systemName: "folder")
+                case .automation: Image(systemName: WindowView.automations.symbolName)
+                case .addFolder: Image(systemName: "folder.badge.plus")
+                }
             }
             .frame(width: 18)
             Text(title).fontWeight(.medium).lineLimit(1)
@@ -429,7 +455,7 @@ private struct ChatField: View {
 
     private var note: some View {
         Text(workspace.map { "No folder of \($0.name) has this in its name." }
-            ?? "Name folders in the channel of their workspace. Here, ask \(ForkBranding.assistantName): she can give tasks to all of them.")
+            ?? "No automation has this in its name. Name folders in the channel of their workspace, or ask \(ForkBranding.assistantName) here.")
             .font(.system(size: 12)).opacity(0.75)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -459,6 +485,7 @@ private struct ChatField: View {
         switch choice {
         case .assistant: insert(ChatMention.assistant)
         case .folder(let folder): insert(folder.name)
+        case .automation(let node): insert(node.id)
         case .addFolder: addFolder()
         }
     }

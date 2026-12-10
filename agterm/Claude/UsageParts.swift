@@ -153,22 +153,29 @@ struct UsageSplit<First: View, Second: View>: View {
 struct UsageTabs<Tab: Hashable & RawRepresentable & CaseIterable>: View where Tab.RawValue == String, Tab.AllCases: RandomAccessCollection {
     @Binding var selection: Tab
     var spacing: CGFloat = 24
+    var height: CGFloat = 52
+    /// The page, for the identifiers of its tabs.
+    var page = "usage"
+    /// A number beside the name.
+    var count: (Tab) -> Int? = { _ in nil }
 
     var body: some View {
         HStack(spacing: spacing) {
             ForEach(Tab.allCases, id: \.self) { tab in
                 Button { selection = tab } label: {
-                    Text(tab.rawValue)
-                        .fontWeight(.medium)
+                    HStack(spacing: 6) {
+                        Text(tab.rawValue).fontWeight(.medium)
+                        if let count = count(tab) { Text("\(count)").font(.system(size: 11)).monospacedDigit().opacity(0.7) }
+                    }
                         .fixedSize()
                         .opacity(selection == tab ? 1 : 0.66)
-                        .frame(height: 52)
+                        .frame(height: height)
                         .overlay(alignment: .bottom) { Rectangle().frame(height: 2).opacity(selection == tab ? 1 : 0) }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == tab ? .isSelected : [])
-                .accessibilityIdentifier("usage-tab-\(tab.rawValue.lowercased())")
+                .accessibilityIdentifier("\(page)-tab-\(tab.rawValue.lowercased())")
             }
         }
     }

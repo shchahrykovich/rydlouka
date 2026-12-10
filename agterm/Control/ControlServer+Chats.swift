@@ -4,10 +4,11 @@ import Foundation
 
 /// `folder.*` and `chat.*`: the folders and channels of the workspaces on this Mac.
 extension ControlServer {
-    /// What runs beside the windows: the router and the chats.
+    /// What runs beside the windows: the router, the chats and the automations.
     func installServices(state: URL) {
         installRouter(state: state)
         installChats(state: state)
+        installAutomations(state: state)
     }
 
     private func installChats(state: URL) {

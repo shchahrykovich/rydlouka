@@ -196,6 +196,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("chat"))
     }
 
+    func perform(_: AutomationCommand) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("automation"))
+    }
+
     func linkOpenMode(_: LinkOpenMode?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("browser.links"))
     }

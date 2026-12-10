@@ -87,6 +87,8 @@ struct WindowContentView: View {
     /// The place in Usage, kept while another view of the window is shown.
     @State var usageNavigation = UsageNavigation()
     @State private var foldedRouterProjects: Set<String> = []
+    /// The place in Automations, like the one in Usage.
+    @State private var automationsPlace = AutomationsPlace()
     /// Whether the recent-sessions popover (the mouse form of the Ctrl-Tab switcher) is shown, anchored on
     /// the title-bar clock button. Non-private so `+RecentSessions`'s button/rows can toggle it.
     @State var recentSessionsShown = false
@@ -346,7 +348,8 @@ struct WindowContentView: View {
             if shows(.sidebarMenu) {
                 SidebarMenu(store: store, chromeText: chromeText, fontSize: sidebarFontSize,
                             tipsShown: terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered,
-                            router: actions.router, unreadInCommonChat: actions.chats?.unread[ChatChannel.commonNumber] ?? 0)
+                            router: actions.router, unreadInCommonChat: actions.chats?.unread[ChatChannel.commonNumber] ?? 0,
+                            automations: actions.automations)
             }
             WorkspaceSidebar(store: store, actions: actions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -451,6 +454,8 @@ struct WindowContentView: View {
                     UsagePage(model: usage, navigation: usageNavigation, actions: actions)
                 } else if store.windowView == .router, let router = actions.router {
                     RouterPage(router: router, folded: $foldedRouterProjects, actions: actions)
+                } else if store.windowView == .automations, let center = actions.automations {
+                    AutomationsPage(center: center, place: automationsPlace, store: store, actions: actions)
                 } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {
                     FolderPage(browser: .of(folder), chromeText: chromeText, onClose: closeWindowView)
                 } else if let center = actions.chatCenter, let channel = store.shownChat.flatMap({ center.chats.channel($0.number) }) {
@@ -467,6 +472,7 @@ struct WindowContentView: View {
     /// Esc goes back one step: from an opened session or tool to its list, and from there to the terminal.
     private func closeWindowView() {
         if store.windowView == .usage, usageNavigation.goBack() { return }
+        if store.windowView == .automations, automationsPlace.goBack() { return }
         store.setWindowView(.terminal)
     }
 

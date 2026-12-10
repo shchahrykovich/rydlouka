@@ -86,6 +86,7 @@ final class MockControlActions: ControlActions {
         case routerTrust
         case folder(FolderCommand, ChatScope)
         case chat(ChatCommand, ChatScope)
+        case automation(AutomationCommand)
         case configReload
         case notify(target: String?, window: String?, title: String?, body: String)
         case themeSet(String?)
@@ -677,6 +678,11 @@ final class MockControlActions: ControlActions {
 
     func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse {
         calls.append(.chat(command, scope))
+        return ControlResponse(ok: true)
+    }
+
+    func perform(_ command: AutomationCommand) async -> ControlResponse {
+        calls.append(.automation(command))
         return ControlResponse(ok: true)
     }
 

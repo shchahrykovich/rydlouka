@@ -200,6 +200,16 @@ struct ChatMentionTests {
         #expect(ChatMention.choices(for: text, among: folders, canAddFolder: true)?.map(\.id) == names)
     }
 
+    @Test func automationsAreNamedInTheCommonChat() {
+        let jobs = ["deps-check", "ci-watch"].map {
+            AutomationNode(job: AutomationJob(id: $0, schedule: "@daily", kind: .shell, command: "true", dir: "/"), words: "every day")
+        }
+        func names(_ text: String) -> [String]? { ChatMention.choices(for: text, among: [], automations: jobs, canAddFolder: false)?.map(\.id) }
+        #expect(names("@") == ["rydlouka", "automation:deps-check", "automation:ci-watch"])
+        #expect(names("@che") == ["automation:deps-check"])
+        #expect(names("@deps-check") == nil)
+    }
+
     @Test func aWorkspaceWithoutFoldersOffersToAddOne() {
         #expect(ChatMention.choices(for: "@wor", among: [], canAddFolder: true) == [.addFolder])
         #expect(ChatMention.choices(for: "@", among: [], canAddFolder: true) == [.assistant, .addFolder])

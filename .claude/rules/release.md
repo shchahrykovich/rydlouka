@@ -8,7 +8,7 @@ paths:
 
 - **Releases are local; there is no `release.yml`.** Run `scripts/release.sh <version> --publish` on the
   maintainer's Mac, which holds a `Developer ID Application` certificate in the login keychain.
-  Notary credentials come from the environment or the git-ignored `.env.notarize` (localcron's format: an App Store
+  Notary credentials come from the environment or the git-ignored `.env.notarize` (an App Store
   Connect API key or an Apple ID with an app-specific password), else the `rydlouka-notary` keychain profile.
   The script builds Release, signs/notarizes/staples the app and DMG, creates the tag and GitHub release on
   `shchahrykovich/rydlouka` (every `gh release` call passes `-R`, since the checkout also has the upstream remote),
@@ -26,7 +26,7 @@ paths:
 - `release.sh` copies `packaging/rydlouka.rb` into the tap only when the tap has no cask, then rewrites
   just `version` and `sha256`. Any other cask edit is made by hand in `shchahrykovich/homebrew-apps` too, and the
   two files must stay identical apart from those two lines. `packaging/agterm.rb` is upstream's and unused here.
-- Developer ID signing is inside-out: `agtermctl`, zmx and `agterm-session-host` are signed first with no
+- Developer ID signing is inside-out: `agtermctl`, zmx, `agterm-session-host` and `agterm-automations` are signed first with no
   entitlements, then Sparkle's XPC services, `Autoupdate`, `Updater.app` and the framework, then every
   `Contents/Frameworks/*.dylib` (Swift back-deployment libraries Xcode embeds ad-hoc), then the app is sealed
   with its TCC entitlements from `agterm.entitlements`. The script rejects any helper carrying them and an app carrying

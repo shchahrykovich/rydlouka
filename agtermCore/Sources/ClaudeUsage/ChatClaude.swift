@@ -91,6 +91,9 @@ public struct ChatPlace: Equatable, Sendable {
         #rrggbb or clear
         - \(cli) session flag on|off --target ID, \(cli) workspace collapse --target ID, \(cli) workspace expand --target ID
         - \(cli) theme list, \(cli) theme set NAME: the colors of all terminals
+
+        \(automationRules)
+
         \(cli) help explains a command, as in help workspace icon. Try a command of this list even when it was refused earlier in this \
         chat: the app can be newer now.
         \(workspaceID == nil ? "ID is the id of a workspace or session in the tree." : "Any other ID is in the tree.")
@@ -164,11 +167,14 @@ public struct ChatClaude: Sendable {
     public let place: ChatPlace
     /// The session of the earlier answers; nil for the first one.
     public let session: String?
+    /// Who answers when it is not Rydlouka.
+    public let automation: ChatAutomation?
 
-    public init(configuration: ClaudeConfiguration, place: ChatPlace, session: String?) {
+    public init(configuration: ClaudeConfiguration, place: ChatPlace, session: String?, automation: ChatAutomation? = nil) {
         self.configuration = configuration
         self.place = place
         self.session = session
+        self.automation = automation
     }
 
     static func tools(cli: String) -> [String] {
@@ -181,14 +187,17 @@ public struct ChatClaude: Sendable {
                "session rename", "session move", "session select", "session icon", "session tint", "session flag",
                "theme list", "theme set", "help"]
             .map { "Bash(\(cli) \($0):*)" }
+            + ChatPlace.automationTools(cli: cli)
     }
 
     /// The arguments of `claude`. The messages go to its input, where a message that starts with `-` is no option.
     var arguments: String {
         var words = ["-p", "--output-format", "stream-json", "--verbose"]
         if let session { words += ["--resume", session] }
-        words += ["--append-system-prompt", place.answering, "--allowedTools"] + Self.tools(cli: place.cli)
-        if !place.folders.isEmpty { words += ["--add-dir"] + place.paths }
+        words += ["--append-system-prompt", automation?.answering(in: place) ?? place.answering, "--allowedTools"]
+        words += automation?.tools(cli: place.cli) ?? Self.tools(cli: place.cli)
+        let folders = automation.map { [$0.folder] } ?? place.paths
+        if !folders.isEmpty { words += ["--add-dir"] + folders }
         return words.map(ClaudeConfiguration.quoted).joined(separator: " ")
     }
 
@@ -285,6 +294,7 @@ public struct ChatClaude: Sendable {
         case "Bash":
             let command = tool.input?.command ?? ""
             guard command.contains(cli) else { return "Runs " + TranscriptText.clip(command, 60) }
+            if let activity = ChatPlace.automationActivity(command) { return activity }
             if command.contains("folder task") { return "Gives a task to a folder" }
             if command.contains("folder add") { return "Adds a folder" }
             if command.contains("folder remove") { return "Removes a folder" }

@@ -11,6 +11,12 @@ struct ControlEventProtocolTests {
         return payload
     }
 
+    private var automationRun: ControlEventPayload {
+        var payload = ControlEventPayload(name: "deps-check", state: "failed", reason: "exit code 2")
+        payload.run = "deps-check.12"
+        return payload
+    }
+
     @Test func everyEventKindAndPayloadRoundTrips() throws {
         let events = [
             ControlEvent(seq: 1, ts: 1.25, kind: .status, window: "win", workspace: "work", session: "sess",
@@ -49,6 +55,7 @@ struct ControlEventProtocolTests {
             ControlEvent(seq: 17, ts: 17.5, kind: .router, payload: ControlEventPayload(name: "shop", state: "added", address: "http://shop.localhost")),
             ControlEvent(seq: 18, ts: 18.5, kind: .chat, window: "win", workspace: "work", session: "sess",
                          payload: chatMessage),
+            ControlEvent(seq: 19, ts: 19.5, kind: .automation, payload: automationRun),
         ]
 
         let data = try JSONEncoder().encode(events)

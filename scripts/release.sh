@@ -11,7 +11,7 @@
 # DMG (not notarized) — a dry run by default, but set AGTERM_ALLOW_UNSIGNED=1 to
 # --publish it as an unsigned release. Notary creds come from the environment or the
 # git-ignored .env.notarize at the repo root (an App Store Connect API key, or an Apple ID
-# with an app-specific password, as in localcron), else from a keychain profile created
+# with an app-specific password), else from a keychain profile created
 # with `xcrun notarytool store-credentials` (default name: rydlouka-notary,
 # override with AGTERM_NOTARY_PROFILE).
 set -euo pipefail
@@ -187,7 +187,7 @@ xcodebuild -project agterm.xcodeproj -scheme agterm -configuration Release \
 # TCC grants onto standalone executables. Same constraint as the build-phase re-seal in project.yml.
 if [ "$SIGNED" = "1" ]; then
   echo "==> signing Developer ID (timestamped)"
-  for helper in agtermctl zmx agterm-session-host; do
+  for helper in agtermctl zmx agterm-session-host agterm-automations; do
     codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP/Contents/MacOS/$helper"
   done
   # sign Sparkle's executables before the framework that holds them; library validation needs it on the app's team
@@ -204,7 +204,7 @@ if [ "$SIGNED" = "1" ]; then
   codesign --force --options runtime --timestamp \
     --entitlements "$ROOT/agterm/agterm.entitlements" --sign "$SIGN_ID" "$APP"
   codesign --verify --deep --strict "$APP"
-  for helper in agtermctl zmx agterm-session-host; do
+  for helper in agtermctl zmx agterm-session-host agterm-automations; do
     if codesign -d --entitlements - "$APP/Contents/MacOS/$helper" 2>/dev/null | grep -q 'com.apple.security'; then
       echo "$helper carries entitlements: --deep must not be used on the app sign above" >&2
       exit 1

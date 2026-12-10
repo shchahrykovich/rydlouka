@@ -56,6 +56,7 @@ package.targets[0].dependencies.append(.product(name: "Markdown", package: "swif
 
 #if os(macOS)
 package.products.append(.executable(name: "agterm-session-host", targets: ["agterm-session-host"]))
+package.products.append(.executable(name: "agterm-automations", targets: ["agterm-automations"]))
 package.products.append(.library(name: "RouterServer", targets: ["RouterServer"]))
 package.dependencies += [
     .package(url: "https://github.com/apple/swift-nio", from: "2.80.0"),
@@ -79,6 +80,10 @@ package.targets += [
         .product(name: "SwiftASN1", package: "swift-asn1"),
     ]),
     .testTarget(name: "RouterServerTests", dependencies: ["RouterServer"]),
+    // The scheduler behind automation.*; agtermCore holds its host-free rules (Automations/).
+    .target(name: "AutomationsRuntime", dependencies: ["agtermCore", "ClaudeUsage"]),
+    .executableTarget(name: "agterm-automations", dependencies: ["AutomationsRuntime"]),
+    .testTarget(name: "AutomationsRuntimeTests", dependencies: ["AutomationsRuntime", "agterm-automations"]),
     .target(name: "SessionHostTrampoline"),
     .target(name: "SessionHostRuntime", dependencies: ["SessionHostTrampoline", "AgtermResponsibility", "agtermCore"]),
     .executableTarget(name: "agterm-session-host", dependencies: ["SessionHostRuntime"]),

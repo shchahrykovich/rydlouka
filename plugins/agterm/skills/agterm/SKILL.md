@@ -5,11 +5,11 @@ description: >
   manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide overlays;
   read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
   name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent;
+  run a command or agent on a schedule;
   post a HUD/caption/notification/sidebar activity line/progress bar; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
   into or restart a pane by id, copy selection, set clipboard, paste files/images, search scrollback; manage windows, font size,
   theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
-  a closed window's screen; subscribe to status, progress,
-  pane and tree events; wait on agent status.
+  a closed window's screen; subscribe to events; wait on agent status.
   Covers window/workspace/session addressing, session links, AGTERM_* variables,
   other Macs' sessions/windows, agterm-server hosts, iPhone pairing, cookbook recipes, version/upgrades, troubleshooting,
   filing bugs/requests.
@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -760,6 +760,12 @@ agent does the task) · `folder session FOLDER` (a shell in it) · `folder move 
 `chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
 [Chats and folder agents](#chats-and-folder-agents).
 
+**automation** — `automation list` · `automation get JOB` · `automation add NAME --schedule S --shell CMD|--claude PROMPT|--codex PROMPT` ·
+`automation edit JOB [OPTIONS]` · `automation remove JOB` · `automation enable|disable JOB` · `automation run JOB` · `automation cancel RUN` ·
+`automation runs [JOB]` · `automation log RUN` · `automation session RUN` · `automation preview SCHEDULE` · `automation status` ·
+`automation pause|resume` · `automation set` · `automation secret set|list|remove`. This Mac only; see
+[Jobs on a timer](#jobs-on-a-timer).
+
 **notify** — `notify <body> [--title T]` — post a desktop notification attributed to a session. To signal that you need the user, prefer `session status` (`blocked`/`completed`), a persistent typed attention state rather than a one-shot banner; keep `notify` for a one-off nudge.
 
 **msg** — `msg send TEXT|--stdin --to SESSION:PANE [--to ...]` or `--all [--workspace W]` · `msg read [--ack] [--wait [--timeout N]]` ·
@@ -1201,6 +1207,35 @@ agtermctl folder task slideshows "add three slideshows" --chat 3   # prints the 
 - `folder add` and `chat new` change the user's sidebar. Run them, `folder remove` and above all `chat remove`, which
   deletes every message of the channel, only when the user asks.
 - Not available in a window of another Mac or of an agterm-server host.
+
+## Jobs on a timer
+
+An **automation** is a job that runs on a schedule on this Mac, also while the app is closed: a shell command, or a prompt for Claude
+Code or Codex. Use it when the user wants something done later or again and again.
+
+```bash
+agtermctl automation preview '0 9 * * wed'        # what a schedule means, and its next times
+agtermctl automation add weekly-deps-check --schedule '0 9 * * wed' --dir ~/code/site --model opus \
+  --claude 'Check the dependencies, update them in a new branch, run the tests and open a pull request.'
+agtermctl automation add sync --schedule '*/5 * * * *' --shell './sync.sh'
+agtermctl automation runs sync                    # the results, newest first
+agtermctl automation log sync.12                  # why it failed
+agtermctl automation edit sync --schedule '*/10 * * * *'
+```
+
+- Schedules are in local time: five cron fields, `@daily`, `@at 2026-11-05 09:00`, `@in 20m`, `@random 4/day gap 3h 09:00-21:00`,
+  or `@always` for a program that is kept running.
+- A scheduled agent knows nothing of this conversation. Its prompt says what to do, where, and where the result goes.
+  Give it a `--model`; ask the user which one when they did not say.
+- Nobody watches a run. A tool that needs a permission waits for the user, so ask the user before you give more with
+  `--permission-mode` or `--arg=--allowedTools`.
+- Never put a token in a prompt, a command or `--env`. Give the job `--secret GH_TOKEN=github-token`, and tell the user to run
+  `agtermctl automation secret set github-token` or to enter the value in Automations, Secrets. Do not ask for the value.
+  The user then clicks Allow… in Automations, Jobs; no command does that.
+- After `add` or `edit` tell the user the name, the schedule in words and the next time, which the command prints.
+- `remove` deletes the runs and logs too, and `pause` stops every schedule. Run them only when the user asks.
+- Inside a run `RYDLOUKA_RUN_ID` is set: `automation message "TEXT"` writes to the user in the common chat, and
+  `automation report success|error "NOTE"` sets the result. See [automation](reference.md#automation).
 
 ## Interactive pages
 
