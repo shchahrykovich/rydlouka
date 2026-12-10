@@ -86,7 +86,7 @@ struct WindowContentView: View {
     @State var sidebarFontSize: CGFloat = GhosttyApp.shared.sidebarFontSize
     /// The place in Usage, kept while another view of the window is shown.
     @State var usageNavigation = UsageNavigation()
-    @State private var foldedRouterProjects: Set<String> = []
+    @State private var routerPlace = RouterPlace()
     /// The place in Automations, like the one in Usage.
     @State private var automationsPlace = AutomationsPlace()
     /// Whether the recent-sessions popover (the mouse form of the Ctrl-Tab switcher) is shown, anchored on
@@ -453,7 +453,7 @@ struct WindowContentView: View {
                 if store.windowView == .usage, let usage = actions.claudeUsage {
                     UsagePage(model: usage, navigation: usageNavigation, actions: actions)
                 } else if store.windowView == .router, let router = actions.router {
-                    RouterPage(router: router, folded: $foldedRouterProjects, actions: actions)
+                    RouterPage(router: router, place: $routerPlace, actions: actions)
                 } else if store.windowView == .automations, let center = actions.automations {
                     AutomationsPage(center: center, place: automationsPlace, store: store, actions: actions)
                 } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {

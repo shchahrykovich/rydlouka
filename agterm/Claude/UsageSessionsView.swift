@@ -7,7 +7,6 @@ struct UsageSessionsView: View {
     @Bindable var navigation: UsageNavigation
     /// nil stands for all configurations.
     let configuration: String?
-    @FocusState private var searching: Bool
 
     /// The width of the rows: a scroll bar that is always shown takes some of the window's.
     @State private var rowsWidth: CGFloat = .infinity
@@ -100,25 +99,7 @@ struct UsageSessionsView: View {
                 .accessibilityIdentifier("usage-total")
             Text(sessions.count == 1 ? "1 session" : "\(sessions.count) sessions").lineLimit(1).usageSecondary().padding(.top, 6)
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12)).opacity(0.66)
-                TextField("Session or folder", text: $navigation.query, prompt: Text("Session or folder").foregroundStyle(.secondary))
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .focused($searching)
-                    .onKeyPress(.escape) {
-                        guard !navigation.query.isEmpty else { return .ignored }
-                        navigation.query = ""
-                        return .handled
-                    }
-                    .accessibilityLabel("Search by session or folder")
-                    .accessibilityIdentifier("usage-search")
-            }
-            .padding(.horizontal, 10)
-            .frame(minWidth: 100, maxWidth: 220, minHeight: 28, maxHeight: 28)
-            .background(RoundedRectangle(cornerRadius: 7).opacity(0.08))
-            .contentShape(Rectangle())
-            .onTapGesture { searching = true }
+            PageSearchField(prompt: "Session or folder", query: $navigation.query, label: "Search by session or folder", identifier: "usage-search")
         }
         .padding(.horizontal, 12)
     }
@@ -160,10 +141,7 @@ struct UsageSessionsView: View {
 
 enum UsageSearch {
     static func matches(_ session: UsageSession, _ query: String) -> Bool {
-        let words = query.split(whereSeparator: \.isWhitespace)
-        return words.allSatisfy { word in
-            [session.title, session.directory, session.branch ?? "", session.id].contains { $0.localizedCaseInsensitiveContains(word) }
-        }
+        PageSearchField.matches(query, in: [session.title, session.directory, session.branch ?? "", session.id])
     }
 }
 

@@ -9,19 +9,42 @@ enum RouterColor {
     static let path = Color(red: 0.36, green: 0.61, blue: 0.94)
 }
 
+/// What a window shows of the Router view.
+struct RouterPlace: Equatable {
+    var folded: Set<String> = []
+    /// A new filter shows all it finds, so the folds of the full list wait until the filter is empty.
+    var query = "" { didSet { if query != oldValue { foldedFound = [] } } }
+    private var foldedFound: Set<String> = []
+
+    var isFiltered: Bool { query.contains { !$0.isWhitespace } }
+
+    func isOpen(_ project: String) -> Bool { !(isFiltered ? foldedFound : folded).contains(project) }
+
+    mutating func toggle(_ project: String) {
+        if isFiltered { foldedFound.formSymmetricDifference([project]) } else { folded.formSymmetricDifference([project]) }
+    }
+}
+
 /// Router: the names of this Mac's dev servers, TCP ports and folders. It only shows them; an agent changes them
 /// with `router` commands. Trusting the certificate is the user's own step, so that has a button.
 struct RouterPage: View {
     let router: Router
-    @Binding var folded: Set<String>
+    @Binding var place: RouterPlace
     let actions: AppActions
 
     var body: some View {
         let nodes = Self.nodes(of: router)
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Router").font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                Text(summary(nodes)).font(.system(size: 11.5)).opacity(0.65).accessibilityIdentifier("router-summary")
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Router").font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text(summary(nodes)).font(.system(size: 11.5)).opacity(0.65).accessibilityIdentifier("router-summary")
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                if !nodes.isEmpty {
+                    PageSearchField(prompt: "Filter", query: $place.query, label: "Filter the routes", identifier: "router-filter")
+                }
             }
             .padding(.horizontal, 24)
             .frame(height: 52)
@@ -32,8 +55,13 @@ struct RouterPage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         if let notice = router.notice { RouterNoticeView(notice: notice, router: router).padding(.bottom, 6) }
-                        ForEach(projects(nodes)) { project in
-                            RouterProjectView(project: project, isOpen: isOpen(project.name), session: session, show: actions.show(terminalSession:))
+                        let found = nodes.filter { $0.matches(place.query) }
+                        if found.isEmpty {
+                            Text("No route matches the filter.").opacity(0.65).padding(.vertical, 8).accessibilityIdentifier("router-nothing-found")
+                        }
+                        ForEach(projects(found)) { project in
+                            RouterProjectView(project: project, isOpen: place.isOpen(project.name), toggle: { place.toggle(project.name) },
+                                              session: session, show: actions.show(terminalSession:))
                         }
                     }
                     .frame(maxWidth: 760, alignment: .leading)
@@ -73,16 +101,35 @@ struct RouterPage: View {
         }
     }
 
-    private func isOpen(_ project: String) -> Binding<Bool> {
-        Binding { !folded.contains(project) } set: { isOpen in
-            if isOpen { folded.remove(project) } else { folded.insert(project) }
-        }
-    }
-
     /// The session that added the route, while it is open.
     private func session(of node: ControlRouteNode) -> UUID? {
         guard let id = node.session.flatMap(UUID.init(uuidString:)), actions.library.windowID(forSession: id) != nil else { return nil }
         return id
+    }
+}
+
+extension ControlRouteNode {
+    private var isFolder: Bool { target.hasPrefix(RouteTarget.folderScheme) }
+
+    /// The name before and after `.localhost`.
+    var nameParts: (host: String, tail: String) {
+        let slash = key.firstIndex(of: "/") ?? key.endIndex
+        return (String(key[..<slash]), String(kind == .tcp ? address.drop { $0 != ":" } : key[slash...]))
+    }
+
+    /// The word beside the name.
+    var kindName: String? { kind == .tcp ? "TCP" : isFolder ? "Folder" : nil }
+
+    /// The target as the row shows it.
+    var shownTarget: String {
+        if isFolder { return (String(target.dropFirst(RouteTarget.folderScheme.count)) as NSString).abbreviatingWithTildeInPath }
+        for scheme in ["http://", "tcp://"] where target.hasPrefix(scheme) { return String(target.dropFirst(scheme.count)) }
+        return target
+    }
+
+    /// Looks in what the row shows.
+    func matches(_ query: String) -> Bool {
+        PageSearchField.matches(query, in: ["\(nameParts.host).localhost\(nameParts.tail)", kindName ?? "", shownTarget, problem ?? note ?? ""])
     }
 }
 
@@ -94,14 +141,15 @@ struct RouterProject: Identifiable {
 
 private struct RouterProjectView: View {
     let project: RouterProject
-    @Binding var isOpen: Bool
+    let isOpen: Bool
+    let toggle: () -> Void
     let session: (ControlRouteNode) -> UUID?
     let show: (UUID) -> Void
 
     var body: some View {
         let count = "\(project.routes.count(where: \.online)) of \(project.routes.count) online"
         VStack(alignment: .leading, spacing: 2) {
-            Button { isOpen.toggle() } label: {
+            Button(action: toggle) {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9, weight: .semibold))
@@ -156,7 +204,7 @@ private struct RouterRow: View {
                         .buttonStyle(.plain)
                         .toolTip(opensInBrowser ? "Open in the browser" : "Copy the address")
                         .accessibilityIdentifier("router-route-\(route.key)")
-                    if let kind {
+                    if let kind = route.kindName {
                         Text(kind)
                             .font(.system(size: 10.5, weight: .medium))
                             .opacity(0.85)
@@ -164,7 +212,7 @@ private struct RouterRow: View {
                             .background { RoundedRectangle(cornerRadius: 4).opacity(0.1) }
                     }
                 }
-                Text("→ " + target).font(.system(size: 11.5, design: .monospaced)).opacity(0.7).truncationMode(.middle)
+                Text("→ " + route.shownTarget).font(.system(size: 11.5, design: .monospaced)).opacity(0.7).truncationMode(.middle)
                 if let note {
                     Text(note.text).font(.system(size: 12)).foregroundStyle(note.isProblem ? AnyShapeStyle(RouterColor.attention) : AnyShapeStyle(.foreground))
                         .opacity(note.isProblem ? 1 : 0.7)
@@ -184,21 +232,8 @@ private struct RouterRow: View {
     }
 
     private var name: Text {
-        let slash = route.key.firstIndex(of: "/") ?? route.key.endIndex
-        let tail = route.kind == .tcp ? route.address.drop { $0 != ":" } : route.key[slash...]
-        return Text(String(route.key[..<slash])).fontWeight(.semibold)
-            + Text(".localhost").foregroundStyle(.secondary)
-            + Text(String(tail)).foregroundStyle(RouterColor.path)
-    }
-
-    private var isFolder: Bool { route.target.hasPrefix(RouteTarget.folderScheme) }
-
-    private var kind: String? { route.kind == .tcp ? "TCP" : isFolder ? "Folder" : nil }
-
-    private var target: String {
-        if isFolder { return (String(route.target.dropFirst(RouteTarget.folderScheme.count)) as NSString).abbreviatingWithTildeInPath }
-        for scheme in ["http://", "tcp://"] where route.target.hasPrefix(scheme) { return String(route.target.dropFirst(scheme.count)) }
-        return route.target
+        let (host, tail) = route.nameParts
+        return Text(host).fontWeight(.semibold) + Text(".localhost").foregroundStyle(.secondary) + Text(tail).foregroundStyle(RouterColor.path)
     }
 
     private var note: (text: String, isProblem: Bool)? {
