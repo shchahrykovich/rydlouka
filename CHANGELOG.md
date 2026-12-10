@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.3.0 - 2026-12-10
+
+### New Features
+
+- **Chats.** A workspace can have channels: point at it in the sidebar and click **#**. Write a message, and Rydlouka, the assistant of the app, answers. She knows the folders and sessions of the workspace, gives tasks to the folders and arranges the sidebar. **# general** at the top of the sidebar is the common chat for all workspaces. Needs Claude Code; works in the windows of this Mac only
+- **Folders that work as agents.** Add a folder to a workspace and write `@folder task` in a channel: Claude Code starts in that folder, works, and answers in the channel. When it needs your permission, the channel shows a card with **Open Session**. A click on a folder shows its files
+- `rydloukactl chat` and `rydloukactl folder` let an agent in any session write in a chat and give a folder a task
+
+### Improved
+
+- renaming a session attached from another Mac also renames it on that Mac, and the session shows the name it has there. The other Mac needs this version too
+- the sidebar menu no longer has the Search row; ⌃P still opens Go to Session
+- iPhone app: a compose sheet to write, edit or dictate text before it goes to the terminal
+
+### Bug Fixes
+
+- a shortcut of a disabled menu item, such as ⌘] with nothing to go forward to, no longer reaches the terminal or clears a session's status
+- with a phone paired, Claude's questions appear without a delay of about 2 seconds, and are not held for the phone while you use a Mac
+
 ## v1.2.1 - 2026-12-09
 
 ### Improved
