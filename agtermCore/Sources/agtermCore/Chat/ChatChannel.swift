@@ -39,6 +39,8 @@ public struct ChatMessage: Equatable, Identifiable, Sendable {
         case assistant
         /// A session that wrote with `chat.send`.
         case agent
+        /// The app itself, about a task or an answer that failed; shown as Rydlouka, who reads it like the others' messages.
+        case app
     }
 
     /// Grows with each message, over all chats.

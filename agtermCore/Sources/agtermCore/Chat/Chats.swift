@@ -196,6 +196,11 @@ public final class Chats {
         return (state.session, try store.messages(in: number, after: state.through, limit: Self.page))
     }
 
+    /// The last messages before `message`, for a Claude whose session is gone.
+    public func earlier(than message: ChatMessage) throws -> [ChatMessage] {
+        try store.messages(in: message.chat, before: message.id, limit: Self.page)
+    }
+
     public func setClaude(_ session: String?, through message: Int, of number: Int) throws {
         try store.setClaude(session, through: message, of: number)
     }

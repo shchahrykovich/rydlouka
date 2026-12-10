@@ -200,7 +200,7 @@ private struct ChatRow<Content: View>: View {
             picture
                 .font(.system(size: 11, weight: .bold))
                 .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8).fill(chromeText.opacity(author == .assistant ? 0 : 0.14)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(chromeText.opacity(author == .assistant || author == .app ? 0 : 0.14)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -232,7 +232,7 @@ private struct ChatRow<Content: View>: View {
     @ViewBuilder private var picture: some View {
         switch author {
         case .user: Text("You")
-        case .assistant: AssistantPicture(size: 34)
+        case .assistant, .app: AssistantPicture(size: 34)
         case .agent: Image(systemName: "terminal").font(.system(size: 14, weight: .regular))
         }
     }

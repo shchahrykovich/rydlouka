@@ -53,7 +53,7 @@ public struct ControlChatNode: Codable, Sendable, Equatable {
 public struct ControlChatMessage: Codable, Sendable, Equatable {
     public var id: Int
     public var at: TimeInterval
-    /// author is `user`, `assistant` (Rydlouka) or `agent`.
+    /// author is `user`, `assistant` (Rydlouka), `agent`, or `app` for a notice in her name.
     public var author: String
     public var name: String
     public var session: String?

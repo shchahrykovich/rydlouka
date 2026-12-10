@@ -123,7 +123,7 @@ final class ChatCenter {
     }
 
     private func report(_ text: String, in number: Int) {
-        _ = try? chats.post(text, to: number, author: .assistant, name: ForkBranding.assistantName)
+        _ = try? chats.post(text, to: number, author: .app, name: ForkBranding.assistantName)
     }
 
     // MARK: - Rydlouka
@@ -153,13 +153,16 @@ final class ChatCenter {
         do {
             guard let channel = chats.channel(number) else { return }
             let (session, messages) = try chats.forClaude(number)
-            let lines = messages.filter { $0.author != .assistant }.map { ChatClaude.Line(name: $0.name, text: $0.text) }
-            guard let last = messages.last, !lines.isEmpty else { return }
-            let (configuration, place, prompt) = (configurations().forNewSession, place(of: channel), ChatClaude.prompt(lines))
-            var answer = await ask(ChatClaude(configuration: configuration, place: place, session: session), prompt, run: run, number: number)
+            let lines = messages.filter { $0.author != .assistant }.map(Self.line)
+            guard let first = messages.first, let last = messages.last, !lines.isEmpty else { return }
+            let (configuration, place) = (configurations().forNewSession, place(of: channel))
+            let earlier = (try chats.earlier(than: first) + messages.filter { $0.author == .assistant }).map(Self.line)
+            let afresh = ChatClaude.prompt(lines, earlier: earlier)
+            var answer = await ask(ChatClaude(configuration: configuration, place: place, session: session),
+                                   session == nil ? afresh : ChatClaude.prompt(lines), run: run, number: number)
             // Claude Code deletes old sessions, and another configuration does not know this one's
             if session != nil, case .failure(let error) = answer, (error as? ChatClaude.Failure)?.isUnknownSession == true {
-                answer = await ask(ChatClaude(configuration: configuration, place: place, session: nil), prompt, run: run, number: number)
+                answer = await ask(ChatClaude(configuration: configuration, place: place, session: nil), afresh, run: run, number: number)
             }
             let (reply, steps) = try answer.get()
             try chats.setClaude(reply.session, through: last.id, of: number)
@@ -170,6 +173,10 @@ final class ChatCenter {
         } catch {
             report(error.localizedDescription, in: number)
         }
+    }
+
+    private static func line(_ message: ChatMessage) -> ChatClaude.Line {
+        .init(name: message.author == .app ? ChatClaude.appName : message.name, text: message.text)
     }
 
     private func ask(_ claude: ChatClaude, _ prompt: String, run: ChatProcess,

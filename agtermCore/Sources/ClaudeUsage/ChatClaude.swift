@@ -59,7 +59,9 @@ public struct ChatPlace: Equatable, Sendable {
         folders and channels. You help the user with the terminal: what is open, what runs, how the sidebar is arranged. \
         In a language with genders speak of yourself in the feminine, as in «я создала». \
         You are in \(place); its number is \(chat). Your whole reply is posted there as one message, so write short plain text, \
-        in the language of the user. The user, you and agents in terminal sessions all write in the chat; @rydlouka is you.
+        in the language of the user. The user, you and agents in terminal sessions all write in the chat; @rydlouka is you. \
+        When several messages come at once, each starts with its author in brackets; [\(ChatClaude.appName)] is a notice of the app, \
+        which the user sees under your name.
 
         \(workspace == nil ? "The folders of all workspaces:" : "The folders of this workspace:")
         \(folderLines)
@@ -85,6 +87,12 @@ public struct ChatPlace: Equatable, Sendable {
         - \(cli) workspace new NAME: a new workspace; it prints the id, which the commands above take to fill it
         - \(cli) workspace rename NAME --target ID, \(cli) workspace move --to up|down|top|bottom --target ID, \(cli) workspace select --target ID
         - \(cli) session rename NAME --target ID, \(cli) session move WORKSPACE-ID --target ID, \(cli) session select --target ID
+        - \(cli) workspace tint COLOR --target ID, \(cli) session tint COLOR --target ID: red, orange, yellow, green, blue, purple, gray, \
+        #rrggbb or clear
+        - \(cli) session flag on|off --target ID, \(cli) workspace collapse --target ID, \(cli) workspace expand --target ID
+        - \(cli) theme list, \(cli) theme set NAME: the colors of all terminals
+        \(cli) help explains a command, as in help workspace icon. Try a command of this list even when it was refused earlier in this \
+        chat: the app can be newer now.
         \(workspaceID == nil ? "ID is the id of a workspace or session in the tree." : "Any other ID is in the tree.")
         Always name the ID. You cannot delete a workspace or channel, close a session, type into one or run a program in it: \
         the user does that in the sidebar, with a right click, or in the terminal. Say so when they ask for it, and never give them a command to run instead.
@@ -169,7 +177,9 @@ public struct ChatClaude: Sendable {
             + ["chat list", "chat read", "chat send", "chat new", "chat rename",
                "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session",
                "workspace new", "workspace rename", "workspace move", "workspace select", "workspace icon",
-               "session rename", "session move", "session select", "session icon"]
+               "workspace tint", "workspace collapse", "workspace expand",
+               "session rename", "session move", "session select", "session icon", "session tint", "session flag",
+               "theme list", "theme set", "help"]
             .map { "Bash(\(cli) \($0):*)" }
     }
 
@@ -183,9 +193,18 @@ public struct ChatClaude: Sendable {
     }
 
     /// The messages since the last answer. Only the user's newest one wants an answer; the rest say what happened before it.
-    public static func prompt(_ lines: [Line]) -> String {
-        lines.count == 1 ? lines[0].text : lines.map { "[\($0.name)] \($0.text)" }.joined(separator: "\n\n")
+    /// `earlier` is the chat before them, for a Claude that starts anew and remembers none of it.
+    public static func prompt(_ lines: [Line], earlier: [Line] = []) -> String {
+        func named(_ lines: [Line]) -> String { lines.map { "[\($0.name)] \($0.text)" }.joined(separator: "\n\n") }
+        guard !earlier.isEmpty else { return lines.count == 1 ? lines[0].text : named(lines) }
+        let past = earlier.map { Line(name: $0.name, text: $0.text.count > earlierLength ? $0.text.prefix(earlierLength) + "…" : $0.text) }
+        return "What was said in this chat before. It is answered already; chat read shows a message that is cut off here.\n\n"
+            + named(past) + "\n\nThe new messages:\n\n" + named(lines)
     }
+
+    /// The name of the app's own notices in a prompt.
+    public static let appName = "App"
+    private static let earlierLength = 2000
 
     /// Runs Claude Code until it replied. `onActivity` gets a short line for each tool it uses.
     public func answer(_ prompt: String, directory: String, environment: [String: String], running: ChatProcess = ChatProcess(),
@@ -269,12 +288,13 @@ public struct ChatClaude: Sendable {
             if command.contains("folder task") { return "Gives a task to a folder" }
             if command.contains("folder add") { return "Adds a folder" }
             if command.contains("folder remove") { return "Removes a folder" }
+            if command.contains("theme set") { return "Changes the theme" }
             if command.contains("folder session") { return "Opens a terminal" }
             if command.contains(/(workspace|session) icon/) { return "Changes an icon" }
             if command.contains("chat new") { return "Adds a channel" }
             if command.contains("workspace new") { return "Adds a workspace" }
             if command.contains("session text") { return "Reads a session" }
-            if command.contains(/(workspace|session|chat|folder) (rename|move|select)/) { return "Changes the sidebar" }
+            if command.contains(/(workspace|session|chat|folder) (rename|move|select|tint|flag|collapse|expand)/) { return "Changes the sidebar" }
             return command.contains("chat read") || command.contains("chat list") ? "Reads the chats" : "Reads the sessions and folders"
         default: return tool.name.map { "Uses \($0)" }
         }

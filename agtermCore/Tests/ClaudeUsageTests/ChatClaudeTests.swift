@@ -60,7 +60,8 @@ struct ChatClaudeTests {
     @Test func claudeArrangesTheSidebarButClosesAndRunsNothing() {
         let allowed = ChatClaude.tools(cli: "cli")
         for command in ["workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select", "chat rename",
-                        "folder move", "folder session", "workspace icon", "session icon"] {
+                        "folder move", "folder session", "workspace icon", "session icon", "workspace tint", "session tint",
+                        "session flag", "workspace collapse", "workspace expand", "theme list", "theme set", "help"] {
             #expect(allowed.contains("Bash(cli \(command):*)"))
             #expect(place(workspace: nil).answering.contains("\(cli) \(command)"))
         }
@@ -160,6 +161,14 @@ struct ChatClaudeTests {
     @Test func severalMessagesNameTheirAuthors() {
         #expect(ChatClaude.prompt([.init(name: "You", text: "hi")]) == "hi")
         #expect(ChatClaude.prompt([.init(name: "app", text: "done"), .init(name: "You", text: "what is new?")]) == "[app] done\n\n[You] what is new?")
+    }
+
+    @Test func aNewSessionGetsWhatWasSaidBefore() {
+        let long = String(repeating: "a", count: 3000)
+        let prompt = ChatClaude.prompt([.init(name: "You", text: "and now?")],
+                                       earlier: [.init(name: "You", text: "hi"), .init(name: "Rydlouka", text: long)])
+        #expect(prompt.contains("[You] hi\n\n[Rydlouka] aaa") && prompt.hasSuffix("a…\n\nThe new messages:\n\n[You] and now?"))
+        #expect(prompt.count < 2300)
     }
 
     @Test func theRulesNameThePlace() {

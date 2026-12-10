@@ -374,6 +374,8 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - The assistant of the chats is Rydlouka (`ForkBranding.assistantName`), one `claude -p` per answer. `@rydlouka` is hers: no folder gets that name.
 - `ChatClaude.tools` is the whole of what she may run, so it must hold every command `ChatPlace.answering` names. `session new` stays out:
   its `--command` runs any program, while `folder session` opens a plain shell.
+- She resumes one Claude Code session per chat and gets only the messages since her last answer. A notice of the app has the author `app`,
+  so it reaches her too. When Claude Code has lost the session, the new one gets the last messages of the chat (`Chats.earlier`).
 - `chat.send` never starts her, or two agents could answer each other for ever. Only the user's own message,
   typed in the app, does.
 - `ChatAgents` types a task only into a session that a task opened, and only while Claude Code there is idle: the Return

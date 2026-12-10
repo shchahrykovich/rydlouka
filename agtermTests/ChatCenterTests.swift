@@ -56,7 +56,21 @@ final class ChatCenterTests: ChatTestCase {
             try await wait("the answer to \(text)") { try messages(number).count == count && chats.activity[number] == nil }
         }
         XCTAssertEqual(stand.sessions, [nil, "old", nil, "new"])
+        XCTAssertEqual(stand.prompts[1], "two")
+        let again = stand.prompts[2]
+        XCTAssertTrue(again.contains("[You] one\n\n[Rydlouka] ok"), again)
+        XCTAssertTrue(again.hasSuffix("\n\n[You] two"), again)
+        XCTAssertEqual(again.components(separatedBy: "[You] two").count, 2, "once, as a new message")
+        XCTAssertEqual(stand.prompts[3], "three")
         XCTAssertEqual(try messages(number).suffix(3), ["Rydlouka: again", "You: three", "Rydlouka: Claude Code could not answer: limit reached"])
+    }
+
+    func testRydloukaReadsWhatTheAppWroteInHerName() async throws {
+        let number = try channel()
+        try await center.say("@docs", in: number)
+        try await center.say("what went wrong?", in: number)
+        try await wait("the question") { stand.prompts.count == 1 }
+        XCTAssertEqual(stand.prompts, ["[You] @docs\n\n[App] Write the task after the name.\n\n[You] what went wrong?"])
     }
 
     // MARK: - Tasks

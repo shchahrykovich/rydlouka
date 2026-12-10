@@ -2625,7 +2625,7 @@ the chat is removed. Chat 1 is the common one: it always exists and has no works
 - `agtermctl chat remove NUMBER` - delete a channel with its messages, at once and for good.
 
 JSON: `result.chats` holds `number`, `name`, and when set `workspace`, `workspaceName`, `window` and `unread`.
-`result.chatMessages` holds `id`, `at` (Unix time), `author` (`user`, `assistant` or `agent`), `name`, `text`, and when set
+`result.chatMessages` holds `id`, `at` (Unix time), `author` (`user`, `assistant`, `agent`, or `app` for a notice of the app), `name`, `text`, and when set
 `session` and `note`. New messages are [`chat` events](#events).
 
 Both families work on this Mac only. A window of another Mac or of an agterm-server host has no folders and channels,
