@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.4.0 - 2026-12-10
+
+### New Features
+
+- **Markdown in chats.** Messages of Rydlouka, agents, automations and scripts are shown with their headings, tables, lists, quotes, code and links. Your own messages stay as you typed them
+- **Automations in every channel.** Type `@` in the channel of a workspace to name an automation, not only in # general at the top of the sidebar. It answers in the channel where you named it
+- **Pipes as files.** The folder view shows a named pipe, such as the `.env` that 1Password puts in a project. It waits while 1Password asks you, and reads the pipe only when you click it
+
+### Improved
+
+- a long list of names after `@` scrolls
+
+### Bug Fixes
+
+- a message that an automation sends to a chat has the name and icon of the automation, not "Script"
+
 ## v1.3.1 - 2026-12-10
 
 ### New Features
