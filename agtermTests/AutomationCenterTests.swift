@@ -168,7 +168,7 @@ final class AutomationCenterTests: ChatTestCase {
         XCTAssertThrowsError(try actions.openTerminal("lost")) { XCTAssertTrue($0.localizedDescription.contains("is gone")) }
     }
 
-    // MARK: - Questions in the common chat
+    // MARK: - Questions in the chats
 
     private func know(_ nodes: [AutomationNode], _ runs: [AutomationRun] = []) {
         let snapshot = Fixture.snapshot(nodes, runs: runs)
@@ -201,13 +201,45 @@ final class AutomationCenterTests: ChatTestCase {
         XCTAssertEqual(stand.automations.map(\.?.name), ["deps", "backup"])
     }
 
-    func testAChannelOfAWorkspaceKnowsNoAutomations() async throws {
+    func testAnAutomationAnswersInTheChannelWhereItIsNamed() async throws {
         know([Fixture.node("deps")])
         let number = try channel()
-        try await center.say("@deps hello", in: number)
-        try await wait("Rydlouka") { try messages(number).count == 2 }
-        XCTAssertEqual(stand.automations.count, 1)
-        XCTAssertNil(stand.automations[0])
+        stand.reply(.success(.init(text: "All green.", session: "s")))
+        try await center.say("run @deps now", in: number)
+        try await wait("the answer") { try messages(number).count == 2 }
+        XCTAssertEqual(try messages(number).last, "deps: All green.")
+        XCTAssertEqual(stand.automations.map(\.?.name), ["deps"])
+        XCTAssertEqual(stand.places.map(\.chat), [number])
+        XCTAssertEqual(try messages(ChatChannel.commonNumber), [])
+    }
+
+    func testAFolderAndAnAutomationOfOneMessageBothGetIt() async throws {
+        know([Fixture.node("deps")])
+        let number = try channel()
+        try await center.say("@docs @deps look at this", in: number)
+        try await wait("the answer") { try messages(number).contains("deps: ok") }
+        XCTAssertEqual(try chats.read(number, after: 0, limit: 9).first?.note, "Opened a session in docs")
+    }
+
+    func testAFolderKeepsItsNameFromAnAutomation() throws {
+        know([Fixture.node("docs"), Fixture.node("deps")])
+        let number = try channel()
+        XCTAssertEqual(center.automations(of: try XCTUnwrap(chats.channel(number))).map(\.id), ["deps"])
+        XCTAssertEqual(center.automations(of: try XCTUnwrap(chats.channel(ChatChannel.commonNumber))).map(\.id), ["docs", "deps"])
+    }
+
+    func testStopLeavesTheQuestionsOfOtherChats() async throws {
+        know([Fixture.node("deps"), Fixture.node("backup")])
+        let number = try channel()
+        stand.close()
+        try await center.say("@deps @backup one", in: ChatChannel.commonNumber)
+        try await center.say("@deps @backup two", in: number)
+        try await wait("a question in each") { stand.automations.count == 2 }
+        center.stop(number)
+        stand.open()
+        try await wait("the common chat") { try messages(ChatChannel.commonNumber).count == 3 }
+        try await wait("the end") { center.answering.isEmpty }
+        XCTAssertEqual(stand.automations.count, 3)
     }
 
     func testAskInChatPutsTheNameInTheField() {

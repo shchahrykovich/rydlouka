@@ -43,7 +43,7 @@ final class FolderBrowser {
         Task { await refresh() }
     }
 
-    /// Chooses a file, or opens a folder, and opens the tree down to it.
+    /// Chooses a file, or opens a folder, and opens the tree down to it. A pipe is read each time it is chosen.
     func show(_ path: String) {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { return }
@@ -53,6 +53,8 @@ final class FolderBrowser {
         } else if selected != path {
             selected = path
             stamps[path] = Self.stamp(path)
+        } else if PipeFile.isPipe(path) {
+            revision += 1
         }
         arrange()
         Task { await refresh() }
@@ -102,6 +104,8 @@ final class FolderBrowser {
     nonisolated private static func stamp(_ path: String) -> BoundedFile.FileStamp? {
         var info = Darwin.stat()
         guard stat(path, &info) == 0 else { return nil }
+        // reading a pipe changes it, and can make its program ask the user again
+        if info.st_mode & S_IFMT == S_IFIFO { return BoundedFile.FileStamp(device: 0, inode: 0, size: 0, modifiedSeconds: 0, modifiedNanoseconds: 0) }
         return BoundedFile.FileStamp(device: UInt64(truncatingIfNeeded: info.st_dev), inode: info.st_ino, size: Int(info.st_size),
                                      modifiedSeconds: info.st_mtimespec.tv_sec, modifiedNanoseconds: info.st_mtimespec.tv_nsec)
     }

@@ -71,7 +71,7 @@ public struct ChatMessage: Equatable, Identifiable, Sendable {
 public enum ChatChoice: Equatable, Identifiable, Sendable {
     case assistant
     case folder(WorkspaceFolder)
-    /// A job that answers for itself, in the common chat.
+    /// A job that answers for itself.
     case automation(AutomationNode)
     case addFolder
 

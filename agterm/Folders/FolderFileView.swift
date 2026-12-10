@@ -9,21 +9,40 @@ enum FolderDocument: Equatable, Sendable {
     /// An HTML file with the styles and pictures beside it.
     case file
     case pdf(Data)
+    /// A pipe whose program has not written yet.
+    case waiting
     case failure(String)
 
     enum Script: Sendable { case none, markdown, text }
 
     static func load(_ path: String) async -> FolderDocument {
         let assets = MarkdownAssets.shared
-        return await Task.detached(priority: .userInitiated) { read(path, assets: assets) }.value
+        guard PipeFile.isPipe(path) else {
+            return await Task.detached(priority: .userInitiated) { read(path, assets: assets) }.value
+        }
+        switch await PipeFile.load(path: path, maxBytes: TextPage.maxBytes) {
+        case .failure(let failure): return .failure(failure.description)
+        case .success(let data): return await Task.detached(priority: .userInitiated) { piped(data, from: path, assets: assets) }.value
+        }
+    }
+
+    private static func piped(_ data: Data, from path: String, assets: MarkdownAssets) -> FolderDocument {
+        FolderListing.kind(ofFile: path) == .markdown ? MarkdownProbe.probe(data, path: path).page { markdown($0, assets) }
+            : TextProbe.text(data, path: path).page { text($0, of: path, assets) }
+    }
+
+    private static func markdown(_ file: MarkdownProbe, _ assets: MarkdownAssets) -> FolderDocument {
+        .page(html: MarkdownPage.html(markdown: file.markdown, images: file.images, style: assets.style, links: true), script: .markdown)
+    }
+
+    private static func text(_ text: String, of path: String, _ assets: MarkdownAssets) -> FolderDocument {
+        .page(html: TextPage.html(text: text, language: TextPage.language(forFile: path), line: nil, style: assets.textStyle, bare: true), script: .text)
     }
 
     private static func read(_ path: String, assets: MarkdownAssets) -> FolderDocument {
         switch FolderListing.kind(ofFile: path) {
         case .markdown:
-            return MarkdownProbe.load(path: path).page { file in
-                .page(html: MarkdownPage.html(markdown: file.markdown, images: file.images, style: assets.style, links: true), script: .markdown)
-            }
+            return MarkdownProbe.load(path: path).page { markdown($0, assets) }
         case .page:
             return DocumentProbe.load(path: path).page { _ in .file }
         case .picture:
@@ -35,10 +54,7 @@ enum FolderDocument: Equatable, Sendable {
         case .pdf:
             return PdfPage.read(path: path).page { .pdf($0) }
         case .text:
-            return TextProbe.load(path: path).page { text in
-                .page(html: TextPage.html(text: text, language: TextPage.language(forFile: path), line: nil, style: assets.textStyle, bare: true),
-                      script: .text)
-            }
+            return TextProbe.load(path: path).page { text($0, of: path, assets) }
         }
     }
 }
@@ -75,20 +91,28 @@ struct FolderFileView: View {
     var body: some View {
         ZStack {
             if let shown {
-                if case .failure(let message) = shown.document {
-                    Text(message).opacity(0.6).multilineTextAlignment(.center).textSelection(.enabled).padding(24)
-                } else {
+                switch shown.document {
+                case .waiting:
+                    note("Waiting for the program behind this pipe. It may ask you first.\n\(shown.file)")
+                case .failure(let message):
+                    note(message)
+                case .page, .file, .pdf:
                     FolderWebView(shown: shown, root: root, theme: theme, onShow: onShow, onClose: onClose)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: Version(file: file, revision: revision)) {
+            if PipeFile.isPipe(file) { shown = Shown(file: file, revision: revision, document: .waiting) }
             let document = await FolderDocument.load(file)
             guard !Task.isCancelled else { return }
             shown = Shown(file: file, revision: revision, document: document)
         }
         .accessibilityIdentifier("folder-file")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).opacity(0.6).multilineTextAlignment(.center).textSelection(.enabled).padding(24)
     }
 }
 
@@ -164,7 +188,7 @@ private struct FolderWebView: NSViewRepresentable {
             view.appearance = NSAppearance(named: theme.dark ? .darkAqua : .aqua)
             view.underPageBackgroundColor = NSColor(agtermHex: theme.background)
             switch shown.document {
-            case .failure:
+            case .waiting, .failure:
                 break
             case .page(let html, let script):
                 add(theme.script(themed: true), .atDocumentStart)

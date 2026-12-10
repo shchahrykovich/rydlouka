@@ -9,11 +9,14 @@ struct MarkdownProbe: Sendable {
 
     static func load(path: String) -> Result<MarkdownProbe, MarkdownFile.Failure> {
         let read = BoundedFile.read(path: path, maxBytes: MarkdownPage.maxBytes).mapError { MarkdownFile.Failure($0, path: path) }
-        return read.flatMap { data in
-            guard let markdown = String(data: data, encoding: .utf8) else { return .failure(.notText(path)) }
-            let folder = URL(fileURLWithPath: path).deletingLastPathComponent().path
-            return .success(MarkdownProbe(markdown: markdown, images: embed(MarkdownPage.imageReferences(in: markdown, folder: folder))))
-        }
+        return read.flatMap { probe($0, path: path) }
+    }
+
+    /// probe takes bytes already in hand; `path` names them and says where their pictures are.
+    static func probe(_ data: Data, path: String) -> Result<MarkdownProbe, MarkdownFile.Failure> {
+        guard let markdown = String(data: data, encoding: .utf8) else { return .failure(.notText(path)) }
+        let folder = URL(fileURLWithPath: path).deletingLastPathComponent().path
+        return .success(MarkdownProbe(markdown: markdown, images: embed(MarkdownPage.imageReferences(in: markdown, folder: folder))))
     }
 
     private static func embed(_ references: [MarkdownPage.Image]) -> MarkdownPage.Embedded {
