@@ -23,9 +23,17 @@ private func caller(_ environment: [String: String] = ProcessInfo.processInfo.en
     environment["AGTERM_SESSION_ID"]?.nonBlank
 }
 
+extension ControlArgs {
+    /// Says where the command was run.
+    mutating func sign(_ environment: [String: String] = ProcessInfo.processInfo.environment) {
+        session = caller(environment)
+        job = environment[AutomationPlace.jobVariable]?.nonBlank
+    }
+}
+
 private func arguments(_ options: ClientOptions, workspace: String? = nil) -> ControlArgs {
     var args = options.withWindow(ControlArgs(workspace: workspace)) ?? ControlArgs()
-    args.session = caller()
+    args.sign()
     return args
 }
 
@@ -149,7 +157,7 @@ struct ChatCommands: ParsableCommand {
         commandName: "chat",
         abstract: "Chats with the user: the common one and the channels of workspaces.",
         discussion: "Every chat has a number that never changes; 1 is the common chat. A message from a session appears "
-            + "under the name of its folder, or of the session.",
+            + "under the name of its folder, or of the session, and one from a run under the name of the automation.",
         subcommands: [List.self, Send.self, Read.self, New.self, Show.self, Rename.self, Remove.self, Waits.self]
     )
 

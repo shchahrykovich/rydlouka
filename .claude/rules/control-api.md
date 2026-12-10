@@ -374,7 +374,7 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - A chat is addressed by its number and never by its name, which two workspaces can share. `ChatStore` (`<stateDir>/chats.sqlite`)
   never gives a number out again. Chat 1 is the common one.
 - `ChatScope.session` is the caller's `AGTERM_SESSION_ID`, sent by the CLI. It names the author and puts its workspace first;
-  it is no proof of who wrote.
+  it is no proof of who wrote. A run has no session: `ChatScope.job`, its `RYDLOUKA_JOB_ID`, names the author when that automation exists.
 - The assistant of the chats is Rydlouka (`ForkBranding.assistantName`), one `claude -p` per answer. `@rydlouka` is hers: no folder gets that name.
 - `ChatClaude.tools` is the whole of what she may run, so it must hold every command `ChatPlace.answering` names. `session new` stays out:
   its `--command` runs any program, while `folder session` opens a plain shell.

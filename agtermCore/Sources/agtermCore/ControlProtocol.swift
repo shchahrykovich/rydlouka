@@ -618,6 +618,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first
     /// place where a folder or a workspace is looked for.
     public var session: String?
+    /// job is the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session.
+    public var job: String?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,

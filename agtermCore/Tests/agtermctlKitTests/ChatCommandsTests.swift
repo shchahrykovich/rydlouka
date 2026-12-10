@@ -48,6 +48,15 @@ struct ChatCommandsTests {
         #expect(throws: (any Error).self) { try request("chat", "send", "text") }
     }
 
+    @Test func aCommandSaysWhichSessionOrJobItRunsIn() {
+        func signed(_ environment: [String: String]) -> ControlArgs {
+            args { $0.sign(environment) }
+        }
+        #expect(signed(["RYDLOUKA_JOB_ID": "daily-deal-check"]) == args { $0.job = "daily-deal-check" })
+        #expect(signed(["AGTERM_SESSION_ID": "s1"]) == args { $0.session = "s1" })
+        #expect(signed(["RYDLOUKA_JOB_ID": " ", "AGTERM_SESSION_ID": ""]) == ControlArgs())
+    }
+
     @Test func theHookNamesTheSessionAndWhatItAsks() {
         func command(_ payload: String, session: String? = "s1") -> ControlRequest? {
             ChatCommands.Waits.request(payload: Data(payload.utf8), environment: session.map { ["AGTERM_SESSION_ID": $0] } ?? [:])

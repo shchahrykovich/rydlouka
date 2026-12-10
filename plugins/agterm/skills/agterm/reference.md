@@ -2613,7 +2613,8 @@ then too. A run that the Mac slept through is made up once. A job that is still 
 - `agtermctl automation secret set NAME [--description TEXT] [--keep-value]` / `secret list` / `secret remove NAME` - values live in the login
   keychain. The value is typed or comes from the standard input. Nothing prints it, and a log has `<secret NAME>` in its place. A job reads
   a secret only after the user clicked Allow… in Automations, Jobs; another task, folder or variable asks again.
-- Inside a run, where `RYDLOUKA_RUN_ID` is set: `agtermctl automation message TEXT` posts in the common chat, at most 3 for one run, and
+- Inside a run, where `RYDLOUKA_RUN_ID` is set: `agtermctl automation message TEXT` posts in the common chat, at most 3 for one run,
+  `agtermctl chat send NUMBER TEXT` writes in a channel, both under the name of the automation, and
   `agtermctl automation report success|error [NOTE]` sets the result, whatever the exit code is.
 
 JSON: `result.automation` holds what the command answers. `jobs` have `job` (what `--file` takes), `words`, and when set `nextRun`,
@@ -2659,9 +2660,9 @@ the chat is removed. Chat 1 is the common one: it always exists and has no works
 
 - `agtermctl chat list [--window W]` - every chat with its number, its workspace and the count of unread messages.
 - `agtermctl chat send NUMBER TEXT` - write a message. `-` reads it from the standard input. Its Markdown is drawn: headings,
-  lists, tables, quotes, code and links. It appears under the name
-  of the calling session's folder, or of the session, or as `Script` outside agterm. Rydlouka, the assistant of the
-  chats, does not answer it.
+  lists, tables, quotes, code and links. It appears under the name of the calling session's folder, or of the session, inside a
+  run of an automation under the automation's name, or as `Script` outside agterm. Rydlouka, the assistant of the chats, does not
+  answer it.
 - `agtermctl chat read NUMBER [--limit N] [--after ID]` - the newest messages, oldest first, 50 without `--limit` and
   500 at most. `--after` gives only those after a message id.
 - `agtermctl chat new [NAME] [--workspace W]` - make a channel. A name the workspace already has returns that channel;

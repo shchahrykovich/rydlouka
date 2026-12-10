@@ -48,6 +48,11 @@ struct ControlDispatcherChatTests {
         ])
     }
 
+    @Test func theJobOfARunReachesTheAction() async {
+        _ = await dispatch(.chatSend) { $0.chat = 3; $0.text = "done"; $0.session = nil; $0.job = " nightly " }
+        #expect(actions.calls == [.chat(.send(3, text: "done"), ChatScope(workspace: "w", window: "win", job: "nightly"))])
+    }
+
     @Test func incompleteRequestsAreRefusedBeforeAnyAction() async {
         #expect(await dispatch(.folderAdd) { $0.path = "app" }?.error == "folder.add requires an absolute path")
         #expect(await dispatch(.folderShow)?.error == "folder.show requires a folder name or id")

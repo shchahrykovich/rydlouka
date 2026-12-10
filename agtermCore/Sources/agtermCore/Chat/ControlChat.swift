@@ -77,11 +77,14 @@ public struct ChatScope: Equatable, Sendable {
     public let window: String?
     /// The session the command was run in: its workspace comes before the active one.
     public let session: String?
+    /// The automation whose run gave the command.
+    public let job: String?
 
-    public init(workspace: String? = nil, window: String? = nil, session: String? = nil) {
+    public init(workspace: String? = nil, window: String? = nil, session: String? = nil, job: String? = nil) {
         self.workspace = workspace
         self.window = window
         self.session = session
+        self.job = job
     }
 }
 
@@ -181,6 +184,7 @@ extension ControlDispatcher {
     }
 
     private static func scope(_ args: ControlArgs?) -> ChatScope {
-        ChatScope(workspace: args?.workspace?.trimmedOrNil, window: args?.window?.trimmedOrNil, session: args?.session?.trimmedOrNil)
+        ChatScope(workspace: args?.workspace?.trimmedOrNil, window: args?.window?.trimmedOrNil, session: args?.session?.trimmedOrNil,
+                  job: args?.job?.trimmedOrNil)
     }
 }

@@ -84,7 +84,7 @@ private struct ChatMessages: View {
                 }
                 if messages.isEmpty, chats.loaded[channel.number] != nil { introduction }
                 ForEach(messages) { message in
-                    ChatMessageRow(message: message, folders: names, chromeText: chromeText, openSession: opener(message.session))
+                    ChatMessageRow(message: message, folders: names, isAutomation: center.isAutomation(message), chromeText: chromeText, openSession: opener(message.session))
                 }
                 ForEach(waits, id: \.session) { item in
                     ChatWaitRow(name: name(of: item.session), command: item.wait.command, since: item.wait.since, chromeText: chromeText,
@@ -134,12 +134,13 @@ private struct ChatMessages: View {
 private struct ChatMessageRow: View {
     let message: ChatMessage
     let folders: [String]
+    let isAutomation: Bool
     let chromeText: Color
     let openSession: (() -> Void)?
 
     var body: some View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
-                isAutomation: message.author == .agent && message.session == nil && folders.contains(message.name)) {
+                isAutomation: isAutomation) {
             if message.author != .user { note }
             Group {
                 if message.author == .user { ChatText(text: typed) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }

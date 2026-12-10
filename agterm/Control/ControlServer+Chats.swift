@@ -153,10 +153,12 @@ extension ControlServer {
                                unread: actions.chats?.unread[channel.number])
     }
 
-    /// Who writes: the agent of a folder goes by the folder's name, any other session by its own.
+    /// Who writes: the agent of a folder goes by the folder's name, any other session by its own, and a run by the name of its automation.
     private func author(_ scope: ChatScope) -> (name: String, session: UUID?) {
         guard let id = scope.session.flatMap(UUID.init(uuidString:)), let store = library.store(forSession: id),
-              let session = store.session(withID: id) else { return ("Script", nil) }
+              let session = store.session(withID: id) else {
+            return (actions.chatCenter?.automation(scope.job)?.id ?? "Script", nil)
+        }
         return (store.folder(ofSession: id)?.name ?? session.displayName, id)
     }
 

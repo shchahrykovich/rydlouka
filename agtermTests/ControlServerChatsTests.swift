@@ -105,6 +105,18 @@ final class ControlServerChatsTests: ChatTestCase {
         XCTAssertEqual(gone.error, "there is no chat 99")
     }
 
+    func testAnAutomationWritesInAChannelUnderItsOwnName() async throws {
+        center.automations = { AutomationFixture.snapshot([AutomationFixture.node("nightly")]) }
+        let number = try channel()
+        let sent = await send(.chatSend) { $0.chat = number; $0.text = "done"; $0.job = "nightly" }
+        XCTAssertEqual(sent.result?.chatMessages?.first?.name, "nightly")
+        _ = await send(.chatSend) { $0.chat = number; $0.text = "hello"; $0.job = "unknown" }
+        XCTAssertEqual(try messages(number), ["nightly: done", "Script: hello"])
+
+        let written = try chats.read(number, after: 0, limit: 10)
+        XCTAssertEqual(written.map(center.isAutomation), [true, false])
+    }
+
     func testAChannelIsMadeShownRenamedAndRemoved() async throws {
         let made = await send(.chatNew) { $0.workspace = self.work.uuidString }
         let number = try XCTUnwrap(made.result?.chats?.first?.number)

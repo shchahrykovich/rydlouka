@@ -98,6 +98,13 @@ final class ChatCenter {
 
     // MARK: - Writing
 
+    func automation(_ name: String?) -> AutomationNode? { automations()?.jobs.first { $0.id == name } }
+
+    /// An automation writes without a session, in every chat.
+    func isAutomation(_ message: ChatMessage) -> Bool {
+        message.author == .agent && message.session == nil && automation(message.name) != nil
+    }
+
     /// Posts what the user wrote. The folders it names get it as a task, and the automations it names answer it; without one, or when it
     /// names her, Rydlouka answers.
     func say(_ text: String, in number: Int) async throws {
