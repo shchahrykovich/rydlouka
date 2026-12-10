@@ -8,6 +8,7 @@
   const target = Number(source.dataset.line);
   const log = source.dataset.log !== undefined;
   const jsonl = source.dataset.jsonl !== undefined;
+  const bare = source.dataset.bare !== undefined;
   // a laid-out JSON Lines page: each file line's first shown line, then the shown line count
   const records = source.dataset.records ? source.dataset.records.split(',').map(Number) : null;
   source.remove();
@@ -53,6 +54,7 @@
   const bar = document.createElement('div');
   bar.className = 'agterm-bar';
   document.body.prepend(bar);
+  document.body.classList.toggle('agterm-bare', bare);
   const finder = startSearch();
 
   let wrapped = source.dataset.wrap !== undefined;
@@ -124,7 +126,7 @@
   const wrapper = startWrap();
   const expander = !log && jsonl ? startExpand() : null;
   finder.start();
-  window.addEventListener('keydown', keys);
+  if (!bare) window.addEventListener('keydown', keys);
   window.addEventListener('resize', () => {
     if (!wrapped) return;
     lineRows = null;

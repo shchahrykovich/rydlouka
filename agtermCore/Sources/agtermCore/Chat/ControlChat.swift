@@ -1,0 +1,177 @@
+import Foundation
+
+/// A folder of a workspace, in `tree` and in the reply of `folder.*`.
+public struct ControlFolderNode: Codable, Sendable, Equatable {
+    public var id: String
+    /// name is what `@name` in a chat and the `folder.*` commands take.
+    public var name: String
+    public var path: String
+    public var collapsed: Bool?
+    /// The workspace and the window, omitted in `tree`, where the node sits in its workspace.
+    public var workspace: String?
+    public var workspaceName: String?
+    public var window: String?
+    /// sessions are the ids of the sessions listed under the folder.
+    public var sessions: [String]
+
+    @MainActor public init(_ folder: WorkspaceFolder, in workspace: Workspace, window: String? = nil) {
+        id = folder.id.uuidString
+        name = folder.name
+        path = folder.path
+        collapsed = folder.isExpanded ? nil : true
+        sessions = workspace.sessions(inFolder: folder.id).map(\.id.uuidString)
+        guard let window else { return }
+        self.window = window
+        self.workspace = workspace.id.uuidString
+        workspaceName = workspace.name
+    }
+}
+
+/// A chat in the reply of `chat.list` and of the commands that change one.
+public struct ControlChatNode: Codable, Sendable, Equatable {
+    /// number is how every `chat.*` command addresses the chat.
+    public var number: Int
+    public var name: String
+    /// The workspace of a channel; omitted for the common chat.
+    public var workspace: String?
+    public var workspaceName: String?
+    /// The window that has the workspace open, omitted when none has.
+    public var window: String?
+    /// unread is how many messages came since the user looked at the chat; omitted at none.
+    public var unread: Int?
+
+    public init(_ channel: ChatChannel, workspaceName: String? = nil, window: String? = nil, unread: Int? = nil) {
+        number = channel.number
+        name = channel.name
+        workspace = channel.workspace?.uuidString
+        self.workspaceName = workspaceName
+        self.window = window
+        self.unread = unread
+    }
+}
+
+public struct ControlChatMessage: Codable, Sendable, Equatable {
+    public var id: Int
+    public var at: TimeInterval
+    /// author is `user`, `assistant` (Rydlouka) or `agent`.
+    public var author: String
+    public var name: String
+    public var session: String?
+    public var text: String
+    public var note: String?
+
+    public init(_ message: ChatMessage) {
+        id = message.id
+        at = message.at.timeIntervalSince1970
+        author = message.author.rawValue
+        name = message.name
+        session = message.session?.uuidString
+        text = message.text
+        note = message.note
+    }
+}
+
+/// Where a `folder.*` or `chat.*` command looks when a name alone does not say it.
+public struct ChatScope: Equatable, Sendable {
+    public let workspace: String?
+    public let window: String?
+    /// The session the command was run in: its workspace comes before the active one.
+    public let session: String?
+
+    public init(workspace: String? = nil, window: String? = nil, session: String? = nil) {
+        self.workspace = workspace
+        self.window = window
+        self.session = session
+    }
+}
+
+public enum FolderCommand: Equatable, Sendable {
+    case add(path: String)
+    case remove(String)
+    case list
+    /// file is a path inside the folder.
+    case show(String, file: String?)
+    /// chat is where the agent answers.
+    case task(String, text: String, chat: Int?)
+}
+
+public enum ChatCommand: Equatable, Sendable {
+    case list
+    /// Without a name: `general` when the workspace has no channel yet.
+    case new(name: String?)
+    case send(Int, text: String)
+    case read(Int, after: Int, limit: Int)
+    case show(Int)
+    case rename(Int, name: String)
+    case remove(Int)
+    /// The agent of the calling session waits for an answer to `command` in its terminal; nil when it works again.
+    case waits(command: String?)
+
+    public static let defaultReadLimit = 50
+    public static let maxReadLimit = 500
+}
+
+extension ControlDispatcher {
+    func dispatchFolderCommand(_ request: ControlRequest) async -> ControlResponse {
+        let args = request.args
+        let target = request.target?.trimmedOrNil
+        let command: FolderCommand
+        switch request.cmd {
+        case .folderAdd:
+            guard let path = args?.path?.trimmedOrNil, path.hasPrefix("/") || path.hasPrefix("~") else {
+                return ControlResponse(ok: false, error: "folder.add requires an absolute path")
+            }
+            command = .add(path: path)
+        case .folderList:
+            command = .list
+        default:
+            guard let target else { return ControlResponse(ok: false, error: "\(request.cmd.rawValue) requires a folder name or id") }
+            switch request.cmd {
+            case .folderRemove: command = .remove(target)
+            case .folderShow: command = .show(target, file: args?.path?.trimmedOrNil)
+            default:
+                guard let text = args?.text?.trimmedOrNil else { return ControlResponse(ok: false, error: "folder.task requires a task") }
+                command = .task(target, text: text, chat: args?.chat)
+            }
+        }
+        return await actions.perform(command, in: Self.scope(args))
+    }
+
+    func dispatchChatCommand(_ request: ControlRequest) async -> ControlResponse {
+        let args = request.args
+        let name = request.cmd.rawValue
+        switch request.cmd {
+        case .chatList: return await actions.perform(ChatCommand.list, in: Self.scope(args))
+        case .chatNew: return await actions.perform(.new(name: args?.name?.trimmedOrNil), in: Self.scope(args))
+        case .chatWaits:
+            guard args?.session?.trimmedOrNil != nil else { return ControlResponse(ok: false, error: "chat.waits requires a session") }
+            return await actions.perform(.waits(command: args?.command?.trimmedOrNil), in: Self.scope(args))
+        default: break
+        }
+        guard let number = args?.chat else { return ControlResponse(ok: false, error: "\(name) requires a chat number, see chat.list") }
+        let command: ChatCommand
+        switch request.cmd {
+        case .chatSend:
+            guard let text = args?.text?.trimmedOrNil else { return ControlResponse(ok: false, error: "chat.send requires a text") }
+            command = .send(number, text: text)
+        case .chatRead:
+            let after = args?.after.map { Int($0) } ?? 0
+            guard let after, after >= 0 else { return ControlResponse(ok: false, error: "chat.read --after takes a message id") }
+            let limit = args?.limit ?? ChatCommand.defaultReadLimit
+            guard (1...ChatCommand.maxReadLimit).contains(limit) else {
+                return ControlResponse(ok: false, error: "chat.read --limit takes 1 to \(ChatCommand.maxReadLimit)")
+            }
+            command = .read(number, after: after, limit: limit)
+        case .chatRename:
+            guard let newName = args?.name?.trimmedOrNil else { return ControlResponse(ok: false, error: "chat.rename requires a name") }
+            command = .rename(number, name: newName)
+        case .chatRemove: command = .remove(number)
+        default: command = .show(number)
+        }
+        return await actions.perform(command, in: Self.scope(args))
+    }
+
+    private static func scope(_ args: ControlArgs?) -> ChatScope {
+        ChatScope(workspace: args?.workspace?.trimmedOrNil, window: args?.window?.trimmedOrNil, session: args?.session?.trimmedOrNil)
+    }
+}

@@ -18,6 +18,8 @@ body { padding-top: 35px; }
   background: var(--agterm-background, Canvas); border-bottom: 1px solid var(--rule);
   white-space: nowrap; overflow: hidden;
 }
+.agterm-bare { padding-top: 0; }
+.agterm-bare .agterm-bar { display: none; }
 /* one line at any width: a wrapping bar changes the page height as it scrolls sideways, which moves the view */
 .agterm-search { display: flex; gap: 8px; align-items: center; }
 /* the note is a bar item of its own and shrinks faster than the search box, which keeps room for its controls */

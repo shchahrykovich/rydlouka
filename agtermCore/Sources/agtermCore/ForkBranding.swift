@@ -8,6 +8,8 @@ public enum ForkBranding {
     public static let cliName = "rydloukactl"
     /// The installed skill's directory and `name:`. A separately installed agterm.app keeps its own `agterm` skill.
     public static let skillName = "rydlouka"
+    /// Who answers in the chats; `@rydlouka` calls her.
+    public static let assistantName = "Rydlouka"
     public static let termProgram = "rydlouka"
 
     /// The session identities also exported as `RYDLOUKA_*`. Variables only the CLI or the app reads

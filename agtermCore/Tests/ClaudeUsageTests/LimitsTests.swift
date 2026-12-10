@@ -212,8 +212,8 @@ struct ConfigurationTests {
         #expect(books.launchCommand == "env CLAUDE_CONFIG_DIR=/b claude")
         #expect(ClaudeConfiguration.standard.launchCommand == "env -u CLAUDE_CONFIG_DIR claude")
         #expect(ClaudeConfiguration.standard.resumeCommand("a-1") == "env -u CLAUDE_CONFIG_DIR claude --resume a-1")
-        #expect(ClaudeConfiguration.terminalCommand("env 'a b'", shell: "/bin/zsh") == #"/bin/zsh +m -lic 'exec env '\''a b'\'''"#)
-        #expect(ClaudeConfiguration.terminalCommand("env", shell: "/opt/fish") == "/opt/fish -lic 'exec env'")
+        #expect(ClaudeConfiguration.terminalCommand("env 'a b'", in: "/w", shell: "/bin/zsh").hasPrefix("/bin/zsh +m -lic 'exec /bin/sh -c "))
+        #expect(ClaudeConfiguration.terminalCommand("env", in: "/w", shell: "/opt/fish") == #"/opt/fish -lic 'exec /bin/sh -c '\''cd /w && exec env'\'''"#)
         #expect(ClaudeConfigurations.suggestedFolder(for: "Мои Книги 2") == "~/.claude-moi-knigi-2")
         #expect(ClaudeConfigurations.suggestedFolder(for: "!") == "~/.claude-configuration")
     }

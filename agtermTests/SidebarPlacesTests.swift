@@ -1,0 +1,205 @@
+import AppKit
+import XCTest
+@testable import agterm
+import agtermCore
+
+@MainActor
+final class SidebarPlacesTests: ChatTestCase {
+    private var window: NSWindow!
+    private var outline: RecordingOutlineView!
+    private var coordinator: WorkspaceSidebar.Coordinator!
+
+    override func tearDown() async throws {
+        window?.orderOut(nil)
+        (window, outline, coordinator) = (nil, nil, nil)
+        try await super.tearDown()
+    }
+
+    func testChannelsAndFoldersComeBeforeTheSessions() throws {
+        let number = try channel()
+        let loose = try session(), inside = try session(in: docs)
+        buildSidebar()
+
+        XCTAssertEqual(try node(work).children.map(\.kind), [.channel, .folder, .folder, .session])
+        XCTAssertEqual(try node(work).children.last?.id, loose.id)
+        XCTAssertEqual(try node(docs.id).children.map(\.id), [inside.id])
+
+        coordinator.openPlace(try node(app.id))
+        XCTAssertEqual(store.shownFolderID, app.id)
+        XCTAssertEqual(coordinator.shownPlaceID, app.id)
+        coordinator.openPlace(try node(try XCTUnwrap(chats.channel(number)).id))
+        XCTAssertEqual(store.shownChat?.number, number)
+    }
+
+    func testOnlyWhatTheWindowShowsIsHighlighted() throws {
+        let number = try channel()
+        let shown = try session()
+        store.selectSession(shown.id)
+        buildSidebar()
+        coordinator.syncSelection()
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(shown.id)])
+
+        for view in WindowView.menuViews {
+            store.setWindowView(view)
+            coordinator.syncSelection()
+            XCTAssertTrue(outline.selectedRowIndexes.isEmpty, "\(view) is highlighted in the menu")
+        }
+        XCTAssertEqual(store.selectedSessionID, shown.id)
+
+        coordinator.openPlace(try node(try XCTUnwrap(chats.channel(number)).id))
+        coordinator.syncSelection()
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(try XCTUnwrap(chats.channel(number)).id)])
+
+        store.setWindowView(.usage)
+        coordinator.syncSelection()
+        outline.selectRowIndexes([try row(shown.id)], byExtendingSelection: false)
+        XCTAssertEqual(store.windowView, .terminal, "a click on the same session returns to it")
+    }
+
+    func testTheFlaggedListHasNoChannelsAndFolders() throws {
+        _ = try channel()
+        let flagged = try session(in: docs)
+        store.setFlag(true, forSession: flagged.id)
+        store.setSidebarMode(.flagged)
+        buildSidebar()
+        let kinds = (0..<outline.numberOfRows).compactMap { (outline.item(atRow: $0) as? SidebarNode)?.kind }
+        XCTAssertFalse(kinds.contains(.channel) || kinds.contains(.folder))
+        XCTAssertTrue(kinds.contains(.session))
+    }
+
+    func testTheFirstChannelIsMadeAtOnceAndTheNextOneIsNamed() throws {
+        buildSidebar()
+        coordinator.newChannel(in: work)
+        XCTAssertEqual(chats.channels(of: work).map(\.name), ["general"])
+        coordinator.reconcile()
+
+        coordinator.newChannel(in: work)
+        XCTAssertEqual(chats.channels(of: work).count, 1, "the second one waits for its name")
+        let unnamed = try XCTUnwrap(coordinator.unnamedChannel)
+        coordinator.nameChannel(unnamed.id, "Deploys")
+        XCTAssertEqual(chats.channels(of: work).map(\.name), ["general", "deploys"])
+        XCTAssertEqual(store.shownChat?.number, chats.channels(of: work).last?.number)
+    }
+
+    func testTheMenusOfferWhatEachPlaceCanDo() throws {
+        let number = try channel()
+        buildSidebar()
+        let folder = try XCTUnwrap(coordinator.menu(forRow: try row(docs.id)))
+        XCTAssertEqual(folder.items.map(\.title), ["New Session", "Reveal in Finder", "Copy Name", "", "Remove"])
+        let channel = try XCTUnwrap(coordinator.menu(forRow: try row(try XCTUnwrap(chats.channel(number)).id)))
+        XCTAssertEqual(channel.items.map(\.title), ["Rename", "Copy Name", "", "Delete Channel"])
+        let titles = try XCTUnwrap(coordinator.menu(forRow: try row(work))).items.map(\.title)
+        XCTAssertEqual(titles.firstIndex(of: "Add Folder…"), titles.firstIndex(of: "Open Directory…").map { $0 + 1 })
+
+        let new = try XCTUnwrap(folder.items.first)
+        coordinator.perform(new.action, with: new)
+        XCTAssertEqual(store.selectedSessionID.flatMap { store.folder(ofSession: $0)?.id }, docs.id)
+        let remove = try XCTUnwrap(folder.items.last)
+        coordinator.perform(remove.action, with: remove)
+        XCTAssertNil(store.folder(withID: docs.id))
+    }
+
+    func testAWorkspaceRowOffersItsButtonsOnHoverAndTheFolderOneAddsAFolder() throws {
+        buildSidebar()
+        let cell = try XCTUnwrap(outline.view(atColumn: 0, row: try row(work), makeIfNecessary: true) as? SidebarCellView)
+        let folder = try XCTUnwrap(cell.folderButton?.button), channel = try XCTUnwrap(cell.channelButton?.button), add = try XCTUnwrap(cell.addButton)
+        XCTAssertTrue(folder.isHidden && channel.isHidden)
+        let event = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+        cell.mouseEntered(with: event)
+        cell.layoutSubtreeIfNeeded()
+        XCTAssertFalse(folder.isHidden || channel.isHidden)
+        XCTAssertLessThan(channel.frame.midX, folder.frame.minX)
+        XCTAssertLessThan(folder.frame.midX, add.frame.minX)
+
+        let news = stateDir.appendingPathComponent("news").path
+        try FileManager.default.createDirectory(atPath: news, withIntermediateDirectories: true)
+        coordinator.chooseFolder = { _ in nil }
+        folder.performClick(nil)
+        XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.count, 2)
+        XCTAssertTrue(folder.isHidden, "the panel took the mouse")
+        coordinator.chooseFolder = { _ in news }
+        coordinator.folderButtonClicked(folder)
+        XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.map(\.name), ["app", "docs", "news"])
+        XCTAssertEqual(store.shownFolderID.flatMap { store.folder(withID: $0)?.folder.path }, news)
+    }
+
+    func testAFolderShowsItsFullPathOnHoverAlsoWhenItsNameIsCut() throws {
+        let long = stateDir.appendingPathComponent(String(repeating: "long", count: 30))
+        try FileManager.default.createDirectory(at: long, withIntermediateDirectories: true)
+        let cut = try store.addFolder(long.path, toWorkspace: work).get()
+        buildSidebar()
+        for folder in [docs!, cut] {
+            let cell = try XCTUnwrap(outline.view(atColumn: 0, row: try row(folder.id), makeIfNecessary: true) as? SidebarCellView)
+            cell.layoutSubtreeIfNeeded()
+            XCTAssertEqual([cell.toolTip, cell.textField?.toolTip, cell.imageView?.toolTip], [folder.path, folder.path, folder.path])
+        }
+    }
+
+    func testAFoldedFolderShowsThatASessionInItWaits() throws {
+        let inside = try session(in: docs)
+        store.setAgentIndicator(AgentIndicator(status: .blocked), forSession: inside.id)
+        buildSidebar()
+        outline.expandItem(try node(docs.id))
+        XCTAssertTrue(coordinator.foldedAttention(forFolder: docs.id).isEmpty)
+        outline.collapseItem(try node(docs.id))
+        XCTAssertEqual(coordinator.foldedAttention(forFolder: docs.id).map(\.indicator.status), [.blocked])
+    }
+
+    func testDropsKeepASessionInItsFolderOrTakeItOut() throws {
+        _ = try channel()
+        let first = try session(in: docs), second = try session(in: docs), loose = try session()
+        buildSidebar()
+
+        XCTAssertFalse(try drop(loose.id, onto: docs.id), "a folder takes no session of another place")
+        XCTAssertFalse(try drop(loose.id, onto: docs.id, childIndex: 0))
+        XCTAssertTrue(try drop(second.id, onto: docs.id, childIndex: 0))
+        XCTAssertEqual(store.folder(withID: docs.id)?.workspace.sessions(inFolder: docs.id).map(\.id), [second.id, first.id])
+
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(first.id, onto: work, childIndex: 0))
+        XCTAssertNil(store.folder(ofSession: first.id))
+        XCTAssertEqual(store.workspace(forSession: first.id)?.id, work)
+    }
+
+    private func session(in folder: WorkspaceFolder? = nil) throws -> Session {
+        try XCTUnwrap(store.addSession(toWorkspace: work, cwd: "/tmp", select: false, folderID: folder?.id))
+    }
+
+    private func drop(_ id: UUID, onto target: UUID, childIndex: Int = SidebarDrop.onItemIndex) throws -> Bool {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("agterm-places-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString(id.uuidString, forType: sessionPasteboardType)
+        let info = SidebarDrag(pasteboard, over: outline)
+        guard coordinator.outlineView(outline, validateDrop: info, proposedItem: try node(target), proposedChildIndex: childIndex) == .move
+        else { return false }
+        return coordinator.outlineView(outline, acceptDrop: info, item: outline.dropItem, childIndex: outline.dropChildIndex)
+    }
+
+    private func node(_ id: UUID) throws -> SidebarNode { try XCTUnwrap(outline.item(atRow: try row(id)) as? SidebarNode) }
+
+    private func row(_ id: UUID) throws -> Int {
+        try XCTUnwrap((0..<outline.numberOfRows).first { (outline.item(atRow: $0) as? SidebarNode)?.id == id }, "no row for \(id)")
+    }
+
+    private func buildSidebar() {
+        outline = RecordingOutlineView()
+        coordinator = WorkspaceSidebar.Coordinator(store: store, actions: actions)
+        outline.dataSource = coordinator
+        outline.delegate = coordinator
+        outline.headerView = nil
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("main"))
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 600))
+        scroll.documentView = outline
+        window = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = scroll
+        coordinator.outlineView = outline
+        coordinator.renameController.outlineView = outline
+        coordinator.seedExpansionFromModel()
+        coordinator.rebuildAndReload()
+    }
+}

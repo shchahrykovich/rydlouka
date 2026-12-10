@@ -90,10 +90,12 @@ public enum SidebarDrop {
 
     /// Resolves a batch session drop into one remove-all/insert-block move. `sources` must be in the
     /// dragged block's intended order. The returned destination is the target index AFTER all dragged
-    /// sessions have been removed from their original workspaces.
+    /// sessions have been removed from their original workspaces. `changesGroup` says the drop also takes a session
+    /// out of its folder, which is a change even at the same place in the workspace.
     public static func resolveSessions(sources: [SessionSource],
                                        target: SessionDropTarget,
-                                       childIndex: Int) -> SessionResolution? {
+                                       childIndex: Int,
+                                       changesGroup: Bool = false) -> SessionResolution? {
         guard !sources.isEmpty else { return nil }
         let workspace: UUID
         let targetCount: Int
@@ -114,7 +116,7 @@ public enum SidebarDrop {
         let removedBeforeDestination = sourceIndicesInTarget.count { $0 < rawDestination }
         let destination = rawDestination - removedBeforeDestination
 
-        if let firstSourceIndex = sourceIndicesInTarget.first,
+        if !changesGroup, let firstSourceIndex = sourceIndicesInTarget.first,
            sourceIndicesInTarget.count == sources.count,
            sourceIndicesInTarget == Array(firstSourceIndex..<firstSourceIndex + sourceIndicesInTarget.count),
            destination == firstSourceIndex {

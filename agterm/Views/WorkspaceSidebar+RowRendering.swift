@@ -60,7 +60,12 @@ extension WorkspaceSidebar.Coordinator {
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? SidebarNode else { return nil }
         let info = node.kind == .session ? sessionInfo(forSession: node.id) : nil
-        let name = node.kind == .workspace ? "workspace-cell" : (info == nil ? "session-cell" : "session-info-cell")
+        let name = switch node.kind {
+        case .workspace: "workspace-cell"
+        case .session: info == nil ? "session-cell" : "session-info-cell"
+        case .channel: "channel-cell"
+        case .folder: "folder-cell"
+        }
         let identifier = NSUserInterfaceItemIdentifier(name)
         let cell = (outlineView.makeView(withIdentifier: identifier, owner: self) as? SidebarCellView) ?? makeCell(identifier: identifier)
 
@@ -75,11 +80,19 @@ extension WorkspaceSidebar.Coordinator {
         // a recycled cell may carry the prior row's badge/hover state; reset before use. NOT the status
         // glyph: each branch assigns it in full, and an idle round-trip restarts the blink on reload.
         applyBadge(toCell: cell, count: 0)
-        cell.setAddButtonVisible(false)
+        cell.badge.color = node.kind == .channel ? .controlAccentColor : .systemRed
+        cell.hideHoverButtons()
+        cell.takesFolders = store.sidebarMode == .tree && store.takesFoldersAndChannels
+        cell.takesChannels = cell.takesFolders && actions.chats != nil
         cell.addButton?.isEnabled = !store.serverActionsBlocked
         cell.notice = nil
-        cell.setIconVisible(!GhosttyApp.shared.hiddenInterfaceElements.contains(node.kind.iconElement))
+        cell.path = nil
+        cell.setIconVisible(showsIcon(of: node))
         switch node.kind {
+        case .channel, .folder:
+            applyBadge(toCell: cell, count: configurePlace(cell, for: node))
+            field.setAccessibilityIdentifier(node.kind.rowIdentifier)
+            field.setAccessibilityLabel(node.kind == .channel ? "channel" : "folder")
         case .workspace:
             let workspace = store.workspaces.first(where: { $0.id == node.id })
             // workspaces carry no agent status; the idle apply collapses the glyph slot
@@ -147,12 +160,15 @@ extension WorkspaceSidebar.Coordinator {
     // offscreen cells pick up visibility when configured.
     func reapplyRowIconVisibility() {
         guard let outline = outlineView else { return }
-        let hidden = GhosttyApp.shared.hiddenInterfaceElements
         for row in 0 ..< outline.numberOfRows {
             guard let node = outline.item(atRow: row) as? SidebarNode,
                   let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView else { continue }
-            cell.setIconVisible(!hidden.contains(node.kind.iconElement))
+            cell.setIconVisible(showsIcon(of: node))
         }
+    }
+
+    private func showsIcon(of node: SidebarNode) -> Bool {
+        node.kind.iconElement.map { !GhosttyApp.shared.hiddenInterfaceElements.contains($0) } ?? true
     }
 
     /// rowProgress is the bar a session row draws, nil while Settings hides it.
@@ -209,14 +225,15 @@ extension WorkspaceSidebar.Coordinator {
     /// notification badge. The name hugs and resists compression weakly while the icon and badge do so
     /// strongly, so the name truncates first and both stay whole.
     ///
-    /// Workspace cells also get an inline "+" (`cell.addButton`) between the name and the status icon,
+    /// Workspace and folder cells also get an inline "+" (`cell.addButton`) between the name and the status icon,
     /// revealed only on hover (the Finder/Xcode convention; `SidebarCellView.setAddButtonVisible`); it runs
-    /// `addSessionButtonClicked`, the same path as the right-click "New Session" item.
+    /// `addSessionButtonClicked`, the same path as the right-click "New Session" item. A workspace cell has a "#" for a
+    /// new channel before it.
     private func makeCell(identifier: NSUserInterfaceItemIdentifier) -> SidebarCellView {
         let infoCell = identifier.rawValue == "session-info-cell" ? SidebarInfoCellView() : nil
         let cell = infoCell ?? SidebarCellView()
         cell.identifier = identifier
-        let isWorkspace = identifier.rawValue == "workspace-cell"
+        let isWorkspace = identifier.rawValue == "workspace-cell", isFolder = identifier.rawValue == "folder-cell"
         // the title row centers in a band of plain row height, so an info row's name sits where a plain row's does
         let band = NSLayoutGuide()
         cell.addLayoutGuide(band)
@@ -283,8 +300,12 @@ extension WorkspaceSidebar.Coordinator {
             badge.centerYAnchor.constraint(equalTo: center),
         ]
 
-        if isWorkspace {
-            let addBtn = makeAddSessionButton()
+        // what the name's slot ends at: the row's hover buttons, else its status icon
+        var trailing = statusIcon.leadingAnchor
+        if isWorkspace || isFolder {
+            let addBtn = makeHoverButton(symbol: InterfaceElement.workspaceAddSession.symbolName!, label: "New Session",
+                                         identifier: isFolder ? "folder-add-session" : "workspace-add-session",
+                                         action: #selector(addSessionButtonClicked(_:)))
             cell.addSubview(addBtn)
             cell.addButton = addBtn
             // hover-revealed: starts hidden at zero width (setAddButtonVisible toggles the width
@@ -294,12 +315,29 @@ extension WorkspaceSidebar.Coordinator {
             cell.addButtonWidthConstraint = width
             addBtn.isHidden = true
             constraints += [
-                field.trailingAnchor.constraint(equalTo: addBtn.leadingAnchor, constant: -6),
                 addBtn.trailingAnchor.constraint(equalTo: statusIcon.leadingAnchor),
                 addBtn.centerYAnchor.constraint(equalTo: center),
                 width,
                 addBtn.heightAnchor.constraint(equalToConstant: 16),
             ]
+            trailing = addBtn.leadingAnchor
+        }
+        if isWorkspace {
+            func addPlaceButton(_ symbol: String, _ label: String, _ identifier: String, _ action: Selector) -> SidebarCellView.PlaceButton {
+                let button = makeHoverButton(symbol: symbol, label: label, identifier: identifier, action: action)
+                // its slot is wider than the sign
+                button.imageScaling = .scaleProportionallyDown
+                button.isHidden = true
+                cell.addSubview(button)
+                let width = button.widthAnchor.constraint(equalToConstant: 0)
+                constraints += [button.trailingAnchor.constraint(equalTo: trailing), button.centerYAnchor.constraint(equalTo: center),
+                                width, button.heightAnchor.constraint(equalToConstant: 16)]
+                trailing = button.leadingAnchor
+                return .init(button: button, width: width)
+            }
+            cell.folderButton = addPlaceButton(WindowView.folder.symbolName, "Add Folder", "workspace-add-folder", #selector(folderButtonClicked(_:)))
+            cell.channelButton = addPlaceButton(WindowView.chat.symbolName, "New Channel", "workspace-new-channel", #selector(channelButtonClicked(_:)))
+            constraints.append(field.trailingAnchor.constraint(equalTo: trailing, constant: -6))
         } else {
             let marker = NSImageView()
             marker.translatesAutoresizingMaskIntoConstraints = false
@@ -321,7 +359,7 @@ extension WorkspaceSidebar.Coordinator {
                 bar.topAnchor.constraint(equalTo: (infoCell?.infoField ?? field).bottomAnchor, constant: 1),
                 bar.heightAnchor.constraint(equalToConstant: SidebarProgressBar.height),
                 field.trailingAnchor.constraint(equalTo: marker.leadingAnchor, constant: -6),
-                marker.trailingAnchor.constraint(equalTo: statusIcon.leadingAnchor),
+                marker.trailingAnchor.constraint(equalTo: trailing),
                 marker.centerYAnchor.constraint(equalTo: center),
                 marker.heightAnchor.constraint(equalToConstant: 14),
                 width,
@@ -362,22 +400,23 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
-    private func makeAddSessionButton() -> NSButton {
+    private func makeHoverButton(symbol: String, label: String, identifier: String, action: Selector) -> NSButton {
         let btn = AddSessionButton()
         btn.translatesAutoresizingMaskIntoConstraints = false
         btn.isBordered = false
         let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
-        btn.image = NSImage(systemSymbolName: InterfaceElement.workspaceAddSession.symbolName!, accessibilityDescription: "New Session")?
+        btn.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
             .withSymbolConfiguration(config)
         btn.image?.isTemplate = true
         btn.imageScaling = .scaleProportionallyUpOrDown
         btn.contentTintColor = .secondaryLabelColor
         btn.setContentHuggingPriority(.required, for: .horizontal)
         btn.setContentCompressionResistancePriority(.required, for: .horizontal)
-        btn.setAccessibilityIdentifier("workspace-add-session")
-        btn.setAccessibilityLabel("New Session")
+        btn.setAccessibilityIdentifier(identifier)
+        btn.setAccessibilityLabel(label)
+        btn.toolTip = label
         btn.target = self
-        btn.action = #selector(addSessionButtonClicked(_:))
+        btn.action = action
         return btn
     }
 

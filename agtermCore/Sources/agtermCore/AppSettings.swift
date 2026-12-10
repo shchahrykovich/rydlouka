@@ -255,7 +255,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .sessionIcons: return "The icon before a session's name. Hiding it also hides the split, flag, remote and tint marks"
         case .workspaceChevrons: return "The fold triangle on workspace rows. Hiding it moves every row left"
         case .sessionProgress: return "A thin bar under a session's name while its program reports progress"
-        case .sidebarMenu: return "Search and the Automations, Usage and Router views at the top of the sidebar"
+        case .sidebarMenu: return "The general chat and the Automations, Usage and Router views at the top of the sidebar"
         }
     }
 
@@ -292,7 +292,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .workspaceIcons: return "square.grid.2x2"
         case .workspaceChevrons: return "chevron.right"
         case .sessionProgress: return "rectangle.bottomthird.inset.filled"
-        case .sidebarMenu: return "magnifyingglass"
+        case .sidebarMenu: return "list.bullet"
         }
     }
 

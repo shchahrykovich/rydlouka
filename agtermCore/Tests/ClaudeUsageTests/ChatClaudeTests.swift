@@ -1,0 +1,192 @@
+import Foundation
+import Testing
+@testable import ClaudeUsage
+
+struct ChatClaudeTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("chat claude \(UUID().uuidString)")
+    private let cli = "/Applications/Rydlouka.app/Contents/MacOS/rydloukactl"
+
+    init() throws { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
+
+    private func place(workspace: String? = "site", folders: [ChatPlace.Folder] = [.init(name: "app", path: "/work/my app")]) -> ChatPlace {
+        ChatPlace(chat: 3, title: "# general", workspace: workspace, workspaceID: workspace.map { _ in "W1" }, folders: folders, cli: cli)
+    }
+
+    /// A program in the place of Claude Code: it writes its arguments and input to files, then prints `output`.
+    private func fake(_ output: String, status: Int = 0) throws -> ClaudeConfiguration {
+        try output.write(to: root.appendingPathComponent("output"), atomically: true, encoding: .utf8)
+        let program = root.appendingPathComponent("claude")
+        try """
+        #!/bin/sh
+        here='\(root.path)'
+        printf '%s\\n' "$@" > "$here/arguments"
+        pwd -P > "$here/directory"
+        case "$*" in *-p*) cat > "$here/input";; esac
+        cat "$here/output"
+        exit \(status)
+        """.write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+        return ClaudeConfiguration(id: "x", name: "x", folder: root.path, command: program.path)
+    }
+
+    private func answer(_ configuration: ClaudeConfiguration, session: String? = nil, prompt: String = "hello",
+                        onActivity: @escaping @Sendable (String) -> Void = { _ in }) throws -> ChatClaude.Reply {
+        try ChatClaude(configuration: configuration, place: place(), session: session)
+            .answer(prompt, directory: root.path, environment: ["SHELL": "/bin/sh", "PATH": "/usr/bin:/bin"], onActivity: onActivity)
+    }
+
+    private func written(_ name: String) throws -> String { try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8) }
+
+    @Test func theReplyTheSessionAndWhatItDoesAreRead() throws {
+        let output = """
+        {"type":"system","subtype":"init","session_id":"abc"}
+        {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"\(cli) tree --json"}}]}}
+        {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/work/index.md"}}]}}
+        {"type":"assistant","message":{"content":[{"type":"text","text":"None."}]}}
+        {"type":"result","subtype":"success","is_error":false,"result":"None. All is done.","session_id":"abc"}
+        """
+        let seen = Collected<String>()
+        let reply = try answer(try fake(output), prompt: "--help me", onActivity: { seen.append($0) })
+        #expect(reply == ChatClaude.Reply(text: "None. All is done.", session: "abc"))
+        #expect(seen.values == ["Reads the sessions and folders", "Reads index.md"])
+        #expect(try written("input") == "--help me")
+        let arguments = try written("arguments")
+        #expect(arguments.contains("--add-dir\n/work/my app\n"))
+        for allowed in ["folder task", "folder add", "folder remove", "chat read", "chat new"] { #expect(arguments.contains("Bash(\(cli) \(allowed):*)")) }
+        #expect(!arguments.contains("Bash(\(cli) chat:*)"), "it would let Claude delete a channel with its messages")
+        #expect(!arguments.contains("--resume"))
+    }
+
+    @Test func claudeArrangesTheSidebarButClosesAndRunsNothing() {
+        let allowed = ChatClaude.tools(cli: "cli")
+        for command in ["workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select", "chat rename"] {
+            #expect(allowed.contains("Bash(cli \(command):*)"))
+            #expect(place(workspace: nil).answering.contains("\(cli) \(command)"))
+        }
+        for command in ["workspace delete", "session close", "session new", "session type", "session restart", "chat remove", "workspace", "session", "chat"] {
+            #expect(!allowed.contains("Bash(cli \(command):*)"))
+        }
+    }
+
+    /// A start file of the user's shell often ends with `cd`.
+    @Test func itRunsInItsFolderWhenTheShellLeavesIt() throws {
+        let shell = root.appendingPathComponent("shell")
+        try "#!/bin/sh\ncd /usr\nexec /bin/sh \"$@\"\n".write(to: shell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shell.path)
+        let folder = root.appendingPathComponent("it's a folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let configuration = try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#)
+
+        _ = try ChatClaude(configuration: configuration, place: place(), session: nil)
+            .answer("hello", directory: folder.path, environment: ["SHELL": shell.path, "PATH": "/usr/bin:/bin"], onActivity: { _ in })
+        #expect(try written("directory").hasSuffix("/it's a folder\n"))
+
+        let command = ClaudeConfiguration.terminalCommand(configuration.shellCommand("x"), in: folder.path, shell: shell.path)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("directory"))
+        try run(command)
+        #expect(try written("directory").hasSuffix("/it's a folder\n"))
+    }
+
+    private func run(_ command: String) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command]
+        process.currentDirectoryURL = root
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
+
+    @Test func theNextAnswerResumesTheSession() throws {
+        _ = try answer(try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#), session: "abc")
+        #expect(try written("arguments").contains("--resume\nabc\n"))
+    }
+
+    @Test func aFailureSaysWhy() throws {
+        #expect(throws: ChatClaude.Failure.failed("No login")) {
+            try answer(try fake(#"{"type":"result","is_error":true,"result":"No login","session_id":"abc"}"#, status: 1))
+        }
+        #expect(throws: ChatClaude.Failure.failed("exit code 3")) { try answer(try fake("", status: 3)) }
+        let missing = ClaudeConfiguration(id: "x", name: "x", folder: root.path, command: "/no/claude")
+        #expect(throws: ChatClaude.Failure.notFound("/no/claude")) { try answer(missing) }
+    }
+
+    @Test func onlyAMissingSessionIsWorthANewOne() {
+        #expect(ChatClaude.Failure.failed("No conversation found with session ID: abc").isUnknownSession)
+        #expect(!ChatClaude.Failure.failed("limit reached").isUnknownSession)
+        #expect(!ChatClaude.Failure.stopped.isUnknownSession)
+    }
+
+    @Test func theNoteOfAnAnswerNamesItsLastTwoSteps() {
+        #expect(ChatClaude.summary([]) == nil)
+        #expect(ChatClaude.summary(["Reads a.md", "Reads b.md", "Reads b.md"]) == "Read a.md · Read b.md")
+        #expect(ChatClaude.summary(["Reads a.md", "Runs ls", "Gives a task to a folder"]) == "Ran ls · Gave a task to a folder")
+        #expect(ChatClaude.summary(["Adds a folder"]) == "Added a folder")
+        #expect(ChatClaude.summary(["Adds a workspace", "Changes the sidebar"]) == "Added a workspace · Changed the sidebar")
+    }
+
+    @Test func aStoppedAnswerEndsItsProcess() throws {
+        let running = ChatProcess()
+        running.stop()
+        #expect(throws: ChatClaude.Failure.stopped) {
+            try ChatClaude(configuration: try fake(""), place: place(), session: nil)
+                .answer("x", directory: root.path, environment: ["SHELL": "/bin/sh"], running: running) { _ in }
+        }
+    }
+
+    @Test func severalMessagesNameTheirAuthors() {
+        #expect(ChatClaude.prompt([.init(name: "You", text: "hi")]) == "hi")
+        #expect(ChatClaude.prompt([.init(name: "app", text: "done"), .init(name: "You", text: "what is new?")]) == "[app] done\n\n[You] what is new?")
+    }
+
+    @Test func theRulesNameThePlace() {
+        let rules = place().answering
+        #expect(rules.contains("You are Rydlouka"))
+        #expect(rules.contains("the chat # general of the workspace \"site\"") && rules.contains("- @app: /work/my app"))
+        #expect(rules.contains("\(cli) folder task NAME \"TASK\" --chat 3 --workspace W1 "))
+        #expect(rules.contains("\(cli) folder add PATH --workspace W1"))
+        #expect(place(workspace: nil).answering.contains("\(cli) folder add PATH --workspace ID"))
+        #expect(place(workspace: nil, folders: []).answering.contains("the common chat, which covers all workspaces"))
+        let two = place(folders: [.init(name: "app", path: "/a"), .init(name: "prompts", path: "/p")])
+        #expect(two.working(in: "app").contains("\(cli) chat send 3 \"TEXT\""))
+        #expect(two.working(in: "app").contains("- prompts: /p") && !two.working(in: "app").contains("- app: /a"))
+    }
+
+    // MARK: - The agent of a folder
+
+    private func start(_ agent: ChatAgent, task: String) throws -> [String] {
+        let folder = root.appendingPathComponent("my folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try run(try agent.prepare(task: task, rules: "the\nrules", folder: folder.path, others: ["/work/my app"]))
+        #expect(try written("directory").hasSuffix("/my folder\n"))
+        return try written("arguments").components(separatedBy: "\n")
+    }
+
+    @Test func anAgentStartsWithItsTaskOnceAndIsResumedAfterwards() throws {
+        var configuration = try fake("")
+        configuration.arguments = "--model opus"
+        let agent = ChatAgent(state: root.appendingPathComponent("state"), configuration: configuration, cli: "/my apps/cli")
+        let task = "--add \"new\" $HOME `slides`"
+        let first = try start(agent, task: task)
+        #expect(first.prefix(5) == ["--model", "opus", "--append-system-prompt", "the", "rules"])
+        #expect(first.suffix(5) == ["--session-id", agent.id, "--", task, ""])
+        #expect(first.contains("Bash(/my apps/cli chat send:*)") && first.contains("/work/my app"))
+
+        let project = configuration.projects.appendingPathComponent("-work-app")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try Data().write(to: project.appendingPathComponent(agent.id + ".jsonl"))
+        let second = try start(agent, task: task)
+        #expect(second.suffix(3) == ["--resume", agent.id, ""])
+        #expect(!second.contains(task))
+    }
+
+    @Test func theHookOfAnAgentCallsTheCommandLineTool() throws {
+        let agent = ChatAgent(state: root.appendingPathComponent("state"), configuration: .standard, cli: "/my apps/cli")
+        _ = try agent.prepare(task: "x", rules: "y", folder: "/", others: [])
+        let settings = try String(contentsOf: agent.directory.appendingPathComponent("settings.json"), encoding: .utf8)
+        #expect(settings == #"{"hooks":{"PermissionRequest":[{"hooks":[{"command":"'/my apps/cli' chat waits --hook","type":"command"}]}]}}"#)
+        let mode = try FileManager.default.attributesOfItem(atPath: agent.directory.appendingPathComponent("task.txt").path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+    }
+}

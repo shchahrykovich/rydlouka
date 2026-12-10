@@ -294,7 +294,7 @@ paths:
   sidebar cases are `newWorkspace`, `newSession`, `flaggedView`, `focusFilter`, and row-level
   `workspaceAddSession`, `workspaceIcons`, `sessionIcons`, `workspaceChevrons` ([[sidebar]] owns its layout),
   `sessionProgress`, which hides only the row's progress bar ([[control-api]] Progress), and `sidebarMenu`, the
-  Search row and `WindowView.menuViews` rows above the outline.
+  `WindowView.menuViews` rows above the outline.
   The two icon toggles show the glyph their rows
   draw, so they share it with `focusFilter` and `quickTerminal`.
   A `hiddenByDefault` case (`backForward`, `workspaceName`, `customCommands` and `overlayToggle`) is governed by

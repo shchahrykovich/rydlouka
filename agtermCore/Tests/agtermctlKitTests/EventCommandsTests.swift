@@ -297,6 +297,10 @@ struct EventCommandsTests {
                                  payload: ControlEventPayload(name: "shop", state: "removed", reason: "exited", address: "http://shop.localhost"))
         #expect(EventFormatter.human(route, timeZone: TimeZone(secondsFromGMT: 0)!)
             == "00:00:00 router shop removed http://shop.localhost reason=exited")
+        var chat = ControlEventPayload(name: "general", state: "message")
+        (chat.chat, chat.from, chat.messageID) = (3, "docs", "12")
+        #expect(EventFormatter.human(ControlEvent(seq: 97, ts: 0, kind: .chat, payload: chat), timeZone: TimeZone(secondsFromGMT: 0)!)
+            == "00:00:00 chat 3 general message from=docs id=12")
 
         for event in events {
             let line = try EventFormatter.json(event)

@@ -503,6 +503,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // an Add Phone sheet's code would otherwise stay a working login until it expires
         LiveInvites.shared.revokeAll()
         controlServer?.stop()
+        actions?.chatCenter?.stopAll()
         customCommandRunner?.stop()
         TerminalInputSource.shared.stop()
         // clear the OS-level Dock badge — it outlives the process while unseenCount is ephemeral, so a quit

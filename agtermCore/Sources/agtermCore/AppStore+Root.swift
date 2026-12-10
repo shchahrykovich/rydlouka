@@ -20,8 +20,9 @@ extension AppStore {
 
     /// The sidebar's order: the root, then the named workspaces.
     public var displayWorkspaces: [Workspace] {
-        guard let root = rootWorkspace else { return workspaces }
-        return [root] + namedWorkspaces
+        let ordered = rootWorkspace.map { [$0] + namedWorkspaces } ?? workspaces
+        guard ordered.contains(where: { !$0.folders.isEmpty }) else { return ordered }
+        return ordered.map(\.inRowOrder)
     }
 
     func namedWorkspaceIndex(of id: UUID) -> Int? {

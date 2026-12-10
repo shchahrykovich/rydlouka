@@ -118,15 +118,13 @@ public enum LimitsReader {
     }
 
     private static let arguments = "-p --no-session-persistence /usage"
-    private static let commandNotFound: Int32 = 127
-    private static let installPlaces = ["~/.local/bin/claude", "~/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
 
     public static func read(_ configuration: ClaudeConfiguration, timeout: TimeInterval = 90, now: () -> Date = Date.init,
                             environment: [String: String] = ProcessInfo.processInfo.environment) throws -> UsageLimits {
         var missing = ""
-        for words in attempts(configuration) {
+        for words in configuration.loginShellAttempts(arguments) {
             let result = try run(words, timeout: timeout, environment: environment)
-            if result.status == commandNotFound {
+            if result.status == ClaudeConfiguration.commandNotFound {
                 missing = configuration.command
                 continue
             }
@@ -135,21 +133,6 @@ public enum LimitsReader {
             return limits
         }
         throw Failure.notFound(missing)
-    }
-
-    /// An app started from Finder has no PATH from the user's shell, so the login shell runs the command, then the
-    /// interactive one, then the places where Claude Code installs itself.
-    static func attempts(_ configuration: ClaudeConfiguration) -> [[String]] {
-        func both(_ configuration: ClaudeConfiguration) -> [[String]] {
-            let command = configuration.shellCommand(arguments, withoutAPIKey: true)
-            return [["-l", "-c", command], ["-l", "-i", "-c", command]]
-        }
-        guard !configuration.command.contains("/") else { return both(configuration) }
-        return both(configuration) + installPlaces.filter { FileManager.default.isExecutableFile(atPath: ClaudeConfiguration.expand($0)) }.flatMap { place in
-            var installed = configuration
-            installed.command = place
-            return both(installed)
-        }
     }
 
     private static func run(_ arguments: [String], timeout: TimeInterval, environment: [String: String]) throws -> (status: Int32, output: String, message: String) {

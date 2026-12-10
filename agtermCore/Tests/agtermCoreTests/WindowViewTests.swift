@@ -17,8 +17,8 @@ struct WindowViewTests {
         #expect(makeStore().windowView == .terminal)
     }
 
-    @Test func theMenuListsEveryViewButTheTerminal() {
-        #expect(WindowView.menuViews == [.automations, .usage, .router])
+    @Test func theMenuListsTheViewsInOrder() {
+        #expect(WindowView.menuViews == [.chat, .automations, .usage, .router])
     }
 
     @Test func selectingAnotherSessionReturnsToTheTerminal() {
@@ -54,6 +54,31 @@ struct WindowViewTests {
         #expect(store.autoFollowSuppressionCount == 0)
     }
 
+    @Test func theChatOfTheMenuIsTheCommonOne() {
+        let (store, _, _) = storeWithTwoSessions()
+        store.setWindowView(.chat)
+        #expect(store.shownChat == .common)
+        let channel = ShownChat(number: 3, workspace: store.workspaces[0].id)
+        store.showChat(channel)
+        #expect(store.windowView == .chat && store.shownChat == channel)
+        #expect(store.controlTree(paneForeground: { _ in nil }).shownChat == 3)
+        #expect(store.autoFollowSuppressionCount == 1)
+        store.setWindowView(.usage)
+        #expect(store.shownChat == nil)
+    }
+
+    @Test func aChannelGoesAwayWithItsWorkspace() {
+        let (store, _, _) = storeWithTwoSessions()
+        let other = store.addWorkspace(name: "other")
+        store.showChat(ShownChat(number: 3, workspace: other.id))
+        store.removeWorkspace(other.id)
+        #expect(store.windowView == .terminal && store.shownChat == nil)
+        let empty = store.addWorkspace(name: "empty")
+        store.setWindowView(.chat)
+        store.removeWorkspace(empty.id)
+        #expect(store.windowView == .chat)
+    }
+
     @Test func theTreeReportsTheView() {
         let (store, _, _) = storeWithTwoSessions()
         #expect(store.controlTree(paneForeground: { _ in nil }).windowView == "terminal")
@@ -73,7 +98,7 @@ struct WindowViewTests {
 
 @MainActor
 struct ControlDispatcherWindowViewTests {
-    @Test(arguments: WindowView.allCases)
+    @Test(arguments: WindowView.commandViews)
     func windowViewRoutesTheViewAndWindow(_ view: WindowView) async {
         let actions = MockControlActions()
         actions.nextWindowViewResponse = ControlResponse(ok: true, result: ControlResult(text: view.rawValue))
@@ -85,14 +110,14 @@ struct ControlDispatcherWindowViewTests {
         #expect(actions.calls == [.windowView(view, window: "win")])
     }
 
-    @Test(arguments: [nil, "", "dashboard", "Usage"] as [String?])
+    @Test(arguments: [nil, "", "dashboard", "Usage", "folder"] as [String?])
     func windowViewRejectsAMissingOrUnknownViewWithoutCallingActions(_ raw: String?) async {
         let actions = MockControlActions()
 
         let response = await ControlDispatcher(actions: actions).dispatch(
             ControlRequest(cmd: .windowView, args: ControlArgs(mode: raw)))
 
-        #expect(response == ControlResponse(ok: false, error: "window.view requires a view: terminal|automations|usage|router"))
+        #expect(response == ControlResponse(ok: false, error: "window.view requires a view: terminal|chat|automations|usage|router"))
         #expect(actions.calls.isEmpty)
     }
 }

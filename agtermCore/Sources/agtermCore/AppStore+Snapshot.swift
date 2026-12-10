@@ -47,6 +47,7 @@ extension AppStore {
     func sessionSnapshot(_ session: Session) -> SessionSnapshot {
         var snapshot = sessionSnapshotWithoutIcon(session)
         snapshot.icon = session.icon
+        snapshot.folderID = session.folderID
         return snapshot
     }
 
@@ -99,6 +100,7 @@ extension AppStore {
                                          collapsed: workspace.isExpanded ? nil : true, tint: workspace.tint,
                                          root: workspace.isRoot ? true : nil)
         snapshot.icon = workspace.icon
+        snapshot.folders = workspace.folders.isEmpty ? nil : workspace.folders
         return snapshot
     }
 
@@ -133,6 +135,7 @@ extension AppStore {
         session.tint = snapshot.tint
         session.icon = snapshot.icon
         session.parentID = snapshot.parentID
+        session.folderID = snapshot.folderID
         session.isExpanded = !(snapshot.collapsed ?? false)
         session.ended = snapshot.ended ?? false
         session.scratchDaemon = snapshot.scratchPaneIdentity.map { Session.ScratchDaemon(identity: $0, shown: false) }
@@ -192,6 +195,7 @@ extension AppStore {
                                   sessions: Self.regroupedCompanions(snapshot.sessions.map { session(from: $0) }),
                                   isExpanded: !(snapshot.collapsed ?? false), tint: snapshot.tint, isRoot: snapshot.root == true)
         workspace.icon = snapshot.icon
+        workspace.folders = snapshot.folders ?? []
         return workspace
     }
 
@@ -231,6 +235,7 @@ extension AppStore {
                                       isExpanded: !(workspaceSnapshot.collapsed ?? false),
                                       tint: workspaceSnapshot.tint, isRoot: workspaceSnapshot.root == true)
             workspace.icon = workspaceSnapshot.icon
+            workspace.folders = workspace.isRoot ? [] : workspaceSnapshot.folders ?? []
             restored.append(workspace)
         }
         for index in workspaces.indices {

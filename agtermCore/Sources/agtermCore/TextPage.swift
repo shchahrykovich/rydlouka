@@ -241,10 +241,11 @@ public enum TextPage {
     /// shows its records laid out, `data-records` mapping each file line to its first shown line for the gutter. A
     /// log page stays raw, since its follow shift and search restore count file lines. `top`, the file line a rebuilt
     /// JSON Lines page reopens under its bar, replaces `anchor`, a pixel offset that belongs to the other layout.
+    /// A `bare` page has no bar and no keys of its own.
     public static func html(text: String, language: String?, line: Int?, style: String, log: TextLogState? = nil,
                             anchor: Double? = nil, search: SearchState? = nil, change: Int? = nil,
                             entered: Bool = false, file: Int? = nil, wrap: Bool = false, expand: Bool = false,
-                            top: Int? = nil) -> String {
+                            top: Int? = nil, bare: Bool = false) -> String {
         var text = text
         let records = log == nil && language == recordsLanguage
         let language = grammar(language)
@@ -294,6 +295,7 @@ public enum TextPage {
         }
         if let anchor, anchor.isFinite, !records || top == nil { attributes += " data-anchor=\"\(anchor)\"" }
         if wrap { attributes += " data-wrap" }
+        if bare { attributes += " data-bare" }
         return """
         <!doctype html><html><head><meta charset="utf-8">\
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">\

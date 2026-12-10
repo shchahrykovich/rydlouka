@@ -39,6 +39,9 @@ session drag are out of scope.
 - Host-free `WindowLibrary` owns ordered `WindowInfo` values, live stores, and `frontmostWindowID`.
   Use `WindowInfo`, not `Window`, to avoid framework name collisions. `WindowsIndex` has its own version,
   independent of `Snapshot.version`; `WindowEntry` stores ID, name, and open state.
+- `AppStore.windowView` says what covers the terminal area; `shownFolderID` and `shownChat` name the folder or chat.
+  It is not saved. Selecting a session returns to `terminal`, and so does removing the folder, channel or workspace shown.
+  The window title and the title bar name the view in place of the session, except under a zoomed terminal (`shownPlace`).
 - A window is open when its store is loaded. `loadStore` lazily caches `windows/<id>.json`; `newWindow`
   seeds a root and a `$HOME` session, in the root when the source window's selected session is a root session and in
   workspace 1 otherwise; the Dock menu passes no source and a remote source counts as none. Keep at least one library entry. `openIDs` drives relaunch.

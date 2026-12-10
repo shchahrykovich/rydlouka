@@ -532,12 +532,14 @@ extension AppStore {
             var workspace = Workspace(id: id, name: close.workspace.name, isExpanded: close.workspace.isExpanded,
                                       tint: close.workspace.tint)
             workspace.icon = close.workspace.icon
+            workspace.folders = close.workspace.folders
             return workspace
         }
         if let snapshot = recentClosedStore?.load().compactMap(\.workspace).first(where: { $0.snapshot.id == id })?.snapshot {
             var workspace = Workspace(id: id, name: snapshot.name, isExpanded: !(snapshot.collapsed ?? false),
                                       tint: snapshot.tint)
             workspace.icon = snapshot.icon
+            workspace.folders = snapshot.folders ?? []
             return workspace
         }
         return Workspace(id: id, name: name)

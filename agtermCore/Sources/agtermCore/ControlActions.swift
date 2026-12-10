@@ -168,6 +168,9 @@ public protocol ControlActions {
     func listRoutes() async -> ControlResponse
     func routerStatus() async -> ControlResponse
     func trustRouterCertificate() async -> ControlResponse
+    /// `folder.*` and `chat.*`; a host without a window refuses both.
+    func perform(_ command: FolderCommand, in scope: ChatScope) async -> ControlResponse
+    func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse
     func reloadGhosttyConfig() -> ControlResponse
     func sendNotification(_ target: String?, window: String?, title: String?, body: String) -> ControlResponse
     func setTheme(args: ControlArgs?) -> ControlResponse

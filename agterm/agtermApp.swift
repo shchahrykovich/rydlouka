@@ -158,7 +158,7 @@ struct agtermApp: App {
         }
         controlServer.installRemoteLinkClicks()
         controlServer.installLinkOpeners()
-        if !Self.isHostedUnitTest { controlServer.installRouter(state: stateDirectory) }
+        if !Self.isHostedUnitTest { controlServer.installServices(state: stateDirectory) }
         PasteTransfer.shared.text = { [weak controlServer] offer, surface in
             guard let controlServer else { return .failure(PasteFailure("control server is gone")) }
             return await controlServer.pasteText(offer, for: surface)
@@ -545,8 +545,8 @@ struct agtermApp: App {
         let view = GhosttySurfaceView(workingDirectory: session.localWorkingDirectory(reported: session.initialCwd,
                                                                                    homeDirectory: NSHomeDirectory()),
                                       fontSize: session.fontSize.map(Float.init),
-                                      env: Self.surfaceEnv(disposition: disposition, fallback: env),
-                                      backedByZmx: disposition.backedByZmx)
+                                      env: Self.surfaceEnv(disposition: disposition, fallback: env), backedByZmx: disposition.backedByZmx)
+        view.returnsToFolder = session.startsInFolder(attaches: disposition.backedByZmx)
         let provider = LaunchSeedProvider.pane(session: session, pane: .left, disposition: disposition,
                                                policy: Self.launchSeedPolicy(ghostty, context: services.launchContext))
         view.launchSeed = provider

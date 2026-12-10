@@ -254,6 +254,12 @@ struct SocketClient {
         poll <= 10 ? 0.1 : 0.5
     }
 
+    private static func formatRouterResult(_ response: ControlResponse) -> String? {
+        // router.add and router.remove name their one route in `id`
+        if let routes = response.result?.routes { return formatRoutes(routes, status: response.result?.router, isList: response.result?.id == nil) }
+        return response.result?.router.map { formatRouterStatus($0) }
+    }
+
     /// Render a response as its human-readable summary (no trailing newline): an `error:` line, the tree
     /// listing, the selected text, the affected id (only when `echoID`, i.e. for the create commands), or
     /// a bare `ok`. Never JSON: `--json` prints the server's own line through `printResponse`, and a
@@ -292,13 +298,11 @@ struct SocketClient {
         if let recent = response.result?.recent {
             return formatRecent(recent)
         }
-        if let routes = response.result?.routes {
-            // router.add and router.remove name their one route in `id`
-            return formatRoutes(routes, status: response.result?.router, isList: response.result?.id == nil)
-        }
-        if let router = response.result?.router {
-            return formatRouterStatus(router)
-        }
+        if let router = formatRouterResult(response) { return router }
+        #if os(macOS)
+        // the commands that change one folder or chat name it in `id`
+        if let chat = formatChatResult(response, echoID: echoID) { return chat }
+        #endif
         if let open = response.result?.recentOpen {
             let reopened = "reopened \(open.item.kind) \(open.item.title)"
             return open.complete ? reopened : reopened + " (incomplete: the entry stays in the list)"
@@ -544,6 +548,7 @@ struct SocketClient {
             let mark = workspace.active ? "*" : " "
             let label = workspace.root == true ? ControlWorkspaceNode.rootLabel : workspace.name
             lines.append("\(mark) \(label)  [\(workspace.id)]")
+            for folder in workspace.folders ?? [] { lines.append("    \(folder.name)/  [\(folder.id)]  \(folder.path)") }
             for session in workspace.sessions {
                 let smark = session.active ? "*" : " "
                 // a hidden split still owns a live pane, so it needs a tag of its own: without one it

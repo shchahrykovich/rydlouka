@@ -29,7 +29,7 @@ extension AppActions {
         guard uiActionsEnabled, canOpenClaudeSession, let store, let workspace = store.currentWorkspaceID else { return }
         let shell = ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh"
         guard let session = store.addSession(toWorkspace: workspace, cwd: directory,
-                                             command: ClaudeConfiguration.terminalCommand(command, shell: shell), wait: true,
+                                             command: ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell), wait: true,
                                              at: resolvedNewSessionIndex(in: workspace, store: store))
         else { return }
         store.noteUserActivity()

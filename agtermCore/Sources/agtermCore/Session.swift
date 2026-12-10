@@ -122,8 +122,7 @@ public final class Session: Identifiable {
     /// presentsCatalog is whether a remote window's row keeps its presentation stream: live, or ended with its scratch still running.
     var presentsCatalog: Bool { !ended || scratchDaemon != nil }
 
-    /// User-set flagged working-set membership: surfaces the session in the sidebar's cross-workspace flagged view, and
-    /// fills its row icon in the ordinary tree. Persisted, surviving a relaunch and a workspace move.
+    /// User-set flagged working-set membership: lists the session in the flagged view and fills its row icon in the tree.
     public var flagged: Bool = false
     /// ended marks a session its origin no longer has: a headless origin's session left with no live pane, kept until
     /// `session.close` removes it, or a row attached here whose origin session is gone.
@@ -133,6 +132,7 @@ public final class Session: Identifiable {
     public var icon: RowIcon?
     /// parentID names this session's top-level parent; conversion and reopen may update it.
     public internal(set) var parentID: UUID?
+    public internal(set) var folderID: UUID? // the workspace folder it works in; see `Workspace.folder(of:)`
     /// isExpanded is whether a parent row shows its companions.
     public var isExpanded = true
 

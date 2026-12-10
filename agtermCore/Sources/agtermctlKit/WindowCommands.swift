@@ -15,12 +15,12 @@ struct Window: ParsableCommand {
     struct View: RequestCommand {
         static let configuration = CommandConfiguration(
             abstract: "Show a sidebar menu view in a window, or 'terminal' to return to its sessions.")
-        @Argument(help: "terminal, automations, usage, or router.") var view: String
+        @Argument(help: "terminal, chat, automations, usage, or router.") var view: String
         @OptionGroup var options: ClientOptions
 
         func validate() throws {
-            guard WindowView(rawValue: view) != nil else {
-                throw ValidationError("view must be one of: \(WindowView.allCases.map(\.rawValue).joined(separator: ", "))")
+            guard WindowView.commandViews.map(\.rawValue).contains(view) else {
+                throw ValidationError("view must be one of: \(WindowView.commandViews.map(\.rawValue).joined(separator: ", "))")
             }
         }
 

@@ -30,7 +30,7 @@ extension AppStore {
         let activeWorkspaceID = currentWorkspaceID
         let nodes = workspaces.map { workspace in
             let parents = Set(workspace.sessions.compactMap(\.parentID))
-            let sessions = workspace.sessions.map { session in
+            let sessions = workspace.sessionsInRowOrder.map { session in
                 // each closure inspects live processes, so call it once and split the answer in two.
                 let mainPane = paneForeground(session)
                 let splitPane = splitPaneForeground(session)
@@ -136,6 +136,7 @@ extension AppStore {
                                           progress: progressNodes(of: session))
                 node.icon = session.icon
                 node.routes = routes[session.id.uuidString]
+                node.folder = workspace.folder(of: session)?.id.uuidString
                 return node
             }
             var node = ControlWorkspaceNode(id: workspace.id.uuidString, name: workspace.name,
@@ -145,6 +146,7 @@ extension AppStore {
                                         tint: workspace.tint?.color.rawValue,
                                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
             node.icon = workspace.icon
+            node.folders = workspace.folders.isEmpty ? nil : workspace.folders.map { ControlFolderNode($0, in: workspace) }
             return node
         }
         var tree = ControlTree(workspaces: nodes, idleMs: idleMs(), autoFollowMs: autoFollowMs,
@@ -166,6 +168,8 @@ extension AppStore {
                            canGoBack: headless ? nil : canNavigateHistory(.back),
                            canGoForward: headless ? nil : canNavigateHistory(.forward))
         tree.windowView = headless ? nil : windowView.rawValue
+        tree.shownChat = shownChat?.number
+        tree.shownFolder = shownFolderID?.uuidString
         return tree
     }
 

@@ -15,6 +15,8 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
     /// resign settles first, or when `beginEditing` cannot focus the field.
     var onRenameEnded: ((SidebarNode?) -> Void)?
     var onMouseTrackingEnded: (() -> Void)?
+    /// The name typed in a channel's row, the row of a channel that is not saved yet included.
+    var onChannelNamed: ((SidebarNode, String) -> Void)?
 
     /// Set while an end-editing notification is being processed, to ignore the re-entrant end-editing the
     /// cancel/commit path can trigger.
@@ -64,7 +66,7 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
     /// from double-click. A request for another row commits the open edit first, since its end-editing would
     /// otherwise clear the new edit's state; a repeat for the row being edited keeps that edit.
     func beginEditing(node: SidebarNode) {
-        guard !committing, !isTrackingMouse, let outline = outlineView else { return }
+        guard node.kind != .folder, !committing, !isTrackingMouse, let outline = outlineView else { return }
         if let editingNode {
             guard editingNode.id != node.id else { return }
             outline.window?.makeFirstResponder(nil)
@@ -147,6 +149,10 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
         case .workspace:
             if remote(.renameWorkspace(node.id, name: newValue)) { return }
             store.renameWorkspace(node.id, to: newValue)
+        case .channel:
+            onChannelNamed?(node, newValue)
+        case .folder:
+            break
         }
     }
 
@@ -159,7 +165,7 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
         field.isEditable = false
         field.isBordered = false
         field.drawsBackground = false
-        field.setAccessibilityIdentifier(kind == .workspace ? "workspace-row" : "session-row")
+        field.setAccessibilityIdentifier((kind ?? .session).rowIdentifier)
         // restore the row's selection-aware themed color so a commit that didn't change the name (no
         // reload) doesn't leave beginEditing's edit-box color stuck on the row. read the hosting row view's
         // live isSelected — the state the selection pill draws from — rather than recomputing via

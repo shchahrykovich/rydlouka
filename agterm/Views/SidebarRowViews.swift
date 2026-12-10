@@ -43,7 +43,7 @@ class SidebarCellView: NSTableCellView {
     var titleCenter: NSLayoutConstraint?
 
     /// setCompanionMarker requires companions most urgent first.
-    func setCompanionMarker(_ companions: [CompanionStatus]) {
+    func setCompanionMarker(_ companions: [CompanionStatus], title: String = "companions") {
         guard let companionMarker, let companionMarkerWidthConstraint else { return }
         companionMarker.isHidden = companions.isEmpty
         companionMarkerWidthConstraint.constant = companions.isEmpty ? 0 : 14
@@ -51,7 +51,7 @@ class SidebarCellView: NSTableCellView {
             companionMarker.contentTintColor = GhosttyApp.shared.statusColor(for: lead.status, override: lead.color)
         }
         let label = companions.isEmpty ? nil
-            : "companions: " + companions.map { "\($0.name) \($0.indicator.status.rawValue)" }.joined(separator: ", ")
+            : "\(title): " + companions.map { "\($0.name) \($0.indicator.status.rawValue)" }.joined(separator: ", ")
         companionMarker.setAccessibilityLabel(label)
         companionMarker.toolTip = label
     }
@@ -63,6 +63,22 @@ class SidebarCellView: NSTableCellView {
     /// Width of `addButton`, toggled between 0 and the glyph width by `setAddButtonVisible` — the
     /// collapse-the-slot convention of `StatusIconView.widthConstraint`, so an idle row's name reclaims it.
     var addButtonWidthConstraint: NSLayoutConstraint?
+
+    /// The "#" and the folder before the "+", workspace cells only.
+    var channelButton: PlaceButton?
+    var folderButton: PlaceButton?
+    var takesChannels = false
+    var takesFolders = false
+
+    struct PlaceButton {
+        let button: NSButton
+        let width: NSLayoutConstraint
+
+        func setVisible(_ visible: Bool) {
+            button.isHidden = !visible
+            width.constant = visible ? SidebarCellView.addButtonWidth + 4 : 0
+        }
+    }
 
     private static let addButtonWidth: CGFloat = 16
 
@@ -78,6 +94,14 @@ class SidebarCellView: NSTableCellView {
         didSet { applyNotice() }
     }
 
+    /// A folder's path, the tooltip of its whole row.
+    var path: String? {
+        didSet {
+            toolTip = path
+            applyNotice()
+        }
+    }
+
     func setIconVisible(_ visible: Bool) {
         imageView?.isHidden = !visible
         iconWidthConstraint?.constant = visible ? Self.iconWidth : 0
@@ -86,7 +110,7 @@ class SidebarCellView: NSTableCellView {
     }
 
     private func applyNotice() {
-        imageView?.toolTip = imageView?.isHidden == false ? notice : nil
+        imageView?.toolTip = path ?? (imageView?.isHidden == false ? notice : nil)
         updateNameTooltip()
     }
 
@@ -105,6 +129,17 @@ class SidebarCellView: NSTableCellView {
         addButtonWidthConstraint.constant = visible ? Self.addButtonWidth : 0
     }
 
+    func hideHoverButtons() {
+        setAddButtonVisible(false)
+        channelButton?.setVisible(false)
+        folderButton?.setVisible(false)
+    }
+
+    /// Whether `point`, in the window's coordinates, is on one of the row's hover buttons.
+    func hoverButtonContains(_ point: NSPoint) -> Bool {
+        [addButton, channelButton?.button, folderButton?.button].compactMap(\.self).contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
+    }
+
     override func layout() {
         super.layout()
         updateNameTooltip()
@@ -117,6 +152,7 @@ class SidebarCellView: NSTableCellView {
     /// A hidden icon's `notice` and a shown progress report also appear when the name fits.
     private func updateNameTooltip() {
         guard let field = textField, field.currentEditor() == nil else { return }
+        if let path { return field.toolTip = path }
         let available = field.cell?.titleRect(forBounds: field.bounds).width ?? field.bounds.width
         let name = field.attributedStringValue.size().width > available ? field.stringValue : nil
         let hiddenNotice = imageView?.isHidden == true ? notice : nil
@@ -140,6 +176,8 @@ class SidebarCellView: NSTableCellView {
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
+        channelButton?.setVisible(takesChannels)
+        folderButton?.setVisible(takesFolders)
         // the "+" is a toggleable Interface element, gated at hover time only: a live Settings flip takes
         // effect on the next hover, and a "+" already on screen lingers until the next mouse exit/enter —
         // accepted for a hover-only affordance that clears on the next mouse move.
@@ -149,7 +187,7 @@ class SidebarCellView: NSTableCellView {
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
-        setAddButtonVisible(false)
+        hideHoverButtons()
     }
 
     /// setColors tints row text and icons from the theme for the row's real selection state, except the parts
@@ -162,6 +200,8 @@ class SidebarCellView: NSTableCellView {
         let iconAlpha: CGFloat = selected ? 0.85 : 0.6
         imageView?.contentTintColor = tint?.shows(.icon) == true ? tintColor : color.withAlphaComponent(iconAlpha)
         addButton?.contentTintColor = color.withAlphaComponent(iconAlpha)
+        channelButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
+        folderButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
     }
 
     /// themeTextColor is the row text color the theme gives for a selection state, never a row tint.
@@ -185,6 +225,11 @@ final class BadgeView: NSView {
             needsDisplay = true
             setAccessibilityValue(label)
         }
+    }
+
+    /// Red counts notifications, the accent color the new messages of a channel.
+    var color = NSColor.systemRed {
+        didSet { if color != oldValue { needsDisplay = true } }
     }
 
     override init(frame frameRect: NSRect) {
@@ -219,7 +264,7 @@ final class BadgeView: NSView {
         let radius = capsule.height / 2
         // systemRed (the conventional unread color) reads on dark rows and on the accent-colored selected row,
         // where an accent capsule would blend in.
-        NSColor.systemRed.setFill()
+        color.setFill()
         NSBezierPath(roundedRect: capsule, xRadius: radius, yRadius: radius).fill()
         let text = label as NSString
         let size = text.size(withAttributes: textAttributes)
@@ -393,14 +438,15 @@ final class SidebarRowView: NSTableRowView {
         NSBezierPath(roundedRect: rect, xRadius: Self.pillRadius, yRadius: Self.pillRadius).fill()
     }
 
-    private static let pillRadius: CGFloat = 7
+    static let pillRadius: CGFloat = 7
 
-    private var pillColor: NSColor {
+    private var pillColor: NSColor { Self.pillColor(inKeyWindow: isEmphasized) }
+
+    static func pillColor(inKeyWindow isKey: Bool) -> NSColor {
         if let selection = GhosttyApp.shared.terminalSelectionBackgroundColor {
-            return selection.withAlphaComponent(isEmphasized ? 1 : 0.55)
+            return selection.withAlphaComponent(isKey ? 1 : 0.55)
         }
-        return (GhosttyApp.shared.terminalForegroundColor ?? .white)
-            .withAlphaComponent(isEmphasized ? Self.keyAlpha : Self.inactiveAlpha)
+        return (GhosttyApp.shared.terminalForegroundColor ?? .white).withAlphaComponent(isKey ? keyAlpha : inactiveAlpha)
     }
 
     private var overhangPill: CAShapeLayer?
@@ -438,14 +484,30 @@ final class SidebarRowView: NSTableRowView {
 /// caches one per workspace/session id and rebuilds only the child lists.
 final class SidebarNode {
     enum Kind {
-        case workspace, session
+        case workspace, session, channel, folder
 
-        var iconElement: InterfaceElement { self == .workspace ? .workspaceIcons : .sessionIcons }
+        /// nil for the rows whose icon is the only thing that tells what they are, so it cannot be hidden.
+        var iconElement: InterfaceElement? {
+            switch self {
+            case .workspace: .workspaceIcons
+            case .session: .sessionIcons
+            case .channel, .folder: nil
+            }
+        }
+
+        var rowIdentifier: String {
+            switch self {
+            case .workspace: "workspace-row"
+            case .session: "session-row"
+            case .channel: "channel-row"
+            case .folder: "folder-row"
+            }
+        }
     }
 
     let kind: Kind
     let id: UUID
-    /// Workspace child nodes, repopulated from the store on each rebuild. Empty for session nodes.
+    /// Child nodes, repopulated from the store on each rebuild.
     var children: [SidebarNode] = []
 
     init(kind: Kind, id: UUID) {

@@ -90,6 +90,10 @@ public struct ControlDispatcher {
             return await dispatchUpdateCheck(request)
         case .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust:
             return await dispatchRouterCommand(request)
+        case .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask:
+            return await dispatchFolderCommand(request)
+        case .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits:
+            return await dispatchChatCommand(request)
         case .quickType, .quickText:
             return await dispatchQuickCommand(request)
         case .windowNew, .windowList, .windowSelect, .windowGo, .windowClose, .windowRename,
@@ -571,8 +575,8 @@ public struct ControlDispatcher {
             }
             return actions.setSidebarWidth(points, window: request.args?.window)
         case .windowView:
-            guard let view = request.args?.mode.flatMap(WindowView.init(rawValue:)) else {
-                let names = WindowView.allCases.map(\.rawValue).joined(separator: "|")
+            guard let view = request.args?.mode.flatMap(WindowView.init(rawValue:)), WindowView.commandViews.contains(view) else {
+                let names = WindowView.commandViews.map(\.rawValue).joined(separator: "|")
                 return ControlResponse(ok: false, error: "window.view requires a view: \(names)")
             }
             return actions.setWindowView(view, window: request.args?.window)

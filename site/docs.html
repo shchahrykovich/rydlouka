@@ -249,6 +249,7 @@
             <div style="height: 16px"></div>
             <span style="color: #949dac; font-size: 11px; letter-spacing: 0.12em; padding: 4px 12px">HELP</span>
             <a href="#claude" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Claude usage</a>
+            <a href="#chats" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Chats and folder agents</a>
             <a href="#router" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Router</a>
             <a href="#restore" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">Restore &amp; persistence</a>
             <a href="#troubleshooting" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9"
@@ -802,7 +803,7 @@ Back and Forward after the sidebar toggle, both available after a step back.
 </figure>
 <p><strong>Dock menu.</strong> Right-clicking agterm's Dock icon offers New Session, New Window, Quick Terminal, Dashboard, recent sessions and sessions needing attention, all for the last-active window. They stay with that window even if another one comes forward while the menu is open. New Window belongs to no window and is always available.</p>
 <p><strong>Menu bar icon.</strong> A shovel in the macOS menu bar opens the same menu. It shows a dot while a session in any open window is blocked or completed. Turn it off with <strong>Menu bar icon</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
-<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds <strong>Search</strong> and three views: <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. Search opens the Go to Session palette (⌃P). A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. <strong>Usage</strong> shows <a href="#claude">what Claude Code costs</a>, <strong>Router</strong> shows <a href="#router">the names of your dev servers</a>, and Automations is empty for now. <code>agtermctl window view automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
+<p id="sidebar-menu"><strong>Sidebar menu.</strong> The top of the sidebar holds four views: <strong># general</strong>, <strong>Automations</strong>, <strong>Usage</strong> and <strong>Router</strong>. A view replaces the window's terminal area and takes the keyboard, so nothing you type reaches the session behind it, and auto-follow waits until you leave it. Esc, a click on any session row (the selected one too) or any other way of selecting a session returns to the terminal. <strong># general</strong> is <a href="#chats">the common chat with Rydlouka</a>, <strong>Usage</strong> shows <a href="#claude">what Claude Code costs</a>, <strong>Router</strong> shows <a href="#router">the names of your dev servers</a>, and Automations is empty for now. <code>agtermctl window view chat|automations|usage|router|terminal</code> does the same, and the tree's <code>windowView</code> reports what the window shows. The title bar names the view in place of the session. Turn the block off with <strong>Sidebar menu</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <p id="status-bar"><strong>Status bar.</strong> A bar along the bottom of the window, under the sidebar and the terminals, shows the number of sessions and companions in the window. Turn it off with <strong>Status bar</strong> in <a href="#settings-interface">Settings ▸ Interface</a>.</p>
 <h3 id="navigation-close">Where you land after a close</h3>
 <p>Closing the session you are in returns you to the session you most recently worked in, not to the row next to it.</p>
@@ -1340,7 +1341,7 @@ The Interface tab: title-bar and sidebar controls. A toggle for a button shows t
 <li>Hiding <strong>Workspace icons</strong> or <strong>Session icons</strong> gives names more room, and takes what the icon shows with it: a session's split, flag fill, remote cloud, page glyph and icon-only tint, and a workspace's focus mark. A remote session's connection notice then shows when you hover its name.</li>
 <li>Hiding <strong>Workspace chevrons</strong> moves every row left into their space; a workspace row then gives no sign of being folded.</li>
 <li><strong>Session progress</strong> is the <a href="#notifications-progress">progress bar</a> under a session's name.</li>
-<li><strong>Sidebar menu</strong> is the <a href="#sidebar-menu">Search row and the three views</a> at the top of the sidebar.</li>
+<li><strong>Sidebar menu</strong> is the <a href="#sidebar-menu">group of views</a> at the top of the sidebar.</li>
 <li><strong>Session info</strong>: where a session's <a href="#status-info">info line</a> shows: Always, Flagged (the flagged view only) or Off.</li>
 <li><strong>Active window only</strong> (off by default) shows the sidebar only in the frontmost window and hides it in the others, so the sidebar moves with focus.</li>
 </ul>
@@ -1621,6 +1622,10 @@ agtermctl notify &quot;needs input&quot; --target &quot;$AGT_SESSION_ID&quot; --
 <tr>
 <td><code>router</code></td>
 <td>a <a href="#router">route</a> is added, removed, starts answering or stops; carries its <code>name</code>, <code>address</code> and <code>state</code> (<code>added</code>, <code>removed</code>, <code>online</code>, <code>offline</code>), and <code>reason</code> <code>exited</code> when the route went away with its process</td>
+</tr>
+<tr>
+<td><code>chat</code></td>
+<td>a <a href="#chats">channel</a> is made, renamed or removed, or a chat gets a message; carries the number as <code>chat</code>, its <code>name</code> and the <code>state</code> (<code>created</code>, <code>renamed</code>, <code>removed</code>, <code>message</code>), and for a message its author as <code>from</code> and its <code>messageID</code>, not the text</td>
 </tr>
 <tr>
 <td><code>app.launched</code></td>
@@ -2816,6 +2821,38 @@ timeout = 5</code></pre>
 <li><strong>New Claude session uses</strong> picks the configuration of <strong>New Claude Session</strong>.</li>
 <li><strong>Remove from List</strong> leaves the folder and its sessions on disk. Default stays in the list.</li>
 </ul>
+</section>
+
+          <!-- CHATS -->
+          <section id="chats" class="doc-v2" style="scroll-margin-top: 88px; padding-top: 56px">
+<h2>Chats and folder agents</h2>
+<p>A workspace can have channels, as in a team chat, and folders. A folder is an agent: name it in a channel, and Claude Code starts in that folder, works, and answers in the channel. Both need <a href="#claude">Claude Code</a> and work in the windows of this Mac only.</p>
+<h3 id="chats-channels">Channels</h3>
+<p>Point at a workspace in the sidebar and click <strong>#</strong>. The first click makes the channel <strong>general</strong>. Each later one asks for a name: Return or a click elsewhere keeps it, Esc cancels, and a name that the workspace has already opens that channel.</p>
+<ul>
+<li>Write a message, and <strong>Rydlouka</strong> answers, the assistant of the app. She knows the folders and sessions of this workspace, can read them, and can give tasks to the folders. Ask her to arrange the sidebar, and she does: a new workspace with the folders she finds, a channel, another name or place for a workspace or session. She deletes and closes nothing, and she changes no files herself.</li>
+<li>Start a message with <code>@</code> and a folder to give that folder a task: <code>@site add a page about prices</code>. Rydlouka stays silent then, and the folder's agent answers. A message can name several folders. A message with <code>@rydlouka</code> goes to her alone, also when it names folders: she passes the work on. While you type a name, a list shows who has that part in the name: the arrow keys choose, Return or Tab takes one, Esc closes the list. In a workspace without folders the list offers <strong>Add Folder…</strong>.</li>
+<li>Return sends, Shift-Return starts a new line. While Rydlouka works, the chat shows that she is typing and what she does. <strong>Stop</strong> ends an answer that takes too long.</li>
+<li>A channel with unread messages is bold and shows their number. Right-click a channel to rename or delete it; deleting also removes its messages.</li>
+</ul>
+<p><strong># general</strong> at the top of the <a href="#sidebar-menu">sidebar menu</a> is the common chat. It belongs to no workspace, and Rydlouka sees all of them there.</p>
+<h3 id="chats-folders">Folders</h3>
+<p>Point at a workspace and click the folder button beside <strong>#</strong>, or right-click it and choose <strong>Add Folder…</strong>. Click a folder to see what it holds: the files on the left, the chosen file on the right. Markdown, HTML, pictures and PDF files are shown as documents, everything else as text. The view follows changes on disk. It changes nothing, runs no code of a page and loads nothing from the network.</p>
+<p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. Right-click it for <strong>Reveal in Finder</strong> and for <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
+<h3 id="chats-agents">How a folder works on a task</h3>
+<ol>
+<li>The first task opens a session under the folder and starts Claude Code in it, with your configuration, your permissions and the folder's own <code>CLAUDE.md</code>. It may read the other folders of the workspace.</li>
+<li>The agent writes in the channel when it understood the task, when it needs something, and when it is done.</li>
+<li>The next task goes to the same session. An agent that is busy gets it when it is free.</li>
+</ol>
+<p>An agent that cannot go on without you shows a card in the channel with the command it wants to run, and its session gets the blocked mark. Click <strong>Open Session</strong> and answer in the terminal. The card goes away by itself. Claude Code can ask there whether you trust a folder in which you have not used it before.</p>
+<p>After a restart of agterm an agent continues only when <a href="#restore">Restore sessions</a> runs commands again or keeps sessions alive. With fresh shells its session comes back as a shell, and the next task opens a new one.</p>
+<h3 id="chats-agents-write">Let any agent write in a chat</h3>
+<p>Every chat has a number, shown under its name. An agent in any session can write there:</p>
+<pre><code>agtermctl chat send 3 "The build is green"   # write in chat 3
+agtermctl chat read 3                        # read it
+agtermctl folder task site "deploy"          # give a folder a task</code></pre>
+<p>See <a href="/commands#chat">chat</a> and <a href="/commands#folder">folder</a> in the command reference. Messages are kept in <code>chats.sqlite</code> in agterm's state folder on this Mac.</p>
 </section>
 
           <!-- ROUTER -->

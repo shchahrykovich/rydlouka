@@ -188,6 +188,24 @@ paths:
   mirrored to `GhosttyApp.sessionInfoDisplay`. `flagged` shows it in the flagged view only. Hiding never
   clears the line. The picker shares the Settings ▸ Interface Sidebar section's last row.
 
+## Channels and folders
+
+- `WorkspaceSidebar+Places.swift` owns both: in the ordinary tree a workspace lists its channels, then its folders, then
+  its other sessions. The flagged view and remote windows have neither (`takesFoldersAndChannels`).
+- They are never selected sessions. A click opens them in the terminal area through `openPlace`, and `shownPlaceID` keeps
+  the row highlighted while `windowView` is `folder` or `chat`; the selected session's row is then not highlighted.
+- One highlight per window: while a sidebar menu view is shown, `syncSelection` deselects the outline and `SidebarMenu` draws
+  the same pill (`SidebarRowView.pillColor`) on its row. `lastRevealedSelection` stays, so the way back does not scroll.
+- The channels come from `Chats`, not from the store, so `reconcile` observes `actions.chats`.
+- A shell opened on a folder goes back there once (`GhosttySurfaceView.commandBackToFolder`) when its first OSC 7 report names
+  another directory, because a start file of the user's shell ended with `cd`. Only a plain new shell: never one with a command.
+- A new channel past the first is a row without a channel (`unnamedChannel`) whose name is edited at once; the channel is
+  made only when the edit is saved.
+- A session belongs to a folder through `Session.folderID` (`AppStore+WindowView`, `WorkspaceFolder.swift`), and its
+  place in `Workspace.sessions` stays flat. Drops reorder a folder's sessions inside it or take them out of it; a folder
+  takes no session from elsewhere, because the folder is where its agent works.
+- A folded folder shows what it hides with the marker of a folded parent.
+
 ## Workspace focus
 
 - Focus state is `focusedWorkspaceIDs: Set<UUID>` plus `focusEnabled`; turning the filter off preserves

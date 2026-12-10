@@ -16,8 +16,11 @@ struct WindowViewPage<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // a scroll view at the top edge draws its content under the title bar
+            .clipped()
             .foregroundStyle(chromeText)
-            .background(terminalColor)
+            // a color spreads into the safe area by default, over the line under the title bar
+            .background(terminalColor, ignoresSafeAreaEdges: [])
             .terminalColorScheme()
             .contentShape(Rectangle())
             .focusable()

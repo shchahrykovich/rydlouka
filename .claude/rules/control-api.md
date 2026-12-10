@@ -268,6 +268,9 @@ renumbering. Do not reintroduce a count anywhere.
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
+- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`
+- `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
+  command with no public surface
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches
 - `zmx.list`, `zmx.screen`, `zmx.prune`, `zmx.kill`, `zmx.kill.pane`, `zmx.reset`, `zmx.tree`, `zmx.attach`, `zmx.attach.group`, `zmx.present`
 - `catalog.subscribe`, `catalog.op`: served by agterm-server, and by a Mac in Live sessions mode for the window the
@@ -361,6 +364,22 @@ password dialog is open is refused.
   an app restart keeps its name and a reused pid gets none.
 - `result.id` is set on `add` and `remove` only: the CLI tells one route from a list of one by it.
 - `NSExceptionDomains` in Info.plist lets a web overlay load `http://NAME.localhost`; `NSAllowsLocalNetworking` does not cover it.
+
+Folders and chats serve this Mac only, an exception the owner approved: windows of another Mac and agterm-server have none
+(`AppStore.takesFoldersAndChannels`, `ServerCommandPolicy`).
+- A chat is addressed by its number and never by its name, which two workspaces can share. `ChatStore` (`<stateDir>/chats.sqlite`)
+  never gives a number out again. Chat 1 is the common one.
+- `ChatScope.session` is the caller's `AGTERM_SESSION_ID`, sent by the CLI. It names the author and puts its workspace first;
+  it is no proof of who wrote.
+- The assistant of the chats is Rydlouka (`ForkBranding.assistantName`), one `claude -p` per answer. `@rydlouka` is hers: no folder gets that name.
+- `chat.send` never starts her, or two agents could answer each other for ever. Only the user's own message,
+  typed in the app, does.
+- `ChatAgents` types a task only into a session that a task opened, and only while Claude Code there is idle: the Return
+  that sends a task would also accept an open permission prompt. Anything else is held and tried again.
+- A Claude Code it starts gets one extra hook, `chat waits --hook` on `PermissionRequest`, through `--settings`, so the user's own files are
+  not changed. The card in the chat shows the command and the answer is given in the terminal, never in the chat.
+- What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows
+  messages, folders and waits only.
 
 Claude usage (the Usage page, the limits in the status bar, Settings > Claude) is for the person at the screen:
 it deliberately has no command, read-back or CLI, and the skill does not describe it.

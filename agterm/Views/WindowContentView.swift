@@ -345,10 +345,8 @@ struct WindowContentView: View {
             titlebarHairline
             if shows(.sidebarMenu) {
                 SidebarMenu(store: store, chromeText: chromeText, fontSize: sidebarFontSize,
-                            searchHelp: helpHint("Go to Session", .sessionPalette),
                             tipsShown: terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered,
-                            router: actions.router,
-                            onSearch: { actions.toggleSessionPalette() })
+                            router: actions.router, unreadInCommonChat: actions.chats?.unread[ChatChannel.commonNumber] ?? 0)
             }
             WorkspaceSidebar(store: store, actions: actions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -453,6 +451,12 @@ struct WindowContentView: View {
                     UsagePage(model: usage, navigation: usageNavigation, actions: actions)
                 } else if store.windowView == .router, let router = actions.router {
                     RouterPage(router: router, folded: $foldedRouterProjects, actions: actions)
+                } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {
+                    FolderPage(browser: .of(folder), chromeText: chromeText, onClose: closeWindowView)
+                } else if let center = actions.chatCenter, let channel = store.shownChat.flatMap({ center.chats.channel($0.number) }) {
+                    ChatPage(center: center, channel: channel, chromeText: chromeText, actions: actions,
+                             keyboardFree: palette.mode == nil && !pick.modalPending, onClose: closeWindowView)
+                        .id(channel.number)
                 } else {
                     EmptyWindowView(view: store.windowView)
                 }

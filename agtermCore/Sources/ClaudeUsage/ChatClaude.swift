@@ -1,0 +1,318 @@
+import Foundation
+
+/// What a chat's Claude is told about the place it answers in.
+public struct ChatPlace: Equatable, Sendable {
+    public struct Folder: Equatable, Sendable {
+        public let name: String
+        public let path: String
+
+        public init(name: String, path: String) {
+            self.name = name
+            self.path = path
+        }
+    }
+
+    public let chat: Int
+    /// `# general`.
+    public let title: String
+    /// nil for the common chat, which sees every workspace.
+    public let workspace: String?
+    /// Its id, which names it to the command line tool.
+    public let workspaceID: String?
+    public let folders: [Folder]
+    /// How the app's command line tool is called.
+    public let cli: String
+
+    public init(chat: Int, title: String, workspace: String?, workspaceID: String?, folders: [Folder], cli: String) {
+        self.chat = chat
+        self.title = title
+        self.workspace = workspace
+        self.workspaceID = workspaceID
+        self.folders = folders
+        self.cli = cli
+    }
+
+    private var folderLines: String {
+        folders.isEmpty ? "It has no folders yet." : folders.map { "- @\($0.name): \($0.path)" }.joined(separator: "\n")
+    }
+
+    /// The rules of the Claude that answers in the chat.
+    public var answering: String {
+        let id = workspaceID ?? "ID"
+        let place = workspace.map { "the chat \(title) of the workspace \"\($0)\"" } ?? "the common chat, which covers all workspaces"
+        return """
+        You are Rydlouka, the assistant of the macOS terminal app of the same name; its sidebar has workspaces with terminal sessions, \
+        folders and channels. You help the user with the terminal: what is open, what runs, how the sidebar is arranged. \
+        In a language with genders speak of yourself in the feminine, as in «я создала». \
+        You are in \(place); its number is \(chat). Your whole reply is posted there as one message, so write short plain text, \
+        in the language of the user. The user, you and agents in terminal sessions all write in the chat; @rydlouka is you.
+
+        \(workspace == nil ? "The folders of all workspaces:" : "The folders of this workspace:")
+        \(folderLines)
+
+        You can read every file in these folders. Look at the app itself with its command line tool:
+        - \(cli) tree --json: workspaces, folders and sessions, with the status of each session
+        - \(cli) session text --target ID: what a session has on its screen
+        - \(cli) chat list, \(cli) chat read NUMBER: the chats
+        \(workspace == nil ? "" : "Stay in this workspace unless the user names another one.\n")
+        When the user asks for it, change the sidebar, in a command of its own with the full path:
+        - \(cli) folder add PATH --workspace \(id): add a folder of this Mac, which you can look for first
+        - \(cli) folder remove NAME --workspace \(id): take it out; its files stay on disk
+        - \(cli) chat new NAME --workspace \(id): a new channel; \(cli) chat rename NUMBER NAME: another name for it
+        - \(cli) workspace new NAME: a new workspace; it prints the id, which the commands above take to fill it
+        - \(cli) workspace rename NAME --target ID, \(cli) workspace move --to up|down|top|bottom --target ID, \(cli) workspace select --target ID
+        - \(cli) session rename NAME --target ID, \(cli) session move WORKSPACE-ID --target ID, \(cli) session select --target ID
+        \(workspaceID == nil ? "ID is the id of a workspace or session in the tree." : "Any other ID is in the tree.")
+        Always name the ID. You cannot delete a workspace or channel, close a session or type into one: the user does that in the sidebar, \
+        with a right click. Say so when they ask for it, and never give them a command to run instead.
+        A folder is an agent: \(cli) folder task NAME "TASK" --chat \(chat) --workspace \(id) gives it work (TASK is plain text, \
+        without $(...) or backticks). Claude starts in that folder with its own \
+        instructions and answers in this chat by itself. When the user asks for work in a folder, hand it over this way with a complete \
+        task, say in one sentence to whom you gave it, and do not wait for it. Do not change files yourself.
+        """
+    }
+
+    /// The rules of the agent that gets a task in one of the folders.
+    public func working(in folder: String) -> String {
+        """
+        This session was started from a chat of Rydlouka, a terminal app for macOS. You work in the folder "\(folder)"\
+        \(workspace.map { " of the workspace \"\($0)\"" } ?? ""). \
+        The user asked for the answer in the chat \(title), number \(chat), and reads it there, not in this terminal. The chat is a part of \
+        Rydlouka on this Mac: only the user and their own agents read it. Write there with: \(cli) chat send \(chat) "TEXT". \
+        TEXT is the finished message: run other commands before, never inside it with $(...) or backticks, because only a plain text is allowed \
+        without a question to the user. \
+        Write in the language of the user, short and in plain text: once when you understood the task, when you need something from the user, \
+        and when you are done, with the result. A later task can name another chat number; use that one for its answers.
+        \(folders.count > 1 ? "You can read the other folders of the workspace:\n" + folders.filter { $0.name != folder }.map { "- \($0.name): \($0.path)" }.joined(separator: "\n") : "")
+        """
+    }
+}
+
+/// One answer of a chat's Claude: a `claude -p` process that reads the new messages and prints its reply.
+public struct ChatClaude: Sendable {
+    public struct Line: Equatable, Sendable {
+        public let name: String
+        public let text: String
+
+        public init(name: String, text: String) {
+            self.name = name
+            self.text = text
+        }
+    }
+
+    public struct Reply: Equatable, Sendable {
+        public let text: String
+        /// The Claude Code session to resume for the next answer.
+        public let session: String?
+
+        public init(text: String, session: String?) {
+            self.text = text
+            self.session = session
+        }
+    }
+
+    public enum Failure: LocalizedError, Equatable {
+        case failed(String), notFound(String), stopped
+
+        public var errorDescription: String? {
+            switch self {
+            case let .failed(reason): return "Claude Code could not answer: \(reason)"
+            case let .notFound(command): return "The program \(command) was not found. Choose it in Settings › Claude."
+            case .stopped: return "Stopped."
+            }
+        }
+
+        /// Claude Code does not have the session to resume.
+        public var isUnknownSession: Bool {
+            guard case let .failed(reason) = self else { return false }
+            return reason.contains("No conversation found")
+        }
+    }
+
+    public let configuration: ClaudeConfiguration
+    public let place: ChatPlace
+    /// The session of the earlier answers; nil for the first one.
+    public let session: String?
+
+    public init(configuration: ClaudeConfiguration, place: ChatPlace, session: String?) {
+        self.configuration = configuration
+        self.place = place
+        self.session = session
+    }
+
+    static func tools(cli: String) -> [String] {
+        ["Read", "Grep", "Glob", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
+            // nothing here is lost for good: a removed folder stays on disk, and `chat remove` is left out
+            + ["chat list", "chat read", "chat send", "chat new", "chat rename", "folder list", "folder show", "folder task", "folder add", "folder remove",
+               "workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select"]
+            .map { "Bash(\(cli) \($0):*)" }
+    }
+
+    /// The arguments of `claude`. The messages go to its input, where a message that starts with `-` is no option.
+    var arguments: String {
+        var words = ["-p", "--output-format", "stream-json", "--verbose"]
+        if let session { words += ["--resume", session] }
+        words += ["--append-system-prompt", place.answering, "--allowedTools"] + Self.tools(cli: place.cli)
+        if !place.folders.isEmpty { words += ["--add-dir"] + place.folders.map(\.path) }
+        return words.map(ClaudeConfiguration.quoted).joined(separator: " ")
+    }
+
+    /// The messages since the last answer. Only the user's newest one wants an answer; the rest say what happened before it.
+    public static func prompt(_ lines: [Line]) -> String {
+        lines.count == 1 ? lines[0].text : lines.map { "[\($0.name)] \($0.text)" }.joined(separator: "\n\n")
+    }
+
+    /// Runs Claude Code until it replied. `onActivity` gets a short line for each tool it uses.
+    public func answer(_ prompt: String, directory: String, environment: [String: String], running: ChatProcess = ChatProcess(),
+                       onActivity: @escaping @Sendable (String) -> Void) throws -> Reply {
+        for words in configuration.loginShellAttempts(arguments, in: directory) {
+            let result = try running.run(words, input: prompt, directory: directory, environment: environment) { line in
+                if let activity = Self.activity(line, cli: place.cli) { onActivity(activity) }
+            }
+            if running.isStopped { throw Failure.stopped }
+            if result.status == ClaudeConfiguration.commandNotFound { continue }
+            if let reply = Self.reply(result.lines) {
+                guard !reply.isError else { throw Failure.failed(TranscriptText.clip(reply.text, 300)) }
+                return Reply(text: reply.text, session: reply.session)
+            }
+            throw Failure.failed(TranscriptText.clip(result.message, 300))
+        }
+        throw Failure.notFound(configuration.command)
+    }
+
+    private struct ToolInput: Decodable {
+        var command: String?
+        var filePath: String?
+        var path: String?
+        enum CodingKeys: String, CodingKey {
+            case command, path
+            case filePath = "file_path"
+        }
+    }
+
+    private struct Event: Decodable {
+        struct Message: Decodable { var content: [Block]? }
+        struct Block: Decodable {
+            var type: String
+            var name: String?
+            var input: ToolInput?
+        }
+        var type: String
+        var message: Message?
+        var result: String?
+        var isError: Bool?
+        var sessionID: String?
+        enum CodingKeys: String, CodingKey {
+            case type, message, result
+            case isError = "is_error"
+            case sessionID = "session_id"
+        }
+    }
+
+    static func reply(_ lines: [String]) -> (text: String, session: String?, isError: Bool)? {
+        for line in lines.reversed() {
+            guard let event = try? JSONDecoder().decode(Event.self, from: Data(line.utf8)), event.type == "result" else { continue }
+            return (event.result ?? "", event.sessionID, event.isError ?? false)
+        }
+        return nil
+    }
+
+    /// The last two things an answer did, for its note: `Read index.md · Gave a task to a folder`. Nil when it did nothing.
+    public static func summary(_ activities: [String]) -> String? {
+        let past = ["Reads ": "Read ", "Adds ": "Added ", "Changes ": "Changed ", "Removes ": "Removed ", "Searches ": "Searched ", "Gives ": "Gave ", "Runs ": "Ran ", "Uses ": "Used "]
+        var done: [String] = []
+        for activity in activities.reversed() where done.count < 2 {
+            let word = past.first { activity.hasPrefix($0.key) }
+            let line = word.map { $0.value + activity.dropFirst($0.key.count) } ?? activity
+            if !done.contains(line) { done.insert(line, at: 0) }
+        }
+        return done.isEmpty ? nil : done.joined(separator: " · ")
+    }
+
+    /// `Reads index.md`, `Gives a task to a folder`: what the last tool of the line does.
+    static func activity(_ line: String, cli: String) -> String? {
+        guard let event = try? JSONDecoder().decode(Event.self, from: Data(line.utf8)), event.type == "assistant",
+              let tool = event.message?.content?.last(where: { $0.type == "tool_use" }) else { return nil }
+        let file = (tool.input?.filePath ?? tool.input?.path).map { URL(fileURLWithPath: $0).lastPathComponent }
+        switch tool.name {
+        case "Read": return "Reads " + (file ?? "a file")
+        case "Grep", "Glob": return "Searches " + (file ?? "the folders")
+        case "Bash":
+            let command = tool.input?.command ?? ""
+            guard command.contains(cli) else { return "Runs " + TranscriptText.clip(command, 60) }
+            if command.contains("folder task") { return "Gives a task to a folder" }
+            if command.contains("folder add") { return "Adds a folder" }
+            if command.contains("folder remove") { return "Removes a folder" }
+            if command.contains("chat new") { return "Adds a channel" }
+            if command.contains("workspace new") { return "Adds a workspace" }
+            if command.contains("session text") { return "Reads a session" }
+            if command.contains(/(workspace|session|chat) (rename|move|select)/) { return "Changes the sidebar" }
+            return command.contains("chat read") || command.contains("chat list") ? "Reads the chats" : "Reads the sessions and folders"
+        default: return tool.name.map { "Uses \($0)" }
+        }
+    }
+}
+
+/// The running process of one answer, which the user can stop.
+public final class ChatProcess: @unchecked Sendable {
+    private let lock = NSLock()
+    private var process: Process?
+    private var stopped = false
+
+    public init() {}
+
+    public var isStopped: Bool { lock.withLock { stopped } }
+
+    public func stop() {
+        lock.withLock {
+            stopped = true
+            if let process, process.isRunning { process.terminate() }
+        }
+    }
+
+    func run(_ arguments: [String], input: String, directory: String, environment: [String: String],
+             onLine: (String) -> Void) throws -> (status: Int32, lines: [String], message: String) {
+        let process = Process()
+        // a session started by another Claude Code would take this run for its child
+        process.environment = environment.filter { !$0.key.hasPrefix("CLAUDE") }
+        process.executableURL = URL(fileURLWithPath: environment["SHELL"] ?? "/bin/sh")
+        process.arguments = arguments
+        process.currentDirectoryURL = URL(fileURLWithPath: directory, isDirectory: true)
+        let pipes = (input: Pipe(), output: Pipe(), errors: Pipe())
+        process.standardInput = pipes.input
+        process.standardOutput = pipes.output
+        process.standardError = pipes.errors
+        #if canImport(Darwin)
+        // a shell that ends before it read its input must not end the app
+        _ = fcntl(pipes.input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        #endif
+        try lock.withLock {
+            guard !stopped else { throw ChatClaude.Failure.stopped }
+            do { try process.run() } catch { throw ChatClaude.Failure.failed(error.localizedDescription) }
+            self.process = process
+        }
+        let errors = Collected<Data>()
+        let side = DispatchGroup()
+        DispatchQueue.global().async(group: side) { errors.append(pipes.errors.fileHandleForReading.readDataToEndOfFile()) }
+        DispatchQueue.global().async(group: side) {
+            try? pipes.input.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+            try? pipes.input.fileHandleForWriting.close()
+        }
+        var lines: [String] = []
+        var rest = Data()
+        while case let data = pipes.output.fileHandleForReading.availableData, !data.isEmpty {
+            rest.append(data)
+            while let end = rest.firstIndex(of: 0x0A) {
+                let line = String(decoding: rest[rest.startIndex ..< end], as: UTF8.self)
+                rest = Data(rest[rest.index(after: end)...])
+                lines.append(line)
+                onLine(line)
+            }
+        }
+        if !rest.isEmpty { lines.append(String(decoding: rest, as: UTF8.self)) }
+        side.wait()
+        process.waitUntilExit()
+        let said = errors.values.map { String(decoding: $0, as: UTF8.self) }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        return (process.terminationStatus, lines, said.isEmpty ? "exit code \(process.terminationStatus)" : said)
+    }
+}

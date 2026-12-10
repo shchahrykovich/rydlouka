@@ -1,0 +1,71 @@
+import Foundation
+
+/// A file or a folder in the tree of a workspace folder.
+public struct FolderEntry: Equatable, Identifiable, Sendable {
+    public let path: String
+    public let isDirectory: Bool
+
+    public var id: String { path }
+    public var name: String { (path as NSString).lastPathComponent }
+
+    public init(path: String, isDirectory: Bool) {
+        self.path = path
+        self.isDirectory = isDirectory
+    }
+}
+
+/// Reads the folders that the folder view shows.
+public enum FolderListing {
+    /// How a file is shown: `text` is a guess until it is read.
+    public enum Kind: Equatable, Sendable {
+        case markdown, page, picture, drawing, pdf, text
+    }
+
+    private static let left: Set<String> = [".git", ".DS_Store"]
+    private static let starts = ["readme.md", "index.md", "claude.md"]
+
+    /// Folders first, then files, both by name as Finder sorts them.
+    public static func entries(of directory: String) -> [FolderEntry] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []
+        return names.filter { !left.contains($0) }.map { name in
+            let path = (directory as NSString).appendingPathComponent(name)
+            var isDirectory: ObjCBool = false
+            _ = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            return FolderEntry(path: path, isDirectory: isDirectory.boolValue)
+        }.sorted { one, other in
+            if one.isDirectory != other.isDirectory { return one.isDirectory }
+            return one.name.compare(other.name, options: [.caseInsensitive, .numeric]) == .orderedAscending
+        }
+    }
+
+    /// The file shown before the user chooses one: what the folder says about itself.
+    public static func firstFile(in entries: [FolderEntry]) -> String? {
+        starts.lazy.compactMap { name in entries.first { !$0.isDirectory && $0.name.lowercased() == name }?.path }.first
+    }
+
+    public static func kind(ofFile path: String) -> Kind {
+        let type = (path as NSString).pathExtension.lowercased()
+        if LinkPolicy.markdownExtensions.contains(type) { return .markdown }
+        if LinkPolicy.imageExtensions.contains(type) { return .picture }
+        if DocumentPage.extensions.contains(type) { return .page }
+        if PdfPage.extensions.contains(type) { return .pdf }
+        return type == "svg" ? .drawing : .text
+    }
+
+    /// The file or folder `name` inside `root`; nil when it is not there or lies outside.
+    public static func path(of name: String, in root: String) -> String? {
+        guard let path = MarkdownPage.lexicalPath(name, folder: root), FileManager.default.fileExists(atPath: path) else { return nil }
+        return path
+    }
+
+    /// The folders between `root` and `path`, outermost first, which the tree opens to show `path`.
+    public static func parents(of path: String, in root: String) -> [String] {
+        var parents: [String] = []
+        var folder = (path as NSString).deletingLastPathComponent
+        while folder.count > root.count, folder.hasPrefix(root) {
+            parents.insert(folder, at: 0)
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return parents
+    }
+}

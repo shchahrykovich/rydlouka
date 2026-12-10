@@ -188,6 +188,14 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("router.trust"))
     }
 
+    func perform(_: FolderCommand, in _: ChatScope) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("folder"))
+    }
+
+    func perform(_: ChatCommand, in _: ChatScope) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("chat"))
+    }
+
     func linkOpenMode(_: LinkOpenMode?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("browser.links"))
     }

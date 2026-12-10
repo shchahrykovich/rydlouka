@@ -18,6 +18,7 @@ public enum ControlEventKind: String, Codable, CaseIterable, Sendable, Equatable
     case openerRun = "opener.run"
     case progress
     case router
+    case chat
 }
 
 /// Kind-specific event data. Optional fields keep the encoded payload compact while preserving one
@@ -65,6 +66,9 @@ public struct ControlEventPayload: Codable, Sendable, Equatable {
     public var reason: String?
     /// The `router` route's address; its `name` is the route's key and its `state` added, removed, online or offline.
     public var address: String?
+    /// The `chat` event's chat number. Its `name` is the chat's, its `state` message, created, renamed or removed, its
+    /// `from` the author and its `messageID` the message's number; the text is never carried.
+    public var chat: Int?
 
     public init(name: String? = nil, status: String? = nil, pane: String? = nil,
                 blink: Bool? = nil, color: String? = nil, shape: String? = nil,

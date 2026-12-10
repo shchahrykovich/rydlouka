@@ -11,7 +11,7 @@ struct WindowViewCommandTests {
         return try command.makeRequest()
     }
 
-    @Test(arguments: WindowView.allCases)
+    @Test(arguments: WindowView.commandViews)
     func windowViewSendsTheView(_ view: WindowView) throws {
         #expect(try request(["window", "view", view.rawValue]) == ControlRequest(cmd: .windowView, args: ControlArgs(mode: view.rawValue)))
     }

@@ -59,11 +59,18 @@ extension WorkspaceSidebar.Coordinator {
             let open = expandedParentIDs.contains(parent.id)
             if open, !outline.isItemExpanded(parent) { outline.expandItem(parent) }
             if !open, outline.isItemExpanded(parent) { outline.collapseItem(parent) }
+            if open, parent.kind == .folder { applyExpansion(ofParents: parent.children) }
         }
     }
 
     func parentExpansionChanged(_ parent: SidebarNode, expanded: Bool) {
         if expanded { expandedParentIDs.insert(parent.id) } else { expandedParentIDs.remove(parent.id) }
+        if parent.kind == .folder {
+            if !suppressExpansionPersist { store.setFolderExpanded(parent.id, expanded: expanded) }
+            if expanded { applyExpansion(ofParents: parent.children) }
+            reconcile()
+            return
+        }
         if !suppressExpansionPersist { store.setSessionExpanded(parent.id, expanded: expanded) }
         guard let outline = outlineView, case let row = outline.row(forItem: parent), row >= 0,
               let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView else { return }

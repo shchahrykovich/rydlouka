@@ -186,6 +186,21 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case routerList = "router.list"
     case routerStatus = "router.status"
     case routerTrust = "router.trust"
+    /// folder.* and chat.* work in windows of this Mac alone; a chat is addressed by its number.
+    case folderAdd = "folder.add"
+    case folderRemove = "folder.remove"
+    case folderList = "folder.list"
+    case folderShow = "folder.show"
+    case folderTask = "folder.task"
+    case chatList = "chat.list"
+    case chatNew = "chat.new"
+    case chatSend = "chat.send"
+    case chatRead = "chat.read"
+    case chatShow = "chat.show"
+    case chatRename = "chat.rename"
+    case chatRemove = "chat.remove"
+    /// chatWaits is a Claude Code hook saying that its session waits for an answer, or works again; not in the catalog.
+    case chatWaits = "chat.waits"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an
@@ -575,6 +590,11 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var icon: String?
     /// route is the route `router.add` adds.
     public var route: LocalRoute?
+    /// chat is the number of a chat.
+    public var chat: Int?
+    /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first
+    /// place where a folder or a workspace is looked for.
+    public var session: String?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -866,6 +886,10 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var routes: [ControlRouteNode]?
     /// router is the state `router.status`, `router.trust` and `router.list` answer with.
     public var router: ControlRouterStatus?
+    /// folders answer `folder.*`, chats and chatMessages answer `chat.*`.
+    public var folders: [ControlFolderNode]?
+    public var chats: [ControlChatNode]?
+    public var chatMessages: [ControlChatMessage]?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
                 windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,

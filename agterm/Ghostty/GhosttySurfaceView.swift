@@ -69,6 +69,9 @@ final class GhosttySurfaceView: NSView, PaneRoleMutableSurface {
     /// Whether this primary/split pane launched through zmx. Fixed before `createSurface` reads its config.
     let backedByZmx: Bool
 
+    /// Set until the first prompt of a shell that was opened on a folder of its workspace.
+    var returnsToFolder = false
+
     /// The session whose visual config this surface inherits when it deliberately has no `session`: the scratch
     /// renders the owner's watermark and reports its PWD only to `scratchCwd`. Nil for overlays and quick terminals.
     weak var watermarkSession: Session?
@@ -510,6 +513,16 @@ final class GhosttySurfaceView: NSView, PaneRoleMutableSurface {
 
     // MARK: - Callback entry points
 
+    /// A start file of the user's shell can end with a `cd`; a terminal opened on a folder then goes back, once.
+    func commandBackToFolder(from pwd: String) -> String? {
+        guard returnsToFolder else { return nil }
+        returnsToFolder = false
+        func resolved(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        guard initialInput == nil, backedByZmx || command == nil, resolved(pwd) != resolved(workingDirectory),
+              FileManager.default.fileExists(atPath: workingDirectory) else { return nil }
+        return " cd -- " + CommandRestore.shellQuotedLine([workingDirectory]) + "\n"
+    }
+
     func applyPwd(_ rawPwd: String) {
         // already on the main actor (the callback hops via DispatchQueue.main.async); `currentCwd` is observed,
         // so the sidebar row refreshes live. the OSC 7 value flows unquoted into a /bin/sh -c line via
@@ -528,6 +541,10 @@ final class GhosttySurfaceView: NSView, PaneRoleMutableSurface {
             if session?.splitCwd != pwd { session?.splitCwd = pwd }
         } else {
             if session?.currentCwd != pwd { session?.currentCwd = pwd }
+            if let back = commandBackToFolder(from: pwd) {
+                // the report comes just before the prompt, and what is typed earlier is shown twice
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in _ = self?.inject(text: back) }
+            }
         }
     }
 

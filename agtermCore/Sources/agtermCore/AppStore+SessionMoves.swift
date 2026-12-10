@@ -50,7 +50,7 @@ extension AppStore {
         let end = Self.groupEnd(from: target.sessionIndex, in: sessions)
         let companions = end - target.sessionIndex - 1
         let destination = target.sessionIndex + 1 + min(max(0, index ?? companions), companions)
-        block.forEach { $0.parentID = parentID }
+        block.forEach { ($0.parentID, $0.folderID) = (parentID, nil) }
         workspaces[target.workspaceIndex].sessions.insert(contentsOf: block, at: destination)
         if let selected = selectedSessionID, block.contains(where: { $0.id == selected }) { disableFocusIfSelectionOutsideSet(selected) }
         pruneSidebarSelection()
@@ -126,7 +126,9 @@ extension AppStore {
             moveSession(id, toWorkspace: workspaceID, at: parent + 1 + dest)
             return
         }
-        let units = sessions.indices.filter { sessions[$0].parentID == nil }
+        let workspace = workspaces[location.workspaceIndex]
+        let folder = workspace.folder(of: sessions[location.sessionIndex])?.id
+        let units = sessions.indices.filter { sessions[$0].parentID == nil && workspace.folder(of: sessions[$0])?.id == folder }
         guard let unit = units.firstIndex(of: location.sessionIndex),
               let dest = direction.destinationIndex(from: unit, count: units.count) else { return }
         let remaining = units.filter { $0 != location.sessionIndex }
@@ -157,6 +159,8 @@ extension AppStore {
         let sessions = workspaces[targetIndex].sessions
         let destination = anchor.flatMap { id in sessions.firstIndex { $0.id == id } } ?? sessions.count
         workspaces[targetIndex].sessions.insert(contentsOf: moving, at: destination)
+        // a folder belongs to one workspace, so a session that left it must not return to it by moving back
+        for session in moving where workspaces[targetIndex].folder(of: session) == nil { session.folderID = nil }
         if let selectedSessionID, block.contains(selectedSessionID) { disableFocusIfSelectionOutsideSet(selectedSessionID) }
         pruneSidebarSelection()
         if parentChanged || before != workspaces.map({ $0.sessions.map(\.id) }) { scheduleTreeChanged() }

@@ -43,6 +43,7 @@ extension AppStore {
         case .success(let target):
             guard let row = session(withID: id) else { return .failure(.noSuchSession) }
             row.parentID = nil
+            row.folderID = nil
             relocate([id], toWorkspace: target.workspace, before: target.anchor, parentChanged: true)
             if row.remoteHost != nil { onRemoteRowPromoted?(row) }
             return .success(())
@@ -57,7 +58,7 @@ extension AppStore {
             return .success((source.workspaceIndex, topLevel(after: parentID, in: source.workspaceIndex)))
         case .workspace(let workspaceID, let slot):
             guard let index = workspaces.firstIndex(where: { $0.id == workspaceID }) else { return .failure(.noSuchWorkspace) }
-            let roots = workspaces[index].sessions.filter { $0.parentID == nil }
+            let roots = workspaces[index].looseSessions
             return .success((index, slot.flatMap { roots.indices.contains(max(0, $0)) ? roots[max(0, $0)].id : nil }))
         case .beside(let anchorID, let after):
             guard anchorID != id else { return .failure(.ownAnchor) }
@@ -76,7 +77,7 @@ extension AppStore {
         case .afterOwnGroup:
             return nil
         case .workspace(let workspaceID, let slot):
-            let roots = workspaces.first { $0.id == workspaceID }?.sessions.filter { $0.parentID == nil && $0.id != id }.map(\.id) ?? []
+            let roots = workspaces.first { $0.id == workspaceID }?.looseSessions.filter { $0.id != id }.map(\.id) ?? []
             return RemoteOperation.promotionPlacement(workspace: workspaceID, slot: slot, roots: roots)
         case .beside(let anchor, let after):
             return after ? .after(anchor) : .before(anchor)

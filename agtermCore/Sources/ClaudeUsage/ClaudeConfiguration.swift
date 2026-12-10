@@ -73,9 +73,35 @@ public struct ClaudeConfiguration: Codable, Equatable, Sendable, Identifiable {
     /// `command` run by the user's interactive login shell, where the PATH is the one they know. Claude Code takes
     /// the place of the shell. zsh starts without job control: the pane then has no captured program, so a restart
     /// runs this whole command again and Claude Code keeps its folder.
-    public static func terminalCommand(_ command: String, shell: String) -> String {
+    public static func terminalCommand(_ command: String, in folder: String, shell: String) -> String {
         let isZsh = shell.hasSuffix("/zsh")
-        return ([quoted(shell)] + (isZsh ? ["+m"] : []) + ["-lic", quoted("exec " + command)]).joined(separator: " ")
+        return ([quoted(shell)] + (isZsh ? ["+m"] : []) + ["-lic", quoted("exec " + inFolder(folder, command))]).joined(separator: " ")
+    }
+
+    /// A start file of the user's shell can end with `cd`, so the folder is set after it. `/bin/sh` does that, because
+    /// `cd` is often an alias in an interactive shell.
+    static func inFolder(_ folder: String, _ command: String) -> String {
+        "/bin/sh -c " + quoted("cd " + quoted(folder) + " && exec " + command)
+    }
+
+    /// The status of a shell that did not find the program.
+    static let commandNotFound: Int32 = 127
+    private static let installPlaces = ["~/.local/bin/claude", "~/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+
+    /// An app started from Finder has no PATH from the user's shell, so the login shell runs the command, then the
+    /// interactive one, then the places where Claude Code installs itself.
+    func loginShellAttempts(_ arguments: String, in folder: String? = nil) -> [[String]] {
+        func both(_ configuration: ClaudeConfiguration) -> [[String]] {
+            let program = configuration.shellCommand(arguments, withoutAPIKey: true)
+            let command = folder.map { Self.inFolder($0, program) } ?? program
+            return [["-l", "-c", command], ["-l", "-i", "-c", command]]
+        }
+        guard !command.contains("/") else { return both(self) }
+        return both(self) + Self.installPlaces.filter { FileManager.default.isExecutableFile(atPath: Self.expand($0)) }.flatMap { place in
+            var installed = self
+            installed.command = place
+            return both(installed)
+        }
     }
 
     static func quoted(_ word: String) -> String {

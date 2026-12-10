@@ -5,6 +5,12 @@ import Testing
 struct ControlEventProtocolTests {
     private let run = UUID(uuidString: "CBB5E3D0-7A9B-4C96-9EA2-18B14380DDB1")!
 
+    private var chatMessage: ControlEventPayload {
+        var payload = ControlEventPayload(name: "general", from: "docs", messageID: "12", state: "message")
+        payload.chat = 3
+        return payload
+    }
+
     @Test func everyEventKindAndPayloadRoundTrips() throws {
         let events = [
             ControlEvent(seq: 1, ts: 1.25, kind: .status, window: "win", workspace: "work", session: "sess",
@@ -41,6 +47,8 @@ struct ControlEventProtocolTests {
                          payload: ControlEventPayload(name: "api", pane: "left", state: "set", transition: "started",
                                                       percent: 42)),
             ControlEvent(seq: 17, ts: 17.5, kind: .router, payload: ControlEventPayload(name: "shop", state: "added", address: "http://shop.localhost")),
+            ControlEvent(seq: 18, ts: 18.5, kind: .chat, window: "win", workspace: "work", session: "sess",
+                         payload: chatMessage),
         ]
 
         let data = try JSONEncoder().encode(events)
@@ -92,6 +100,7 @@ struct ControlEventProtocolTests {
                          payload: ControlEventPayload(name: "api", pane: "right", transition: "cleared", reason: "expired")),
             ControlEvent(seq: 18, ts: 18.5, kind: .router, session: "sess",
                          payload: ControlEventPayload(name: "shop", state: "removed", reason: "exited", address: "http://shop.localhost")),
+            ControlEvent(seq: 19, ts: 19.5, kind: .chat, window: "win", workspace: "work", session: "sess", payload: chatMessage),
         ]
         let expected = [
             ##"{"kind":"status","payload":{"blink":true,"color":"#aabbcc","name":"api","pane":"right","##
@@ -116,6 +125,8 @@ struct ControlEventProtocolTests {
                 + ##""seq":17,"session":"sess","ts":17.5,"window":"win","workspace":"work"}"##,
             ##"{"kind":"router","payload":{"address":"http:\/\/shop.localhost","name":"shop","reason":"exited","state":"removed"},"##
                 + ##""seq":18,"session":"sess","ts":18.5}"##,
+            ##"{"kind":"chat","payload":{"chat":3,"from":"docs","messageID":"12","name":"general","state":"message"},"##
+                + ##""seq":19,"session":"sess","ts":19.5,"window":"win","workspace":"work"}"##,
         ]
 
         #expect(try events.map(canonicalJSON) == expected)

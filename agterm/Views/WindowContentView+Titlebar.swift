@@ -9,7 +9,7 @@ extension WindowContentView {
     /// The window title at the terminal's leading edge, shared with the zoom titlebar. A child view, so its
     /// session-name reads register on its own body and an OSC title tick never invalidates this one (#516).
     var titleLabel: TitlebarLabel {
-        TitlebarLabel(store: store, library: library, windowID: windowID, toolbarMode: toolbarMode,
+        TitlebarLabel(store: store, library: library, windowID: windowID, chats: actions.chats, isZoomed: terminalZoom.target != nil, toolbarMode: toolbarMode,
                       chromeText: chromeText, showsWorkspaceName: shows(.workspaceName),
                       showsSessionName: shows(.sessionName), showsWindowName: shows(.windowName),
                       showsContext: shows(.sessionContext), showsRemoteHost: shows(.remoteHost))
@@ -17,7 +17,7 @@ extension WindowContentView {
 
     /// Feeds the OS window title to `WindowAccessor` from its own body, for the same reason as `titleLabel`.
     var windowTitleSync: WindowTitleSync {
-        WindowTitleSync(store: store, library: library, windowID: windowID, captureOnExit: captureOnExit,
+        WindowTitleSync(store: store, library: library, windowID: windowID, chats: actions.chats, isZoomed: terminalZoom.target != nil, captureOnExit: captureOnExit,
                         reopenWindow: { actions.openWindow?($0) })
     }
 
@@ -289,6 +289,9 @@ struct WindowTitleSync: View {
     let store: AppStore
     let library: WindowLibrary
     let windowID: WindowInfo.ID
+    var chats: Chats?
+    /// A zoomed terminal covers the view the window shows.
+    var isZoomed = false
     let captureOnExit: AppDelegate.ExitCapture?
     let reopenWindow: @MainActor (WindowInfo.ID) -> Void
 
@@ -298,9 +301,23 @@ struct WindowTitleSync: View {
     }
 
     private var title: String {
-        let session = store.activeSession?.displayName ?? AppIdentity.displayName
+        let session = (isZoomed ? nil : store.shownPlace(chats)?.name) ?? store.activeSession?.displayName ?? AppIdentity.displayName
         guard let name = library.customWindowName(for: windowID) else { return session }
         return "\(session) — \(name)"
+    }
+}
+
+private extension AppStore {
+    /// What the window shows in place of a session; nil while it shows its sessions.
+    func shownPlace(_ chats: Chats?) -> (name: String, workspace: String?)? {
+        switch windowView {
+        case .terminal: return nil
+        case .folder: return shownFolderID.flatMap { folder(withID: $0) }.map { ($0.folder.name, $0.workspace.name) }
+        case .chat:
+            guard let shown = shownChat, let channel = chats?.channel(shown.number) else { return (windowView.displayName, nil) }
+            return (channel.title, workspaces.first { $0.id == channel.workspace }?.name)
+        case .automations, .usage, .router: return (windowView.displayName, nil)
+        }
     }
 }
 
@@ -311,6 +328,9 @@ struct TitlebarLabel: View {
     let store: AppStore
     let library: WindowLibrary
     let windowID: WindowInfo.ID
+    var chats: Chats?
+    /// A zoomed terminal covers the view the window shows.
+    var isZoomed = false
     let toolbarMode: ToolbarMode
     let chromeText: Color
     let showsWorkspaceName: Bool
@@ -363,6 +383,11 @@ struct TitlebarLabel: View {
     }
 
     private var composition: TitlebarComposition {
+        if !isZoomed, let place = store.shownPlace(chats) {
+            return .compose(.init(workspaceName: showsWorkspaceName ? place.workspace : nil, sessionName: showsSessionName ? place.name : nil,
+                                  windowName: showsWindowName ? library.customWindowName(for: windowID) : nil, context: nil, detail: "",
+                                  remoteHost: nil), mode: toolbarMode)
+        }
         // the workspace is looked up from the ACTIVE SESSION, not `currentWorkspaceID`: selecting an
         // empty workspace makes it current while the previous session stays selected, and the title
         // names the session's home.

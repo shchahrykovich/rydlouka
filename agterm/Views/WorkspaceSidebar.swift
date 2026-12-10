@@ -100,12 +100,13 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // (GhosttyApp.notificationBadgeEnabled) is NOT observable and drives a re-reconcile via
         // .agtermAppearanceChanged, like toolbarMode.
         _ = store.workspaces.map {
-            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.icon, $0.sessions.map {
+            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.icon, $0.folders, $0.sessions.map {
                 ($0.id, $0.displayName, $0.hasSplit, $0.splitAxis, $0.unseenCount, $0.agentIndicator, $0.flagged,
-                 $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, store.shownProgress(of: $0))
+                 $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, $0.folderID, store.shownProgress(of: $0))
             })
         }
         _ = (RowIconImages.shared.revision, actions.router?.sessionNames)
+        _ = (actions.chats?.channels, actions.chats?.unread, store.windowView, store.shownFolderID, store.shownChat)
         _ = store.selectedSessionID
         _ = store.sidebarSelectionIDs
         // sidebarMode flips the whole data source (tree ↔ flagged view), so a mode change must rebuild.
@@ -133,6 +134,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
         private var roots: [SidebarNode] = []
         private var deferredRebuild = false
         private var deferredRenameNodes: [UUID: SidebarNode] = [:]
+        /// The row of a channel that gets its name now; it goes away with the edit, and a saved channel has its own row.
+        var unnamedChannel: (id: UUID, workspace: UUID)?
+        var chooseFolder: @MainActor (AppStore) -> String? = Coordinator.folderFromPanel
         /// Cache of node instances keyed by id, so identity is stable across reloads.
         var nodeCache: [UUID: SidebarNode] = [:]
         /// Guards `syncSelection` against re-entering the store via the selection-change callback it fires.
@@ -167,7 +171,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         private var expandedWorkspaceIDs = Set<UUID>() {
             didSet { store.noteSidebarExpansion(expandedWorkspaceIDs) }
         }
-        /// Parents whose companion rows are open, tracked like `expandedWorkspaceIDs`: a suppressed reveal
+        /// Parents whose companion rows are open, and open folders, tracked like `expandedWorkspaceIDs`: a suppressed reveal
         /// opens a folded parent without touching `Session.isExpanded`.
         var expandedParentIDs = Set<UUID>()
         /// Set true around PROGRAMMATIC `expandItem`/`collapseItem` (the launch/rebuild re-apply, the
@@ -190,7 +194,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         /// Stable pseudo-workspace id for the flat flagged group's `TreeShape`, so only a change to the
         /// flagged session list — not a per-call fresh id — triggers a rebuild.
-        private static let flaggedShapeID = UUID()
+        static let flaggedShapeID = UUID()
 
         /// The `userInfo` key AppKit uses for the item in `outlineViewItemDidExpand`/`DidCollapse`
         /// notifications (documented as the literal string `"NSObject"`).
@@ -233,8 +237,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
             renameController.onRenameEnded = { [weak self] node in
                 guard let self else { return }
                 if let node { deferredRenameNodes[node.id] = node }
+                unnamedChannel = nil
                 flushDeferredRenameUpdates()
             }
+            renameController.onChannelNamed = { [weak self] node, name in self?.nameChannel(node.id, name) }
             renameController.onMouseTrackingEnded = { [weak self] in self?.flushDeferredRenameUpdates() }
             // the menu/palette can't reach the inline editor directly, so they post a notification. Scoped
             // by `object: store`: the handlers' selected-session guard is NOT a per-window scope, so an
@@ -409,49 +415,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         // MARK: - Model rebuild
 
-        /// The tree SHAPE: a workspace's id and its ordered session ids. Equal shapes mean no
-        /// add/remove/move/reorder, so a content change takes a targeted per-row update. Row TEXT is NOT
-        /// here: a cwd-driven `displayName` change must not `reloadData` + re-expand, which jitters labels.
-        private struct TreeShape: Equatable {
-            let workspaceID: UUID
-            let sessionIDs: [UUID]
-            /// Each session's parent while companions nest, empty otherwise.
-            var parentIDs: [UUID?] = []
-        }
-
-        /// A row's visible content: label, split icon (`hasSplit`, so it stays while hidden), custom icon image, badge and
-        /// status. A delta reloads just that row, except a session's label alone, which its live cell takes in place.
-        private struct RowContent: Equatable {
-            var label: String
-            let hasSplit: Bool
-            let splitAxis: SplitAxis
-            let unseen: Int
-            let indicator: AgentIndicator
-            /// Whether the session is flagged (tree-mode filled-icon variant). A change re-badges just this
-            /// row via `reloadItem`. Always false for workspace rows.
-            let flagged: Bool
-            /// Whether the workspace is in the focus set (the black-weight grid icon). MEMBERSHIP only,
-            /// independent of `focusEnabled`, so marking re-renders just that row even while the filter is
-            /// off (with it on the shape changes too and the rebuild branch takes over). False for sessions.
-            let focusMember: Bool
-            /// The remote row's stream notice, nil while it is up or for a local row.
-            var presentationNotice: String?
-            /// The row's own tint, so a recolor or a clear reloads just that row.
-            var tint: SidebarTint?
-            var icon: String?
-            var foldedAttention: [CompanionStatus] = []
-            // a text-only relabel leaves the companion accessibility label stale
-            var companion = false
-            /// info is the shown info line; a change reloads the row and re-asks its height.
-            var info: [SessionInfoSpan]?
-
-            func differsOnlyInLabel(from other: RowContent) -> Bool {
-                var relabeled = self
-                relabeled.label = other.label
-                return label != other.label && relabeled == other
-            }
-        }
-
         /// The session's own agent-status indicator (`.idle` for an unknown id / workspace row). Shown
         /// regardless of selection — `completed --auto-reset` clears itself on `selectSession`, so a
         /// visited session drops its glyph without a render-time gate.
@@ -479,20 +442,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
             reloadChangedContentRows()
         }
 
-        /// The structural shape for the current mode and layout: the workspace rows `workspaceProjection`
-        /// yields, or one flat group of the flagged session ids. A change means an add/remove/move/reorder
-        /// (or a flag/unflag in flagged mode) and forces a full rebuild. The ordinary tree derives from
-        /// `visibleWorkspaces`, so marking a workspace or flipping the focus filter counts as a shape change too.
-        private func currentShape() -> [TreeShape] {
-            guard rendersWorkspaceRows else {
-                return [TreeShape(workspaceID: Self.flaggedShapeID, sessionIDs: store.orderedFlaggedSessions.map(\.id))]
-            }
-            return workspaceProjection.map {
-                TreeShape(workspaceID: $0.workspace.id, sessionIDs: $0.sessions.map(\.id),
-                          parentIDs: nestsCompanions ? $0.sessions.map(\.parentID) : [])
-            }
-        }
-
         /// Updates only the rows whose visible content changed, a badge roll-up's workspace row included. A label alone
         /// is relabeled in place; any other delta takes a per-row `reloadItem` at the
         /// row's stable frame, so the tree never re-lays-out. Skipped mid-rename so it can't drop an in-progress edit.
@@ -508,12 +457,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 let row = outline.row(forItem: node)
                 if content.info != previous?.info, row >= 0 { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integer: row)) }
             }
-            for workspace in store.workspaces {
-                reloadIfChanged(workspace.id, rowContent(forWorkspace: workspace))
-                for session in workspace.sessions {
-                    reloadIfChanged(session.id, rowContent(forSession: session, workspaceName: workspace.name))
-                }
-            }
+            for (id, content) in rowContents() { reloadIfChanged(id, content) }
         }
 
         /// Puts a new label on a session row's live cell; false when the row has no cell (collapsed or
@@ -526,40 +470,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
             field.stringValue = label
             cell.needsLayout = true
             return true
-        }
-
-        /// Records every row's current visible content, keyed by id, so the next reconcile can diff it.
-        private func snapshotRowContent() {
-            var snapshot: [UUID: RowContent] = [:]
-            for workspace in store.workspaces {
-                snapshot[workspace.id] = rowContent(forWorkspace: workspace)
-                for session in workspace.sessions {
-                    snapshot[session.id] = rowContent(forSession: session, workspaceName: workspace.name)
-                }
-            }
-            lastRowContent = snapshot
-        }
-
-        /// The visible content of a workspace row. One builder shared by `reloadChangedContentRows` and
-        /// `snapshotRowContent` so the snapshot and the diff can't drift.
-        private func rowContent(forWorkspace workspace: Workspace) -> RowContent {
-            RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
-                       unseen: effectiveUnseen(displayedUnseen(for: workspace)),
-                       indicator: AgentIndicator(), flagged: false,
-                       focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace))
-        }
-
-        /// The visible content of a session row. One builder shared by `reloadChangedContentRows` and
-        /// `snapshotRowContent` so the snapshot and the diff can't drift. Both callers pass the owning
-        /// `workspaceName` in, so the label needs no per-session lookup and the reconcile stays linear.
-        private func rowContent(forSession session: Session, workspaceName: String) -> RowContent {
-            RowContent(label: rowLabel(for: session, workspaceName: workspaceName), hasSplit: session.hasSplit,
-                       splitAxis: session.splitAxis,
-                       unseen: effectiveUnseen(session.unseenCount),
-                       indicator: session.agentIndicator, flagged: session.flagged,
-                       focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
-                       foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
-                       info: sessionInfo(for: session))
         }
 
         /// Rebuilds `roots` from the store, reusing cached node instances by id so NSOutlineView item
@@ -588,7 +498,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             lastMode = store.sidebarMode
             lastFlaggedLayout = flaggedLayout
             lastShape = currentShape()
-            snapshotRowContent()
+            lastRowContent = Dictionary(uniqueKeysWithValues: rowContents())
             (outline as? SidebarOutlineView)?.reservesDisclosureColumn = rendersWorkspaceRows && !leadingHidden.contains(.workspaceChevrons)
             (outline as? SidebarOutlineView)?.listsSessionsFlat = !rendersWorkspaceRows
             (outline as? SidebarOutlineView)?.alignsTopLevelLeaves = rendersWorkspaceRows && !leadingHidden.isEmpty
@@ -605,7 +515,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
                     }
                     let wsNode = node(for: workspace.id, kind: .workspace)
                     seen.insert(workspace.id)
-                    wsNode.children = sessionNodes(for: sessions)
+                    wsNode.children = childNodes(of: workspace, sessions: sessions)
+                    seen.formUnion(wsNode.children.map(\.id))
                     newRoots.append(wsNode)
                 }
                 roots = newRoots
@@ -617,8 +528,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 expandedWorkspaceIDs.formIntersection(Set(store.namedWorkspaces.map(\.id)))
                 expandedWorkspaceIDs.formUnion(store.namedWorkspaces.filter(\.isExpanded).map(\.id))
                 let sessions = store.workspaces.flatMap(\.sessions)
-                expandedParentIDs.formIntersection(Set(sessions.map(\.id)))
-                expandedParentIDs.formUnion(sessions.filter(\.isExpanded).map(\.id))
+                let folders = store.workspaces.flatMap(\.folders)
+                expandedParentIDs.formIntersection(Set(sessions.map(\.id) + folders.map(\.id)))
+                expandedParentIDs.formUnion(sessions.filter(\.isExpanded).map(\.id) + folders.filter(\.isExpanded).map(\.id))
             } else {
                 // flat flagged list: non-expandable session rows; no workspace nodes, so they leave the cache.
                 roots = store.orderedFlaggedSessions.map { session in
@@ -784,13 +696,16 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // MARK: - Selection
 
         /// Reflects `store.selectedSessionID` into the outline selection without re-entering the store.
-        /// Workspace rows are never auto-selected.
+        /// Workspace rows are never auto-selected. Only what the window shows is highlighted: a channel or folder in place
+        /// of the session, and nothing here while the sidebar menu highlights its own view.
         func syncSelection() {
             guard let outline = outlineView else { return }
             guard !renameController.isRenameInFlight else { return }
             applyingSelection = true
             defer { applyingSelection = false }
-            guard let selectedID = store.selectedSessionID, let node = nodeCache[selectedID], node.kind == .session else {
+            let shownID = shownPlaceID
+            guard store.windowView == .terminal || shownID != nil else { return outline.deselectAll(nil) }
+            guard let selectedID = shownID ?? store.selectedSessionID, let node = nodeCache[selectedID], node.kind != .workspace else {
                 outline.deselectAll(nil)
                 lastRevealedSelection = nil
                 return
@@ -805,15 +720,15 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // on disk.
             if selectionChanged {
                 suppressExpansionPersist = true
-                for owner in ownerNodes(ofSession: selectedID) where !outline.isItemExpanded(owner) {
+                for owner in ownerNodes(of: selectedID) where !outline.isItemExpanded(owner) {
                     outline.expandItem(owner)
                 }
                 suppressExpansionPersist = false
             }
             var rows = IndexSet()
-            let selectedIDs = store.sidebarSelectionIDs.isEmpty ? [selectedID] : store.sidebarSelectionIDs
+            let selectedIDs = shownID != nil || store.sidebarSelectionIDs.isEmpty ? [selectedID] : store.sidebarSelectionIDs
             for id in selectedIDs {
-                guard let selectedNode = nodeCache[id], selectedNode.kind == .session else { continue }
+                guard let selectedNode = nodeCache[id], selectedNode.kind != .workspace else { continue }
                 let selectedRow = outline.row(forItem: selectedNode)
                 if selectedRow >= 0 { rows.insert(selectedRow) }
             }
@@ -830,16 +745,16 @@ struct WorkspaceSidebar: NSViewRepresentable {
             lastRevealedParent = parentID
         }
 
-        /// The workspace node holding `sessionID` and, for a nested companion, its parent's node, outermost
-        /// first, so a reveal expands them in order.
-        private func ownerNodes(ofSession sessionID: UUID) -> [SidebarNode] {
-            for workspace in roots {
-                if workspace.children.contains(where: { $0.id == sessionID }) { return [workspace] }
-                if let parent = workspace.children.first(where: { $0.children.contains { $0.id == sessionID } }) {
-                    return [workspace, parent]
+        /// The rows that hold the row `id`, outermost first, so a reveal expands them in order.
+        private func ownerNodes(of id: UUID) -> [SidebarNode] {
+            func path(in nodes: [SidebarNode]) -> [SidebarNode]? {
+                for node in nodes {
+                    if node.id == id { return [] }
+                    if let rest = path(in: node.children) { return [node] + rest }
                 }
+                return nil
             }
-            return []
+            return path(in: roots) ?? []
         }
 
         func outlineViewSelectionDidChange(_ notification: Notification) {
@@ -882,7 +797,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// cover owns the keyboard and hides the pane, so focusing a pane would starve the overlay/scratch
         /// program of input and send keystrokes to a surface the user can't see.
         func focusActiveTerminal(attempt: Int = 0) {
-            if renameController.isRenameInFlight { return }
+            if renameController.isRenameInFlight || store.windowView != .terminal { return }
             let window = outlineView?.window
             if let window, window.firstResponder is NSText { return }
             if let session = store.activeSession, HtmlOverlayRegistry.shared.focusCover(of: session) { return }
@@ -921,6 +836,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// badge, so each stays a single template `setColors` tints; the weight variant renders 1pt larger
         /// (16x15 vs 15x14) but the icon view is pinned to 16x16, so neither swap moves the row. Cached.
         lazy var workspaceIcon = Self.rowIcon("square.grid.2x2")
+        lazy var channelIcon = Self.rowIcon(WindowView.chat.symbolName)
+        lazy var folderIcon = Self.rowIcon(WindowView.folder.symbolName)
         lazy var focusedWorkspaceIcon = Self.rowIcon("square.grid.2x2", weight: .black)
         lazy var splitSessionIcon = Self.rowIcon("rectangle.split.2x1")
         lazy var horizontalSplitSessionIcon = Self.rowIcon("rectangle.split.1x2")

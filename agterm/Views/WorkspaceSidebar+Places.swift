@@ -1,0 +1,252 @@
+import agtermCore
+import AppKit
+
+/// The places of a workspace: its channels and folders, listed above its other sessions in the ordinary tree only.
+/// A click opens one in the terminal area, and the row stays highlighted while it is shown.
+extension WorkspaceSidebar.Coordinator {
+    // MARK: - Rows
+
+    private func channels(of workspace: Workspace) -> [ChatChannel] {
+        guard store.sidebarMode == .tree, store.takesFoldersAndChannels else { return [] }
+        return actions.chats?.channels(of: workspace.id) ?? []
+    }
+
+    private func folders(of workspace: Workspace) -> [WorkspaceFolder] {
+        store.sidebarMode == .tree ? workspace.folders : []
+    }
+
+    private func channelRows(of workspace: Workspace) -> [UUID] {
+        let unnamed = unnamedChannel.flatMap { $0.workspace == workspace.id ? $0.id : nil }
+        return channels(of: workspace).map(\.id) + [unnamed].compactMap(\.self)
+    }
+
+    func placeIDs(of workspace: Workspace) -> [UUID] {
+        channelRows(of: workspace) + folders(of: workspace).map(\.id)
+    }
+
+    func childNodes(of workspace: Workspace, sessions: [Session]) -> [SidebarNode] {
+        let channels = channelRows(of: workspace).map { node(for: $0, kind: .channel) }
+        let folders = folders(of: workspace).map { node(for: $0.id, kind: .folder) }
+        folders.forEach { $0.children = [] }
+        var loose: [SidebarNode] = []
+        for row in sessionNodes(for: sessions) {
+            let folder = store.session(withID: row.id).flatMap(workspace.folder(of:))
+            if let holder = folders.first(where: { $0.id == folder?.id }) { holder.children.append(row) } else { loose.append(row) }
+        }
+        return channels + folders + loose
+    }
+
+    func placeContents(of workspace: Workspace) -> [(UUID, RowContent)] {
+        channels(of: workspace).map { ($0.id, RowContent(label: $0.name, unseen: actions.chats?.unread[$0.number] ?? 0)) }
+            + folders(of: workspace).map {
+                ($0.id, RowContent(label: $0.name, unseen: hiddenUnseen(inFolder: $0.id), foldedAttention: foldedAttention(forFolder: $0.id)))
+            }
+    }
+
+    /// The channel or folder row of what the window shows; the common chat has its row in the sidebar menu.
+    var shownPlaceID: UUID? {
+        if let folder = store.shownFolderID { return folder }
+        guard let chat = store.shownChat, chat.workspace != nil else { return nil }
+        return actions.chats?.channel(chat.number)?.id
+    }
+
+    func place(of node: SidebarNode) -> Workspace? {
+        switch node.kind {
+        case .workspace, .session: nil
+        case .folder: store.folder(withID: node.id)?.workspace
+        case .channel:
+            store.workspaces.first { $0.id == actions.chats?.channel(withID: node.id)?.workspace }
+        }
+    }
+
+    // a folded folder shows what it hides, as a folded parent does
+    private func hiddenSessions(inFolder id: UUID) -> [Session] {
+        guard !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
+        let top = workspace.sessions(inFolder: id)
+        return top + top.flatMap { store.companions(of: $0.id) }
+    }
+
+    func foldedAttention(forFolder id: UUID) -> [CompanionStatus] {
+        hiddenSessions(inFolder: id).filter { $0.agentIndicator.status != .idle }
+            .sorted { $0.agentIndicator.status.attentionRank < $1.agentIndicator.status.attentionRank }
+            .map { CompanionStatus(name: $0.displayName, indicator: $0.agentIndicator) }
+    }
+
+    private func hiddenUnseen(inFolder id: UUID) -> Int {
+        effectiveUnseen(hiddenSessions(inFolder: id).reduce(0) { $0 + $1.unseenCount })
+    }
+
+    /// Fills the cell of a channel or folder row; returns its unread count.
+    func configurePlace(_ cell: SidebarCellView, for node: SidebarNode) -> Int {
+        cell.statusIcon.apply(AgentIndicator())
+        cell.setProgress(nil)
+        cell.tint = nil
+        let size = GhosttyApp.shared.sidebarFontSize
+        if node.kind == .folder {
+            let folder = store.folder(withID: node.id)?.folder
+            cell.textField?.stringValue = folder?.name ?? ""
+            cell.textField?.font = .systemFont(ofSize: size)
+            cell.imageView?.image = folderIcon
+            cell.path = folder?.path
+            cell.setCompanionMarker(foldedAttention(forFolder: node.id), title: "sessions")
+            return hiddenUnseen(inFolder: node.id)
+        }
+        let channel = actions.chats?.channel(withID: node.id)
+        let unread = channel.flatMap { actions.chats?.unread[$0.number] } ?? 0
+        cell.textField?.stringValue = channel?.name ?? ""
+        cell.textField?.font = .systemFont(ofSize: size, weight: unread > 0 ? .semibold : .regular)
+        cell.imageView?.image = channelIcon
+        return unread
+    }
+
+    // MARK: - Opening
+
+    func openPlace(_ node: SidebarNode) {
+        store.noteUserActivity()
+        if node.kind == .folder {
+            store.showFolder(node.id)
+        } else if let channel = actions.chats?.channel(withID: node.id) {
+            store.showChat(ShownChat(number: channel.number, workspace: channel.workspace))
+        }
+    }
+
+    // MARK: - A new channel
+
+    @objc func channelButtonClicked(_ sender: NSButton) {
+        guard let node = workspaceNode(ofButton: sender) else { return }
+        newChannel(in: node.id)
+    }
+
+    private func workspaceNode(ofButton button: NSButton) -> SidebarNode? {
+        pendingRowToggle?.cancel()
+        pendingRowToggle = nil
+        guard let outline = outlineView, case let row = outline.row(for: button), row >= 0,
+              let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace else { return nil }
+        return node
+    }
+
+    /// The first channel is made at once; the next ones get a name in a row of their own.
+    func newChannel(in workspaceID: UUID) {
+        guard store.takesFoldersAndChannels, let chats = actions.chats, !renameController.isRenameInFlight else { return }
+        if chats.channels(of: workspaceID).isEmpty { return saveChannel(nil, in: workspaceID) }
+        guard let outline = outlineView, let workspace = workspaceNode(forID: workspaceID) else { return }
+        let suppressed = suppressExpansionPersist
+        suppressExpansionPersist = true
+        outline.expandItem(workspace)
+        suppressExpansionPersist = suppressed
+        let id = UUID()
+        unnamedChannel = (id, workspaceID)
+        reconcile()
+        guard let node = nodeCache[id] else { return unnamedChannel = nil }
+        outline.scrollRowToVisible(outline.row(forItem: node))
+        renameController.beginEditing(node: node)
+    }
+
+    /// The name typed in a channel's row: a new channel's, or the new name of one that is there.
+    func nameChannel(_ id: UUID, _ name: String) {
+        guard ChatChannel.normalized(name) != nil else { return }
+        if let unnamedChannel, unnamedChannel.id == id { return saveChannel(name, in: unnamedChannel.workspace) }
+        guard let channel = actions.chats?.channel(withID: id) else { return }
+        do { try actions.chats?.rename(channel.number, to: name) } catch { actions.showChatFailure(error, in: outlineView?.window) }
+    }
+
+    private func saveChannel(_ name: String?, in workspaceID: UUID) {
+        do {
+            guard let channel = try actions.chats?.create(name, in: workspaceID) else { return }
+            store.noteUserActivity()
+            store.showChat(ShownChat(number: channel.number, workspace: workspaceID))
+        } catch {
+            actions.showChatFailure(error, in: outlineView?.window)
+        }
+    }
+
+    // MARK: - Folders
+
+    @objc func menuAddFolder(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode else { return }
+        pickFolder(forWorkspace: node.id)
+    }
+
+    @objc func folderButtonClicked(_ sender: NSButton) {
+        guard let node = workspaceNode(ofButton: sender) else { return }
+        // the panel takes the mouse, so the row would not see it leave
+        (sender.superview as? SidebarCellView)?.hideHoverButtons()
+        pickFolder(forWorkspace: node.id)
+    }
+
+    /// "Add Folder…": pick a folder, list it in the workspace and show what it holds.
+    private func pickFolder(forWorkspace id: UUID) {
+        guard store.takesFoldersAndChannels, let path = chooseFolder(store) else { return }
+        addFolder(path, toWorkspace: id)
+    }
+
+    static func folderFromPanel(_ store: AppStore) -> String? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = DirectoryPanelDefaults.url(paths: store.activeSession?.focusedCwd)
+        panel.prompt = "Add"
+        panel.message = "Choose a folder for this workspace"
+        return panel.runModal() == .OK ? panel.url?.path : nil
+    }
+
+    func addFolder(_ path: String, toWorkspace workspaceID: UUID) {
+        guard case .success(let folder) = store.addFolder(path, toWorkspace: workspaceID) else { return NSSound.beep() }
+        store.noteUserActivity()
+        store.showFolder(folder.id)
+    }
+
+    func addSession(inFolder id: UUID) {
+        guard let (folder, workspace) = store.folder(withID: id),
+              let session = store.addSession(toWorkspace: workspace.id, cwd: folder.path, folderID: id) else { return }
+        store.noteUserActivity()
+        store.selectSession(session.id)
+        actions.focusActiveSession()
+    }
+
+    // MARK: - Context menus
+
+    func placeMenu(for node: SidebarNode) -> NSMenu? {
+        guard place(of: node) != nil else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, _ action: Selector) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = node
+            menu.addItem(item)
+        }
+        if node.kind == .folder {
+            add("New Session", #selector(menuNewFolderSession(_:)))
+            add("Reveal in Finder", #selector(menuRevealFolder(_:)))
+            add("Copy Name", #selector(menuCopyName(_:)))
+            menu.addItem(.separator())
+            add("Remove", #selector(menuRemoveFolder(_:)))
+        } else {
+            add("Rename", #selector(menuRename(_:)))
+            add("Copy Name", #selector(menuCopyName(_:)))
+            menu.addItem(.separator())
+            add("Delete Channel", #selector(menuDeleteChannel(_:)))
+        }
+        return menu
+    }
+
+    @objc private func menuNewFolderSession(_ sender: NSMenuItem) {
+        (sender.representedObject as? SidebarNode).map { addSession(inFolder: $0.id) }
+    }
+
+    @objc private func menuRevealFolder(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode, let folder = store.folder(withID: node.id)?.folder else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path, isDirectory: true)])
+    }
+
+    @objc private func menuRemoveFolder(_ sender: NSMenuItem) {
+        (sender.representedObject as? SidebarNode).map { _ = store.removeFolder($0.id) }
+    }
+
+    @objc private func menuDeleteChannel(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode, let channel = actions.chats?.channel(withID: node.id) else { return }
+        actions.deleteChannel(channel, in: outlineView?.window)
+    }
+}

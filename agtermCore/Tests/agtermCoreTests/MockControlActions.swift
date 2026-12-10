@@ -84,6 +84,8 @@ final class MockControlActions: ControlActions {
         case routerList
         case routerStatus
         case routerTrust
+        case folder(FolderCommand, ChatScope)
+        case chat(ChatCommand, ChatScope)
         case configReload
         case notify(target: String?, window: String?, title: String?, body: String)
         case themeSet(String?)
@@ -666,6 +668,16 @@ final class MockControlActions: ControlActions {
     func trustRouterCertificate() async -> ControlResponse {
         calls.append(.routerTrust)
         return nextRouterResponse
+    }
+
+    func perform(_ command: FolderCommand, in scope: ChatScope) async -> ControlResponse {
+        calls.append(.folder(command, scope))
+        return ControlResponse(ok: true)
+    }
+
+    func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse {
+        calls.append(.chat(command, scope))
+        return ControlResponse(ok: true)
     }
 
     func reloadGhosttyConfig() -> ControlResponse {

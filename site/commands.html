@@ -206,6 +206,8 @@
             <a href="#hooks" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">hooks</a>
             <a href="#browser" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">browser</a>
             <a href="#router" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">router</a>
+            <a href="#folder" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">folder</a>
+            <a href="#chat" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">chat</a>
             <a href="#config" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">config</a>
             <a href="#restore" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">restore</a>
             <a href="#recent" style="color: #b5bbc6; padding: 7px 12px; border-radius: 7px" class="hv9">recent</a>
@@ -670,9 +672,13 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span> (what the terminal area shows:
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span>,
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">automations</span>,
-                <span style="font-family: &quot;Fragment Mono&quot;, monospace">usage</span> or
-                <span style="font-family: &quot;Fragment Mono&quot;, monospace">router</span>, the read side of
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">usage</span>,
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">router</span>,
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">folder</span> or
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span>, the read side of
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">window view</span>),
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">shownFolder</span> (the id of the folder shown) and
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">shownChat</span> (the number of the chat shown), each only while it is on screen,
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspaceFilter</span> (whether the workspace focus
                 filter is applied — the flag half of the focus set, the read side of
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">workspace filter</span>),
@@ -760,7 +766,8 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, its <span style="font-family: &quot;Fragment Mono&quot;, monospace">address</span>, the <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">added</span>,
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">removed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">online</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">offline</span>, and
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">reason</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">exited</span> when its process ended; the human line reads
-                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS router NAME STATE ADDRESS [reason=REASON]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS router NAME STATE ADDRESS [reason=REASON]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span> (a <a href="#chat" style="color: #b4cdf2">chat</a> changed, carrying its number as <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span>, its <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span> and the <span style="font-family: &quot;Fragment Mono&quot;, monospace">state</span> <span style="font-family: &quot;Fragment Mono&quot;, monospace">created</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">renamed</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">removed</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">message</span>; a message also has its author as <span style="font-family: &quot;Fragment Mono&quot;, monospace">from</span> and its <span style="font-family: &quot;Fragment Mono&quot;, monospace">messageID</span>, never the text, and the event's <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> is the agent's; the human line reads 
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS chat NUMBER NAME STATE [from=NAME] [id=ID]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">opener.run</span> (an <span style="font-family: &quot;Fragment Mono&quot;, monospace">open</span> rule ran on a clicked file, carrying
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">path</span>, the rule's <span style="font-family: &quot;Fragment Mono&quot;, monospace">selector</span> list and <span style="font-family: &quot;Fragment Mono&quot;, monospace">pane</span>, plus
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">host</span> for a file copied from another host; the human line reads
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace; white-space: nowrap">HH:MM:SS opener.run NAME PANE selector=SELECTORS path=PATH [host=HOST]</span>), and <span style="font-family: &quot;Fragment Mono&quot;, monospace">progress</span> (a pane's or overlay's OSC 9;4 report or <span style="font-family: &quot;Fragment Mono&quot;, monospace">session progress</span> write changed state, carrying
@@ -3362,7 +3369,7 @@
 
             <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
-                agtermctl window view &lt;terminal|automations|usage|router&gt; [--window W]
+                agtermctl window view &lt;terminal|chat|automations|usage|router&gt; [--window W]
               </div>
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">window.view</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
@@ -3370,6 +3377,8 @@
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span> to return to its sessions; the control
                 half of a click on the menu's rows. Selecting any session also returns to
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">terminal</span>. Prints the view now shown.
+                <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span> is the common chat;
+                <a href="#chat" style="color: #b4cdf2">chat show</a> and <a href="#folder" style="color: #b4cdf2">folder show</a> open a channel and a folder.
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">--window</span> picks an open window, default frontmost; a
                 remote window takes it too. Not available on agterm-server. Read back from the tree's top-level
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span>.
@@ -4638,6 +4647,176 @@
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">router.trust</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 Make macOS trust the router's certificate, so <span style="font-family: &quot;Fragment Mono&quot;, monospace">https://</span> names open with no warning. macOS shows its own password dialog and the command waits for it. The certificate can sign only names under <span style="font-family: &quot;Fragment Mono&quot;, monospace">.localhost</span>.
+              </p>
+            </div>
+          </section>
+
+          <section id="folder" style="scroll-margin-top: 88px; padding-top: 56px">
+            <h2
+              style="
+                font-family: &quot;Newsreader&quot;, Georgia, serif;
+                font-weight: 500;
+                font-size: 32px;
+                letter-spacing: -0.015em;
+                margin: 0 0 16px;
+                padding-bottom: 12px;
+                border-bottom: 1px solid rgba(218, 229, 249, 0.08);
+              "
+            >
+              folder
+            </h2>
+            <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 0 0 16px">
+              Folders of a workspace, listed in the sidebar beside its sessions. FOLDER is a name from the sidebar or an id. Without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--workspace</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">--window</span> the workspace of the calling session comes first, then the active one, then every open window; a name that fits several folders is refused. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--workspace</span> takes an id, a unique prefix or <span style="font-family: &quot;Fragment Mono&quot;, monospace">active</span>. Works for windows of this Mac only, and not on agterm-server. See <a href="/docs#chats" style="color: #b4cdf2">Chats and folder agents</a> in the guide.
+            </p>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder add PATH [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.add</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Add a folder that exists on this Mac. One that is already there is returned as it is.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.folders</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">path</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">sessions</span> (the ids of the sessions listed under it), <span style="font-family: &quot;Fragment Mono&quot;, monospace">collapsed</span> when true, <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspace</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspaceName</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">window</span>. <a href="#tree" style="color: #b4cdf2">tree</a> carries the same nodes as <span style="font-family: &quot;Fragment Mono&quot;, monospace">folders</span> of a workspace, without the last three.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder list [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.list</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                List the folders of every open window, or of one workspace or window.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder show FOLDER [--file F] [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.show</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Show what the folder holds in its window, and with <span style="font-family: &quot;Fragment Mono&quot;, monospace">--file</span> one file of it. F is a path inside the folder. Read back from the tree's top-level <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">shownFolder</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder task FOLDER TEXT [--chat N] [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.task</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Give the agent of the folder a task and print the id of its session. <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> reads the task from the standard input. Claude Code that an earlier task started gets it as the next message, once it is idle. Otherwise a new session opens in the folder, without being selected, and starts Claude Code there. The agent may read every folder of the workspace.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                It answers in chat N; without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--chat</span> in the caller's own chat, else in the first channel of the workspace, else in chat 1.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder remove FOLDER [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.remove</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Take the folder out of the workspace. Its files stay on disk and its sessions stay open.
+              </p>
+            </div>
+          </section>
+
+          <section id="chat" style="scroll-margin-top: 88px; padding-top: 56px">
+            <h2
+              style="
+                font-family: &quot;Newsreader&quot;, Georgia, serif;
+                font-weight: 500;
+                font-size: 32px;
+                letter-spacing: -0.015em;
+                margin: 0 0 16px;
+                padding-bottom: 12px;
+                border-bottom: 1px solid rgba(218, 229, 249, 0.08);
+              "
+            >
+              chat
+            </h2>
+            <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 0 0 16px">
+              The common chat and the channels of workspaces. A chat is addressed by its number, which is never used again after the chat is removed. Chat 1 is the common one: it always exists and has no workspace. Works for windows of this Mac only, and not on agterm-server. Each new message and each change of a channel is a <span style="font-family: &quot;Fragment Mono&quot;, monospace">chat</span> <a href="#events" style="color: #b4cdf2">event</a>. See <a href="/docs#chats" style="color: #b4cdf2">Chats and folder agents</a> in the guide.
+            </p>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat list [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.list</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                List the chats with their numbers, workspaces and unread counts.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.chats</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">number</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspace</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspaceName</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">window</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">unread</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat send NUMBER TEXT
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.send</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Write a message. <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> reads it from the standard input. It appears under the name of the calling session's folder, or of the session, or as <span style="font-family: &quot;Fragment Mono&quot;, monospace">Script</span> outside agterm. Rydlouka, the assistant of the chats, does not answer it. Prints the message id.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat read NUMBER [--limit N] [--after ID]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.read</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Print the newest messages, oldest first: 50 without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--limit</span>, 500 at most. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--after</span> gives only those after a message id.
+              </p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.chatMessages</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">at</span> (Unix time), <span style="font-family: &quot;Fragment Mono&quot;, monospace">author</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">user</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">assistant</span> or <span style="font-family: &quot;Fragment Mono&quot;, monospace">agent</span>), <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">text</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">note</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat new [NAME] [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.new</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Make a channel. A name the workspace already has returns that channel; without a name the first one is <span style="font-family: &quot;Fragment Mono&quot;, monospace">general</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat show NUMBER [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.show</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Show the chat in the window of its workspace; the common chat in the frontmost window or the one <span style="font-family: &quot;Fragment Mono&quot;, monospace">--window</span> names. Read back from the tree's top-level <span style="font-family: &quot;Fragment Mono&quot;, monospace">windowView</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">shownChat</span>.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat rename NUMBER NAME
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.rename</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Give a channel another name. Its number stays. The common chat cannot be renamed.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl chat remove NUMBER
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.remove</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Delete a channel with its messages, at once and for good. The common chat cannot be removed.
               </p>
             </div>
           </section>

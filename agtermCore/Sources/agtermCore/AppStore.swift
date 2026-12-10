@@ -85,6 +85,9 @@ public final class AppStore {
 
     /// What the terminal area shows; see `setWindowView`.
     public internal(set) var windowView: WindowView = .terminal
+    /// The folder `.folder` shows and the chat `.chat` shows; see `showFolder` and `showChat`.
+    public internal(set) var shownFolderID: UUID?
+    public internal(set) var shownChat: ShownChat?
 
     /// restoringSelection is true while `restore(from:)` runs: a reload is not a selection.
     var restoringSelection = false
@@ -330,6 +333,7 @@ public final class AppStore {
     /// re-inserting the same id cannot revive it. Every removal path calls this; a reorder must not.
     func forgetFreshWorkspace(_ workspaceID: UUID) {
         if freshWorkspaceID == workspaceID { freshWorkspaceID = nil }
+        leaveView(of: workspaceID)
     }
 
     /// Makes `workspaceID` the current one and selects its first session when it has one. Both halves are
@@ -340,7 +344,7 @@ public final class AppStore {
     @discardableResult
     public func selectWorkspace(_ workspaceID: UUID, recordsHistory: Bool = true) -> WorkspaceStep? {
         guard let workspace = namedWorkspaceIndex(of: workspaceID).map({ workspaces[$0] }) else { return nil }
-        if let first = workspace.sessions.first {
+        if let first = workspace.sessionsInRowOrder.first {
             let indicator = selectSession(first.id, recordsHistory: recordsHistory)
             freshWorkspaceID = nil
             return WorkspaceStep(workspaceID: workspaceID, indicator: indicator)
@@ -428,7 +432,7 @@ public final class AppStore {
     public func addSession(toWorkspace workspaceID: UUID, cwd: String, command: String? = nil,
                            name: String? = nil, wait: Bool = false, at index: Int? = nil, select: Bool = true,
                            remoteHost: String? = nil, remoteSessionID: String? = nil, tint: SidebarTint? = nil,
-                           parentID: UUID? = nil,
+                           parentID: UUID? = nil, folderID: UUID? = nil,
                            content: SessionContent = .terminal, recordsHistory: Bool = true) -> Session? {
         guard let wsIndex = workspaces.firstIndex(where: { $0.id == workspaceID }) else { return nil }
         // both reach a custom command's expansion — cwd through initialCwd, name through customName — so
@@ -441,6 +445,7 @@ public final class AppStore {
         session.commandWait = wait
         session.tint = tint
         session.parentID = parentID
+        session.folderID = folderID
         let parentIndex = parentID.flatMap { id in workspaces[wsIndex].sessions.firstIndex { $0.id == id } }
         if let index = index ?? parentIndex.map({ Self.groupEnd(from: $0, in: workspaces[wsIndex].sessions) }) {
             let destination = insertionIndex(for: session, near: index, in: workspaces[wsIndex].sessions)

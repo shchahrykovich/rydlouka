@@ -65,6 +65,8 @@ final class AppActions {
 
     /// The router for `*.localhost` names; `ControlServer.installRouter` makes it. Nil in hosted tests.
     var router: Router?
+    /// The chats; `ControlServer.installChats` makes them, or says why it could not. Nil in hosted tests.
+    var chatCenter: ChatCenter?, chatProblem: String?
 
     /// customCommandRunner runs the palette's custom commands; wired in the scene `.task`.
     var customCommandRunner: CustomCommandRunner?

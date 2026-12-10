@@ -103,6 +103,11 @@ The event kinds and payloads are:
   `session` is the session that added it, absent when there was none. The human line reads
   `HH:MM:SS router NAME STATE ADDRESS [reason=REASON]`.
 
+- `chat`: a [chat](#chat) changed. `chat` is its number, `name` its name, and `state` is `created`, `renamed`, `removed` or
+  `message`. A `message` also carries `from`, who wrote it, `messageID`, which `chat read --after` takes, and `session`
+  when a session wrote it; its text is not in the event. The human line reads
+  `HH:MM:SS chat NUMBER NAME STATE [from=WHO] [id=MESSAGE]`.
+
 Every event has `seq` (app-wide sequence), `ts` (Unix timestamp), `kind`, optional
 `window`/`workspace`/`session` ids, and `payload`. Human mode prints one compact line. `--json` emits
 one bare `ControlEvent` JSON object per line and flushes promptly.
@@ -378,8 +383,9 @@ of `sidebar flagged-layout`; app-wide, so every window reports the same value, u
 too), `sidebarDensity` (`default` or `compact` — the sidebar row spacing, the read side of `sidebar density`;
 app-wide), `flaggedOrder` (the window's flagged session ids in the flat list's saved order, the read side of
 `session flag move`; omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in points, the read side of
-`sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage` or `router` — what the
-window's terminal area shows, the read side of `window view`), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
+`sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder` or `chat` — what the
+window's terminal area shows, the read side of `window view`, `folder show` and `chat show`), `shownFolder` and `shownChat` (the id of
+the folder or the number of the chat shown; omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
 the flag half of the focus set, whose member half is each workspace node's `focused`; the read side of
 `workspace filter`, so a script can record the filter state, restore it, or make the toggle idempotent),
 `quickVisible` (whether the quick terminal is currently shown — the read
@@ -2180,11 +2186,12 @@ is how a caller shrinks the terminal below what the window's own minimum width a
 column count, so a caller fitting an exact number of columns measures its own grid and corrects; do not
 expect points to convert to columns without one.
 
-`agtermctl window view <terminal|automations|usage|router> [--window W]` shows one of the sidebar menu's views
+`agtermctl window view <terminal|chat|automations|usage|router> [--window W]` shows one of the sidebar menu's views
 in the window's terminal area, or `terminal` to return to its sessions, and prints the view shown. A view takes
 the keyboard, so `session type` still reaches the hidden session but a user's keys do not. Selecting any session
 (`session select` included) returns to `terminal`. Same `--window` selector as `sidebar width`; refused by
-agterm-server. Read back from the tree's top-level `windowView`. Router shows the routes of [router](#router); Usage is for the
+agterm-server. Read back from the tree's top-level `windowView`, `folder` while [`folder show`](#folder) shows one.
+`chat` is the common [chat](#chat); `chat show` opens the channel of a workspace. Router shows the routes of [router](#router); Usage is for the
 person at the screen; Automations is empty for now.
 
 ## notify
@@ -2573,6 +2580,53 @@ and `stripPath`. `add` and `remove` answer the one route and its key as `result.
 [`router` events](#events).
 
 All of them are app-global. agterm-server refuses them.
+
+## folder
+
+Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs in a folder until it gets a task.
+
+- `agtermctl folder add PATH [--workspace W]` - add a folder that exists on this Mac. One that is already there is
+  returned as it is.
+- `agtermctl folder list [--workspace W]` - the folders of every open window, or of one workspace.
+- `agtermctl folder show FOLDER [--file F] [--workspace W]` - show what the folder holds in its window, and one file
+  of it. F is a path inside the folder.
+- `agtermctl folder task FOLDER TEXT [--chat N] [--workspace W]` - give the agent of the folder a task and print the id of
+  its session. `-` reads the task from the standard input. Claude Code that an earlier task started gets it as the next
+  message, once it is idle; otherwise a new session opens in the folder, without selecting it, and starts
+  Claude Code with the normal permissions of the user. The agent may read every folder of the workspace. Without `--chat`
+  it answers in the caller's own chat, else in the first channel of the workspace, else in chat 1.
+- `agtermctl folder remove FOLDER [--workspace W]` - take it out of the workspace. Its files and its sessions stay.
+
+FOLDER is a name from the sidebar or an id. Without `--workspace` or `--window` the workspace of the calling session
+comes first, then the active one, then every open window; a name that fits several folders is refused. `--workspace` takes an id, a unique
+prefix or `active`.
+
+JSON: `result.folders` holds `id`, `name`, `path`, `sessions` (the ids of the sessions listed under it), `collapsed`
+when true, `workspace`, `workspaceName` and `window`. `tree` carries the same nodes as `folders` of a workspace, without the last three.
+
+## chat
+
+The common chat and the channels of workspaces. A chat is addressed by its number, which is never used again after
+the chat is removed. Chat 1 is the common one: it always exists and has no workspace.
+
+- `agtermctl chat list [--window W]` - every chat with its number, its workspace and the count of unread messages.
+- `agtermctl chat send NUMBER TEXT` - write a message. `-` reads it from the standard input. It appears under the name
+  of the calling session's folder, or of the session, or as `Script` outside agterm. Rydlouka, the assistant of the
+  chats, does not answer it.
+- `agtermctl chat read NUMBER [--limit N] [--after ID]` - the newest messages, oldest first, 50 without `--limit` and
+  500 at most. `--after` gives only those after a message id.
+- `agtermctl chat new [NAME] [--workspace W]` - make a channel. A name the workspace already has returns that channel;
+  without a name the first one is `general`.
+- `agtermctl chat show NUMBER` - show it in the window of its workspace; the common chat in the frontmost window.
+- `agtermctl chat rename NUMBER NAME` - the number stays. The common chat cannot be renamed.
+- `agtermctl chat remove NUMBER` - delete a channel with its messages, at once and for good.
+
+JSON: `result.chats` holds `number`, `name`, and when set `workspace`, `workspaceName`, `window` and `unread`.
+`result.chatMessages` holds `id`, `at` (Unix time), `author` (`user`, `assistant` or `agent`), `name`, `text`, and when set
+`session` and `note`. New messages are [`chat` events](#events).
+
+Both families work on this Mac only. A window of another Mac or of an agterm-server host has no folders and channels,
+and agterm-server refuses the commands.
 
 ## config
 

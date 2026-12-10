@@ -157,6 +157,14 @@ struct SidebarDropTests {
         #expect(move == nil)
     }
 
+    @Test func aDropAtTheSamePlaceStillMovesWhenItChangesTheGroup() {
+        let move = SidebarDrop.resolveSessions(
+            sources: [SidebarDrop.SessionSource(workspace: Self.wsA, index: 1)],
+            target: .workspaceRow(id: Self.wsA, sessionCount: 4), childIndex: 1, changesGroup: true)
+
+        #expect(move == SidebarDrop.SessionResolution(workspace: Self.wsA, dropChildIndex: 1, destination: 1))
+    }
+
     @Test func batchSessionSameWorkspaceNonContiguousDropAtFirstSourceCanStillMove() {
         // [a, b, c, d, e]; dragging non-contiguous [b, d] before b compacts the selection to [b, d],
         // so it is a real reorder even though the insertion slot is the first selected index.

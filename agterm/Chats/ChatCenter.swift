@@ -1,0 +1,201 @@
+import agtermCore
+import AppKit
+import ClaudeUsage
+import Observation
+
+/// Everything behind the chats: the messages, Rydlouka, who answers in each chat through Claude Code, and the agents that get tasks there.
+@MainActor
+@Observable
+final class ChatCenter {
+    typealias Answerer = @Sendable (ChatClaude, String, ChatProcess, @escaping @Sendable (String) -> Void) throws -> ChatClaude.Reply
+
+    let chats: Chats
+    let agents: ChatAgents
+    /// What the user has typed and not sent, by chat.
+    var drafts: [Int: String] = [:]
+    @ObservationIgnored var chooseFolder: @MainActor (AppStore) -> String? = WorkspaceSidebar.Coordinator.folderFromPanel
+
+    @ObservationIgnored private let library: WindowLibrary
+    @ObservationIgnored private let configurations: () -> ClaudeConfigurations
+    @ObservationIgnored private let answerer: Answerer
+    @ObservationIgnored private var runs: [Int: ChatProcess] = [:]
+    /// The chats with a message that Rydlouka has to answer.
+    @ObservationIgnored private var wanted: Set<Int> = []
+
+    init(chats: Chats, library: WindowLibrary, state: URL, configurations: @escaping () -> ClaudeConfigurations, answerer: Answerer? = nil) {
+        self.chats = chats
+        self.library = library
+        self.configurations = configurations
+        self.answerer = answerer ?? Self.answerer(directory: state.appendingPathComponent("chats/claude", isDirectory: true))
+        agents = ChatAgents(chats: chats, library: library, state: state, configurations: configurations)
+        agents.onFailure = { [weak self] in self?.report($0, in: $1) }
+        chats.isOnScreen = { [weak library] number in
+            guard NSApp?.isActive == true, let library else { return false }
+            return library.openIDs().contains { library.store(for: $0)?.shownChat?.number == number }
+        }
+        chats.onChange = { [weak library] channel, change in library?.emitAppEvent(Self.draft(channel, change)) }
+    }
+
+    static func draft(_ channel: ChatChannel, _ change: Chats.Change) -> ControlEventDraft {
+        var payload = ControlEventPayload(name: channel.name)
+        payload.chat = channel.number
+        var session: UUID?
+        switch change {
+        case .created: payload.state = "created"
+        case .renamed: payload.state = "renamed"
+        case .removed: payload.state = "removed"
+        case .message(let message):
+            payload.state = "message"
+            payload.from = message.name
+            payload.messageID = String(message.id)
+            session = message.session
+        }
+        return ControlEventDraft(kind: .chat, session: session?.uuidString, payload: payload)
+    }
+
+    // MARK: - Where a chat is
+
+    private var stores: [AppStore] { library.openIDs().compactMap { library.store(for: $0) } }
+
+    /// The open workspace of a channel; nil for the common chat and for a workspace that is closed.
+    func home(of channel: ChatChannel) -> Workspace? {
+        channel.workspace.flatMap { id in stores.lazy.compactMap { $0.workspaces.first { $0.id == id } }.first }
+    }
+
+    /// The folders a message of the chat can name.
+    func folders(of channel: ChatChannel) -> [WorkspaceFolder] { home(of: channel)?.folders ?? [] }
+
+    /// Adds the folder that the user chooses; nil when they cancel.
+    func addFolder(to workspace: UUID) throws -> WorkspaceFolder? {
+        guard let store = stores.first(where: { $0.workspaces.contains { $0.id == workspace } }) else { throw WorkspaceFolderRefusal.noSuchWorkspace }
+        return try chooseFolder(store).map { try store.addFolder($0, toWorkspace: workspace).get() }
+    }
+
+    private func place(of channel: ChatChannel) -> ChatPlace {
+        let all = channel.isCommon ? stores.filter(\.takesFoldersAndChannels).flatMap { $0.workspaces.flatMap(\.folders) } : folders(of: channel)
+        return place(channel, workspace: channel.isCommon ? nil : home(of: channel)?.name ?? "", folders: all)
+    }
+
+    private func place(_ channel: ChatChannel, workspace: String?, folders: [WorkspaceFolder]) -> ChatPlace {
+        ChatPlace(chat: channel.number, title: channel.title, workspace: workspace, workspaceID: channel.workspace?.uuidString,
+                  folders: folders.map { .init(name: $0.name, path: $0.path) }, cli: agents.cli)
+    }
+
+    // MARK: - Writing
+
+    /// Posts what the user wrote. The folders it names get it as a task; without one, or when it names her,
+    /// Rydlouka answers.
+    func say(_ text: String, in number: Int) async throws {
+        guard let channel = chats.channel(number), case let text = text.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        let message = try chats.post(text, to: number, author: .user, name: "You")
+        let folders = folders(of: channel)
+        guard let mention = ChatMention.parse(text, folders: folders.map(\.name) + [ChatMention.assistant]),
+              !mention.folders.contains(ChatMention.assistant) else {
+            wanted.insert(number)
+            return answer(in: number)
+        }
+        guard !mention.task.isEmpty else { return report("Write the task after the name.", in: number) }
+        var done: [String] = []
+        for folder in folders where mention.folders.contains(folder.name) {
+            do {
+                switch try await give(mention.task, to: folder, chat: number) {
+                case .opened: done.append("Opened a session in \(folder.name)")
+                case .sent: done.append("Sent to \(folder.name)")
+                case .held: done.append("\(folder.name) gets it when it is free")
+                }
+            } catch {
+                report("\(folder.name) did not get the task: \(error.localizedDescription)", in: number)
+            }
+        }
+        if !done.isEmpty { try chats.setNote(done.joined(separator: " · "), of: message) }
+    }
+
+    /// Gives a task to the agent of a folder, which answers in the chat.
+    func give(_ task: String, to folder: WorkspaceFolder, chat number: Int) async throws -> ChatAgents.Handover {
+        guard let channel = chats.channel(number) else { throw ChatStoreError(message: "there is no chat \(number)") }
+        guard let store = stores.first(where: { $0.folder(withID: folder.id) != nil }), let workspace = store.folder(withID: folder.id)?.workspace else {
+            throw WorkspaceFolderRefusal.noSuchFolder(folder.name)
+        }
+        return try await agents.give(task, to: folder, in: store, place: place(channel, workspace: workspace.name, folders: workspace.folders))
+    }
+
+    private func report(_ text: String, in number: Int) {
+        _ = try? chats.post(text, to: number, author: .assistant, name: ForkBranding.assistantName)
+    }
+
+    // MARK: - Rydlouka
+
+    func stop(_ number: Int) {
+        wanted.remove(number)
+        runs[number]?.stop()
+    }
+
+    func stopAll() { runs.values.forEach { $0.stop() } }
+
+    /// One answer at a time: what is written meanwhile is read in the next one.
+    private func answer(in number: Int) {
+        guard runs[number] == nil, wanted.remove(number) != nil else { return }
+        let run = ChatProcess()
+        runs[number] = run
+        chats.setActivity("", of: number)
+        Task {
+            await turn(in: number, run: run)
+            runs[number] = nil
+            chats.setActivity(nil, of: number)
+            answer(in: number)
+        }
+    }
+
+    private func turn(in number: Int, run: ChatProcess) async {
+        do {
+            guard let channel = chats.channel(number) else { return }
+            let (session, messages) = try chats.forClaude(number)
+            let lines = messages.filter { $0.author != .assistant }.map { ChatClaude.Line(name: $0.name, text: $0.text) }
+            guard let last = messages.last, !lines.isEmpty else { return }
+            let (configuration, place, prompt) = (configurations().forNewSession, place(of: channel), ChatClaude.prompt(lines))
+            var answer = await ask(ChatClaude(configuration: configuration, place: place, session: session), prompt, run: run, number: number)
+            // Claude Code deletes old sessions, and another configuration does not know this one's
+            if session != nil, case .failure(let error) = answer, (error as? ChatClaude.Failure)?.isUnknownSession == true {
+                answer = await ask(ChatClaude(configuration: configuration, place: place, session: nil), prompt, run: run, number: number)
+            }
+            let (reply, steps) = try answer.get()
+            try chats.setClaude(reply.session, through: last.id, of: number)
+            let summary = ChatClaude.summary(steps)
+            let isSilent = reply.text.allSatisfy(\.isWhitespace)
+            let text = isSilent ? summary == nil ? "I have no answer to this." : "Done." : reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            try chats.post(text, to: number, author: .assistant, name: ForkBranding.assistantName, note: summary)
+        } catch {
+            report(error.localizedDescription, in: number)
+        }
+    }
+
+    private func ask(_ claude: ChatClaude, _ prompt: String, run: ChatProcess,
+                     number: Int) async -> Result<(reply: ChatClaude.Reply, steps: [String]), any Error> {
+        let steps = Steps(), answerer = answerer
+        let show: @Sendable (String) -> Void = { [weak self] line in
+            steps.add(line)
+            DispatchQueue.main.async { self?.show(line, in: number, of: run) }
+        }
+        let result = await Background.run(.userInitiated) { Result { try answerer(claude, prompt, run, show) } }
+        return result.map { ($0, steps.all) }
+    }
+
+    private func show(_ line: String, in number: Int, of run: ChatProcess) {
+        if runs[number] === run { chats.setActivity(line, of: number) }
+    }
+
+    private static func answerer(directory: URL) -> Answerer {
+        { claude, prompt, run, onActivity in
+            // one folder for all answers: Claude Code finds a session again only where it began
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return try claude.answer(prompt, directory: directory.path, environment: ChatTool.environment(), running: run, onActivity: onActivity)
+        }
+    }
+
+    private final class Steps: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        var all: [String] { lock.withLock { lines } }
+        func add(_ line: String) { lock.withLock { lines.append(line) } }
+    }
+}

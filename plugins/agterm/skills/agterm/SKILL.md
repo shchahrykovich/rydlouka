@@ -2,14 +2,14 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide/show overlays;
-  read exit status; show HTML pages (taking dropped files), URLs or dev servers in an overlay/page row;
-  name dev servers and host HTML folders at NAME.localhost;
+  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide overlays;
+  read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
+  name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent;
   post a HUD/caption/notification/sidebar activity line/progress bar; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
   into or restart a pane by id, copy selection, set clipboard, paste files/images, search scrollback; manage windows, font size,
   theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
-  a closed window's screen; subscribe to status, progress, lifecycle, selection,
-  pane, tree and launch events; wait on agent status.
+  a closed window's screen; subscribe to status, progress,
+  pane and tree events; wait on agent status.
   Covers window/workspace/session addressing, session links, AGTERM_* variables,
   other Macs' sessions/windows, agterm-server hosts, iPhone pairing, cookbook recipes, version/upgrades, troubleshooting,
   filing bugs/requests.
@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -745,7 +745,7 @@ shorter rows and a smaller indent; app-wide, no `--window`, echoes the result; r
 `sidebar collapse [--window W]` (collapse all workspaces except the active one, which stays expanded) ·
 `sidebar width <points> [--window W]` (move the divider, clamped to 160...560pt; prints the stored width
 and reads back from the tree's top-level `sidebarWidth`) ·
-`window view <terminal|automations|usage|router> [--window W]` (show a sidebar menu view over the terminal area, or
+`window view <terminal|chat|automations|usage|router> [--window W]` (show a sidebar menu view over the terminal area, or
 return to the sessions; read back from `windowView`).
 Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width` default to the frontmost but take a
 `--window` selector to target any open window.
@@ -754,6 +754,11 @@ Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width`
 `router add NAME PORT` · `router add NAME --folder DIR` (host HTML files) · `router add NAME PORT --tcp [--listen PORT]` ·
 `router list` · `router remove NAME` · `router status` · `router trust`. This Mac only; see
 [Naming a dev server or hosting a folder](#naming-a-dev-server-or-hosting-a-folder).
+
+**folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F]` · `folder task FOLDER TEXT [--chat N]` (its
+agent does the task) · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT` · `chat read N [--after ID] [--limit N]` ·
+`chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
+[Chats and folder agents](#chats-and-folder-agents).
 
 **notify** — `notify <body> [--title T]` — post a desktop notification attributed to a session. To signal that you need the user, prefer `session status` (`blocked`/`completed`), a persistent typed attention state rather than a one-shot banner; keep `notify` for a one-off nudge.
 
@@ -1170,6 +1175,32 @@ agtermctl router remove shop/api                                # the server its
 - `router status` prints what is wrong, for example `Port 80 is in use`. Tell the user which port is in use;
   do not stop other programs to free it.
 - Not available for a session on another Mac or an agterm-server host: the names lead to this Mac only.
+
+## Chats and folder agents
+
+A workspace can hold **folders** and **channels** beside its sessions. A channel is a chat that the user and every
+agent of the workspace can write in. A folder is an agent: a task for it runs in Claude Code, in a session opened in
+that folder. `general` in the sidebar menu is the common chat of all workspaces, number 1.
+
+```bash
+agtermctl chat list                                             # the numbers; a number never changes
+agtermctl chat send 3 "The new build is on the test server."    # the user sees it in the channel
+agtermctl chat read 3 --limit 20                                # what was said, oldest first
+agtermctl folder list                                           # the folders of every workspace
+agtermctl folder task slideshows "add three slideshows" --chat 3   # prints the id of the session that got it
+```
+
+- When a task names a chat, write the result there with `chat send NUMBER`, in one or two sentences. Write also when
+  you cannot do the task and say why. Do not report every step.
+- Your message appears under the name of your folder, or of your session when it is in no folder. Rydlouka, the
+  assistant of the chats, does not answer messages sent with `chat send`; only the user's own messages get an answer.
+- `folder task` returns at once. A folder has one agent: a second task waits until the first is done. It needs
+  Claude Code and starts it with the user's normal permissions, so the agent can stop and wait for the user.
+- The folders of a workspace belong together. Read the others when the task needs them, and give the work to the agent
+  of a folder when the change belongs there.
+- `folder add` and `chat new` change the user's sidebar. Run them, `folder remove` and above all `chat remove`, which
+  deletes every message of the channel, only when the user asks.
+- Not available in a window of another Mac or of an agterm-server host.
 
 ## Interactive pages
 

@@ -123,6 +123,9 @@ enum EventFormatter {
         case .router:
             return "\(time) \(event.kind.rawValue) \(name) \(event.payload.state ?? "-") \(event.payload.address ?? "-")"
                 + (event.payload.reason.map { " reason=\($0)" } ?? "")
+        case .chat:
+            return "\(time) \(event.kind.rawValue) \(event.payload.chat.map(String.init) ?? "-") \(event.payload.name ?? "-") \(event.payload.state ?? "-")"
+                + (event.payload.from.map { " from=\($0)" } ?? "") + (event.payload.messageID.map { " id=\($0)" } ?? "")
         case .progress:
             let p = event.payload
             return ([time, event.kind.rawValue, name, p.pane ?? "-", p.transition ?? "-"] + [p.state].compactMap { $0 }

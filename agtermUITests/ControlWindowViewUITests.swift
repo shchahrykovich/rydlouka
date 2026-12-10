@@ -54,13 +54,6 @@ final class ControlWindowViewUITests: ControlAPITestCase {
         XCTAssertTrue(poll(until: self.windowView() == "terminal", timeout: 5))
     }
 
-    func testSearchRowOpensTheSessionPalette() throws {
-        let search = app.buttons["sidebar-menu-search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.click()
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "Search should open the Go to Session palette")
-    }
-
     func testStatusBarCountsSessionsAndBothElementsHideWithTheirSettings() throws {
         let count = element("status-bar-sessionCount")
         XCTAssertTrue(count.waitForExistence(timeout: 10))
@@ -72,6 +65,6 @@ final class ControlWindowViewUITests: ControlAPITestCase {
 
         try relaunch(withSettings: #"{"hiddenInterfaceElements":["statusBar","sidebarMenu"]}"#)
         XCTAssertFalse(element("status-bar-sessionCount").waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["sidebar-menu-search"].exists)
+        XCTAssertFalse(app.buttons["sidebar-menu-chat"].exists)
     }
 }

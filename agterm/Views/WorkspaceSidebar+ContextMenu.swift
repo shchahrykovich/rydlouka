@@ -14,6 +14,10 @@ extension WorkspaceSidebar.Coordinator {
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
         // a click on the already-selected session changes no selection, so it returns from a menu view here
         if node.kind == .session { store.setWindowView(.terminal) }
+        if node.kind == .channel || node.kind == .folder {
+            guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
+            return openPlace(node)
+        }
         guard node.kind == .workspace else { return }
         if clickHitsWorkspaceIcon(sender, row: row) {
             pendingRowToggle?.cancel()
@@ -22,15 +26,7 @@ extension WorkspaceSidebar.Coordinator {
             return
         }
         guard GhosttyApp.shared.workspaceRowClickExpands else { return }
-        if let event = NSApp.currentEvent {
-            let point = sender.convert(event.locationInWindow, from: nil)
-            // clicking the disclosure triangle already toggles natively — ignore that region so we don't double-toggle.
-            if point.x < sender.frameOfOutlineCell(atRow: row).maxX { return }
-            // clicking the inline "+" button is handled by the button itself — don't schedule the toggle.
-            if let cell = sender.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView,
-               let btn = cell.addButton,
-               btn.convert(btn.bounds, to: sender).contains(point) { return }
-        }
+        if let event = NSApp.currentEvent, clickHitsControl(event, in: sender, row: row) { return }
         pendingRowToggle?.cancel()
         // re-read the mirror when the deferred item fires: the setting can be turned off inside the
         // deferral window, and nothing else cancels an already-scheduled toggle.
@@ -58,6 +54,13 @@ extension WorkspaceSidebar.Coordinator {
         renameController.beginEditing(node: node)
     }
 
+    /// Whether the click belongs to the row's disclosure triangle or to one of its hover buttons, which handle it themselves.
+    private func clickHitsControl(_ event: NSEvent, in outline: NSOutlineView, row: Int) -> Bool {
+        if outline.convert(event.locationInWindow, from: nil).x < outline.frameOfOutlineCell(atRow: row).maxX { return true }
+        let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView
+        return cell?.hoverButtonContains(event.locationInWindow) == true
+    }
+
     private func clickHitsWorkspaceIcon(_ outline: NSOutlineView, row: Int) -> Bool {
         guard let event = NSApp.currentEvent,
               let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView,
@@ -77,6 +80,7 @@ extension WorkspaceSidebar.Coordinator {
     /// Builds the per-row context menu, resolving the clicked row lazily so one menu serves every row.
     func menu(forRow row: Int) -> NSMenu? {
         guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return nil }
+        if node.kind == .channel || node.kind == .folder { return placeMenu(for: node) }
         let menu = NSMenu()
         // explicit enabled state (a remote window's server-blocked items), not responder-chain auto-enabling.
         menu.autoenablesItems = false
@@ -122,6 +126,8 @@ extension WorkspaceSidebar.Coordinator {
         }
 
         switch node.kind {
+        case .channel, .folder:
+            break
         case .session:
             // "Duplicate Session" opens a fresh shell in this session's directory, right after it.
             // Single-selection only and next to Rename, mirroring Finder; the title matches the New
@@ -241,6 +247,11 @@ extension WorkspaceSidebar.Coordinator {
             openSession.representedObject = node
             openSession.isEnabled = !store.isRemoteWindow
             menu.addItem(openSession)
+            let addFolder = NSMenuItem(title: "Add Folder…", action: #selector(menuAddFolder(_:)), keyEquivalent: "")
+            addFolder.target = self
+            addFolder.representedObject = node
+            addFolder.isEnabled = store.takesFoldersAndChannels
+            menu.addItem(addFolder)
             // the one per-row fold that survives a hidden chevron with row click turned off.
             let fold = NSMenuItem(title: outline.isItemExpanded(node) ? "Collapse Workspace" : "Expand Workspace",
                                   action: #selector(menuToggleWorkspaceExpansion(_:)), keyEquivalent: "")
@@ -309,18 +320,20 @@ extension WorkspaceSidebar.Coordinator {
         toggleExpansion(of: node, in: outline)
     }
 
-    @objc private func menuRename(_ sender: NSMenuItem) {
+    @objc func menuRename(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
         renameController.beginEditing(node: node)
     }
 
-    /// Copies the clicked row's name — `Session.displayName`, or the workspace's — to the general
+    /// Copies the clicked row's name — `Session.displayName`, or the workspace's, channel's or folder's — to the general
     /// pasteboard.
-    @objc private func menuCopyName(_ sender: NSMenuItem) {
+    @objc func menuCopyName(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
         let name = switch node.kind {
         case .session: store.session(withID: node.id)?.displayName
         case .workspace: store.workspaceName(node.id)
+        case .channel: actions.chats?.channel(withID: node.id)?.name
+        case .folder: store.folder(withID: node.id)?.folder.name
         }
         // a row gone between the right-click and the choice, or a blank workspace name: leave the
         // pasteboard as the user had it rather than clearing it to write nothing.
@@ -454,7 +467,7 @@ extension WorkspaceSidebar.Coordinator {
         addNewSession(toWorkspace: node.id)
     }
 
-    /// Inline "+" button on a workspace row, the right-click "New Session" action. The button carries no
+    /// Inline "+" button on a workspace or folder row, the right-click "New Session" action. The button carries no
     /// workspace id, so it is derived from the outline row at click time — reused cells target the right one.
     @objc func addSessionButtonClicked(_ sender: NSButton) {
         // cancel any pending single-click workspace toggle so clicking "+" doesn't also flip expansion.
@@ -462,8 +475,9 @@ extension WorkspaceSidebar.Coordinator {
         pendingRowToggle = nil
         guard let outline = outlineView else { return }
         let row = outline.row(for: sender)
-        guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace else { return }
-        addNewSession(toWorkspace: node.id)
+        guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
+        if node.kind == .folder { addSession(inFolder: node.id) }
+        if node.kind == .workspace { addNewSession(toWorkspace: node.id) }
     }
 
     @objc private func menuDeleteWorkspace(_ sender: NSMenuItem) {

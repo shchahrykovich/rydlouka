@@ -56,6 +56,28 @@ final class WindowContentViewTitlebarTests: XCTestCase {
         try waitForTitle("api — work")
     }
 
+    func testTheWindowTitleNamesTheFolderOrViewInPlaceOfASession() throws {
+        let windowID = try XCTUnwrap(library.activeWindowID)
+        let store = try XCTUnwrap(library.activeStore)
+        let session = try XCTUnwrap(store.activeSession)
+        try FileManager.default.createDirectory(at: stateDir.appendingPathComponent("site"), withIntermediateDirectories: true)
+        let workspace = store.addWorkspace(name: "work")
+        let folder = try store.addFolder(stateDir.appendingPathComponent("site").path, toWorkspace: workspace.id).get()
+        store.selectSession(session.id)
+        window.contentView = NSHostingView(rootView: WindowTitleSync(store: store, library: library,
+                                                                    windowID: windowID, captureOnExit: nil,
+                                                                    reopenWindow: { _ in }))
+        window.layoutIfNeeded()
+        try waitForTitle(session.displayName)
+
+        store.showFolder(folder.id)
+        try waitForTitle("site")
+        store.setWindowView(.router)
+        try waitForTitle(WindowView.router.displayName)
+        store.setWindowView(.terminal)
+        try waitForTitle(session.displayName)
+    }
+
     private func waitForTitle(_ expected: String) throws {
         let deadline = Date().addingTimeInterval(2)
         while window.title != expected, Date() < deadline {

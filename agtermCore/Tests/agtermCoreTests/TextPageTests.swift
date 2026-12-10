@@ -62,6 +62,7 @@ struct TextPageTests {
         #expect(TextPage.html(text: "x", language: nil, line: nil, style: "", wrap: true).contains(#"hidden data-wrap>"#))
         #expect(TextPage.html(text: "x", language: nil, line: nil, style: "", log: log, wrap: true).contains("data-wrap"))
         #expect(!TextPage.html(text: "x", language: nil, line: nil, style: "").contains("data-wrap"))
+        #expect(TextPage.html(text: "x", language: nil, line: nil, style: "", bare: true).contains(#"hidden data-bare>"#))
     }
 
     @Test func aDiffMapsEachHeaderPathToItsLanguage() {
