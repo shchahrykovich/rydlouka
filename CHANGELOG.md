@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.3.1 - 2026-12-10
+
+### New Features
+
+- **Automations.** Jobs on a timer: a shell command, or a task for Claude Code or Codex. Ask for one in **# general**, for example “check the dependencies every Wednesday at 9”. The Automations view shows a calendar, the jobs, their runs with logs, and their secrets. Write `@job-name` in # general to ask a job why it failed or to change it. **Open Terminal** shows Claude Code while it works and continues its conversation after the run. Jobs run on this Mac, also while Rydlouka is closed: macOS lists its background program in Login Items. `rydloukactl automation` does the same from a terminal
+- **Filter in Router.** Type in the field at the top of the Router view to see only the names you look for
+
+### Improved
+
+- folders in the sidebar can be dragged: to another place in their workspace, or onto another workspace to add them there too. The same folder can be in several workspaces
+- Rydlouka, the assistant in the chats, sets icons, colors and the theme, and opens a terminal in a folder
+- a PNG that is too large for a sidebar icon is scaled down
+
+### Bug Fixes
+
+- Rydlouka remembers what was said in a chat when Claude Code lost its session, and reads the notices that the app writes there
+- dragging a channel or folder no longer selects the sessions it passes
+
 ## v1.3.0 - 2026-12-10
 
 ### New Features
