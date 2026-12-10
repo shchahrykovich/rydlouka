@@ -218,6 +218,8 @@ targets:
       - package: agtermCore
         product: ClaudeUsage
       - package: agtermCore
+        product: IconImage
+      - package: agtermCore
         product: RouterServer
       - package: Sparkle
       - sdk: AppKit.framework

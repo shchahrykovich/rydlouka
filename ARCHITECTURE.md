@@ -28,6 +28,8 @@ The app target adds the SwiftUI shell (`ContentView`, `TerminalView`), the AppKi
 
 `ClaudeUsage` is a third library in the package, linked by the app alone and dependent on nothing there, so `agtermCore` stays agent-agnostic. It reads Claude Code's transcripts, running-session files and limits, and keeps `claude.json` and `claude-usage/` in the state directory (`UsageArchive`: an incremental index per configuration and the last limits). `ClaudeUsageModel` (`agterm/Claude/`) runs it on a background thread and serves the Usage page, the status bar and Settings.
 
+`IconImage` scales a large PNG down to a sidebar icon for the app and `agtermctl`; it is a target of its own because `agtermCore` imports no CoreGraphics.
+
 `RouterServer` is a fourth library, linked by the app alone and built on SwiftNIO and swift-certificates. `Router` is the `@MainActor @Observable` model of the local routes: it opens the listeners, checks the targets and keeps `<stateDir>/router/routes.json` and the certificate. The route types, name rules and table are in `agtermCore/Router`, so the CLI checks a route with the same rules and needs no NIO.
 
 The chats follow the same split. `agtermCore/Chat` has the model (`Chats`) and its SQLite file (`ChatStore`, `<stateDir>/chats.sqlite`), and knows no agent. `ClaudeUsage` has what Claude Code needs: `ChatClaude` runs one `claude -p` per answer of a chat, and `ChatAgent` writes the files with which a folder's terminal session starts Claude Code. In the app, `ChatCenter` joins them and answers messages, and `ChatAgents` gives tasks to the folders' sessions and watches for an agent that waits. The folder view (`agterm/Folders/`) reads the disk through `FolderListing` and shows a file with the page builders of the HTML overlay.

@@ -42,7 +42,7 @@ struct FolderCommands: ParsableCommand {
         abstract: "Folders of a workspace: show what they hold, and give their agents work.",
         discussion: "A folder is an agent: a task opens a session in it and starts Claude Code there. FOLDER is the name "
             + "from the sidebar or an id. The workspace of the calling session comes first, then every open window.",
-        subcommands: [Add.self, List.self, Show.self, Task.self, Remove.self]
+        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Move.self, Remove.self]
     )
 
     struct Add: RequestCommand {
@@ -102,6 +102,33 @@ struct FolderCommands: ParsableCommand {
             args.text = try text(task)
             args.chat = chat
             return ControlRequest(cmd: .folderTask, target: folder, args: args)
+        }
+    }
+
+    struct NewSession: RequestCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "session", abstract: "Open a shell in a folder, listed under it, without selecting it; prints the session's id.")
+        @Argument(help: "The folder.") var folder: String
+        @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
+        @OptionGroup var options: ClientOptions
+        var echoesResultID: Bool { true }
+
+        func makeRequest() throws -> ControlRequest {
+            ControlRequest(cmd: .folderSession, target: folder, args: arguments(options, workspace: workspace))
+        }
+    }
+
+    struct Move: RequestCommand {
+        static let configuration = CommandConfiguration(abstract: "Reorder a folder among the folders of its workspace.")
+        @Argument(help: "The folder.") var folder: String
+        @Option(name: .long, help: "Direction: up, down, top, or bottom.") var to: String
+        @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
+        @OptionGroup var options: ClientOptions
+
+        func makeRequest() throws -> ControlRequest {
+            var args = arguments(options, workspace: workspace)
+            args.to = to
+            return ControlRequest(cmd: .folderMove, target: folder, args: args)
         }
     }
 

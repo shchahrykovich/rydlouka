@@ -14,7 +14,8 @@ extension WorkspaceSidebar.Coordinator {
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
         guard let node = item as? SidebarNode else { return false }
-        return node.kind == .session
+        // a drag from a row without a pasteboard writer otherwise selects every session it passes
+        return node.kind == .session && NSApp.currentEvent?.type != .leftMouseDragged
     }
 
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {

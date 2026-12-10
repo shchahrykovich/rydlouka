@@ -162,6 +162,75 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(store.workspace(forSession: first.id)?.id, work)
     }
 
+    func testAFolderIsDraggedToAnotherPlaceAmongTheFolders() throws {
+        _ = try channel()
+        let news = stateDir.appendingPathComponent("news")
+        try FileManager.default.createDirectory(at: news, withIntermediateDirectories: true)
+        let last = try store.addFolder(news.path, toWorkspace: work).get()
+        let inside = try session(in: docs)
+        buildSidebar()
+        outline.expandItem(try node(docs.id))
+        var order: [UUID] { store.workspaces.first { $0.id == work }?.folders.map(\.id) ?? [] }
+
+        XCTAssertTrue(try dropFolder(app.id, below: docs.id))
+        XCTAssertEqual(outline.dropChildIndex, 3, "after the channel and two folders")
+        XCTAssertEqual(order, [docs.id, app.id, last.id])
+        XCTAssertEqual(store.folder(ofSession: inside.id)?.id, docs.id)
+
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try dropFolder(app.id, below: last.id))
+        XCTAssertEqual(order, [docs.id, last.id, app.id])
+
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try dropFolder(app.id, below: work), "the top of the workspace")
+        XCTAssertEqual(order, [app.id, docs.id, last.id])
+
+        coordinator.rebuildAndReload()
+        XCTAssertFalse(try dropFolder(app.id, below: app.id), "it is there already")
+        XCTAssertEqual(order, [app.id, docs.id, last.id])
+    }
+
+    func testAFolderDroppedOnAnotherWorkspaceIsAddedThereAndStays() throws {
+        let inside = try session(in: docs)
+        let other = store.addWorkspace(name: "other").id
+        let there = try XCTUnwrap(store.addSession(toWorkspace: other, cwd: "/tmp", select: false))
+        store.ensureRoot()
+        let root = try XCTUnwrap(store.workspaces.first(where: \.isRoot)).id
+        let top = try XCTUnwrap(store.addSession(toWorkspace: root, cwd: "/tmp", select: false))
+        buildSidebar()
+        func folders(_ id: UUID) -> [WorkspaceFolder] { store.workspaces.first { $0.id == id }?.folders ?? [] }
+
+        XCTAssertTrue(try dropFolder(docs.id, below: other, as: .copy))
+        XCTAssertEqual(outline.dropChildIndex, SidebarDrop.onItemIndex)
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try dropFolder(app.id, below: there.id, as: .copy), "any row of the workspace takes it")
+        XCTAssertEqual((outline.dropItem as? SidebarNode)?.id, other, "the workspace is highlighted, not the session")
+        XCTAssertEqual(folders(other).map(\.path), [docs.path, app.path])
+        XCTAssertEqual(folders(work).map(\.id), [app.id, docs.id])
+        XCTAssertEqual(store.folder(ofSession: inside.id)?.id, docs.id)
+
+        coordinator.rebuildAndReload()
+        XCTAssertFalse(try dropFolder(docs.id, below: other, as: .copy), "it is there already")
+        XCTAssertFalse(try dropFolder(docs.id, below: top.id, as: .copy), "the top level has no folders")
+        XCTAssertEqual(folders(other).count, 2)
+    }
+
+    private func dropFolder(_ id: UUID, below target: UUID, as operation: NSDragOperation = .move) throws -> Bool {
+        let source = try XCTUnwrap(coordinator.outlineView(outline, pasteboardWriterForItem: try node(id)) as? NSPasteboardItem)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("agterm-folder-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.writeObjects([source])
+        let rect = outline.rect(ofRow: try row(target))
+        let info = SidebarDrag(pasteboard, over: outline, at: outline.convert(NSPoint(x: rect.midX, y: rect.maxY - 2), to: nil))
+        let answer = coordinator.outlineView(outline, validateDrop: info, proposedItem: try node(target), proposedChildIndex: SidebarDrop.onItemIndex)
+        guard answer == operation else {
+            XCTAssertEqual(answer, [])
+            return false
+        }
+        return coordinator.outlineView(outline, acceptDrop: info, item: outline.dropItem, childIndex: outline.dropChildIndex)
+    }
+
     private func session(in folder: WorkspaceFolder? = nil) throws -> Session {
         try XCTUnwrap(store.addSession(toWorkspace: work, cwd: "/tmp", select: false, folderID: folder?.id))
     }

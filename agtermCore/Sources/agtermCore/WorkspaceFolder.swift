@@ -128,6 +128,25 @@ extension AppStore {
         return true
     }
 
+    /// Moves a folder among the folders of its workspace; `index` is its place once it is taken out.
+    public func moveFolder(_ id: UUID, at index: Int) {
+        guard let workspace = workspaces.firstIndex(where: { $0.folders.contains { $0.id == id } }),
+              let current = workspaces[workspace].folders.firstIndex(where: { $0.id == id }) else { return }
+        var folders = workspaces[workspace].folders
+        let folder = folders.remove(at: current)
+        folders.insert(folder, at: max(0, min(index, folders.count)))
+        guard folders != workspaces[workspace].folders else { return }
+        workspaces[workspace].folders = folders
+        save()
+        scheduleTreeChanged()
+    }
+
+    public func reorderFolder(_ id: UUID, _ direction: ReorderDirection) {
+        guard let folders = folder(withID: id)?.workspace.folders, let current = folders.firstIndex(where: { $0.id == id }),
+              let destination = direction.destinationIndex(from: current, count: folders.count) else { return }
+        moveFolder(id, at: destination)
+    }
+
     /// Lists the sessions among the workspace's others; they stay open and where they are.
     public func takeOutOfFolder(_ ids: [UUID]) {
         let inside = ids.compactMap { session(withID: $0) }.filter { $0.folderID != nil }

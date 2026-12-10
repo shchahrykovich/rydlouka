@@ -93,6 +93,9 @@ public enum FolderCommand: Equatable, Sendable {
     case show(String, file: String?)
     /// chat is where the agent answers.
     case task(String, text: String, chat: Int?)
+    case move(String, ReorderDirection)
+    /// Opens a shell in the folder.
+    case session(String)
 }
 
 public enum ChatCommand: Equatable, Sendable {
@@ -129,6 +132,12 @@ extension ControlDispatcher {
             switch request.cmd {
             case .folderRemove: command = .remove(target)
             case .folderShow: command = .show(target, file: args?.path?.trimmedOrNil)
+            case .folderSession: command = .session(target)
+            case .folderMove:
+                guard let direction = args?.to.flatMap(ReorderDirection.init(rawValue:)) else {
+                    return ControlResponse(ok: false, error: "folder.move --to must be up|down|top|bottom")
+                }
+                command = .move(target, direction)
             default:
                 guard let text = args?.text?.trimmedOrNil else { return ControlResponse(ok: false, error: "folder.task requires a task") }
                 command = .task(target, text: text, chat: args?.chat)

@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import IconImage
 import agtermCore
 
 /// IconRequest is the shared parse of `session icon` and `workspace icon`.
@@ -41,7 +42,7 @@ struct IconRequestOptions: ParsableArguments {
             if let data {
                 args.iconData = data
             } else if let file {
-                let image = file == "-" ? stdin() : try Self.read(file)
+                let image = IconImage.fitted(file == "-" ? stdin() : try Self.read(file), maxPixels: RowIconFormat.maxPixels, maxBytes: RowIconFormat.maxBytes)
                 if case .failure(let rejection) = RowIconFormat.detect(image) { throw ValidationError(rejection.message) }
                 args.iconData = image.base64EncodedString()
             }
@@ -69,7 +70,7 @@ extension Session {
             cat icon.svg | session icon set -              read the image from standard input
             session icon clear                             back to the built-in glyph
 
-            At most 32 KB; a PNG at most 512x512. Persists across a relaunch; read back as the tree's icon.
+            An SVG has at most 32 KB; a larger PNG is scaled down. Persists across a relaunch; read back as the tree's icon.
             """)
         @OptionGroup var icon: IconRequestOptions
         @OptionGroup var target: TargetOptions
@@ -91,8 +92,8 @@ extension Workspace {
             workspace icon set rocket-lit.svg --state focused --target <id>
             workspace icon clear --target <id>
 
-            --state focused is the image while the workspace is in the focus set. At most 32 KB; a PNG at most
-            512x512. Persists across a relaunch; read back as the workspace node's icon.
+            --state focused is the image while the workspace is in the focus set. An SVG has at most 32 KB; a larger PNG is
+            scaled down. Persists across a relaunch; read back as the workspace node's icon.
             """)
         @OptionGroup var icon: IconRequestOptions
         @OptionGroup var target: TargetOptions

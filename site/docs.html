@@ -2596,7 +2596,7 @@ agtermctl workspace icon set rocket-lit.svg --state focused --target WORKSPACE_I
 cat logo.svg | agtermctl session icon set - --target &quot;$AGTERM_SESSION_ID&quot;
 agtermctl session icon clear --target &quot;$AGTERM_SESSION_ID&quot;</code></pre>
 <ul>
-<li>A file is at most 32 KB. A PNG is at most 512 by 512 pixels. The picture is drawn at 16 by 16 points, so a simple SVG with a <code>viewBox</code> reads best.</li>
+<li>An SVG is at most 32 KB. A large PNG is scaled down. The picture is drawn at 16 by 16 points, so a simple SVG with a <code>viewBox</code> reads best.</li>
 <li>A session image replaces every built-in glyph: terminal, split, page and remote cloud. The tint does not color it.</li>
 <li>A row with no image for its state or theme uses the same state's image for the other theme, and else the built-in glyph. So a flagged session with only a normal image shows the filled built-in glyph while it is flagged.</li>
 <li><code>tree</code> reports <code>icon</code> with the image names, and <code>agtermctl icon get NAME</code> prints an image as base64.</li>
@@ -2830,7 +2830,7 @@ timeout = 5</code></pre>
 <h3 id="chats-channels">Channels</h3>
 <p>Point at a workspace in the sidebar and click <strong>#</strong>. The first click makes the channel <strong>general</strong>. Each later one asks for a name: Return or a click elsewhere keeps it, Esc cancels, and a name that the workspace has already opens that channel.</p>
 <ul>
-<li>Write a message, and <strong>Rydlouka</strong> answers, the assistant of the app. She knows the folders and sessions of this workspace, can read them, and can give tasks to the folders. Ask her to arrange the sidebar, and she does: a new workspace with the folders she finds, a channel, another name or place for a workspace or session. She deletes and closes nothing, and she changes no files herself.</li>
+<li>Write a message, and <strong>Rydlouka</strong> answers, the assistant of the app. She knows the folders and sessions of this workspace, can read them, and can give tasks to the folders. Ask her to arrange the sidebar, and she does: a new workspace with the folders she finds, a channel, a terminal in a folder, a logo for a workspace, another name or place for a workspace or session. She deletes and closes nothing, and she changes no files herself.</li>
 <li>Start a message with <code>@</code> and a folder to give that folder a task: <code>@site add a page about prices</code>. Rydlouka stays silent then, and the folder's agent answers. A message can name several folders. A message with <code>@rydlouka</code> goes to her alone, also when it names folders: she passes the work on. While you type a name, a list shows who has that part in the name: the arrow keys choose, Return or Tab takes one, Esc closes the list. In a workspace without folders the list offers <strong>Add Folder…</strong>.</li>
 <li>Return sends, Shift-Return starts a new line. While Rydlouka works, the chat shows that she is typing and what she does. <strong>Stop</strong> ends an answer that takes too long.</li>
 <li>A channel with unread messages is bold and shows their number. Right-click a channel to rename or delete it; deleting also removes its messages.</li>
@@ -2838,6 +2838,7 @@ timeout = 5</code></pre>
 <p><strong># general</strong> at the top of the <a href="#sidebar-menu">sidebar menu</a> is the common chat. It belongs to no workspace, and Rydlouka sees all of them there.</p>
 <h3 id="chats-folders">Folders</h3>
 <p>Point at a workspace and click the folder button beside <strong>#</strong>, or right-click it and choose <strong>Add Folder…</strong>. Click a folder to see what it holds: the files on the left, the chosen file on the right. Markdown, HTML, pictures and PDF files are shown as documents, everything else as text. The view follows changes on disk. It changes nothing, runs no code of a page and loads nothing from the network.</p>
+<p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
 <p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. Right-click it for <strong>Reveal in Finder</strong> and for <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
 <h3 id="chats-agents">How a folder works on a task</h3>
 <ol>

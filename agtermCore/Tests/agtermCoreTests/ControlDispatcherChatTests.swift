@@ -20,10 +20,13 @@ struct ControlDispatcherChatTests {
         _ = await dispatch(.folderList)
         _ = await dispatch(.folderShow, "app") { $0.path = "README.md" }
         _ = await dispatch(.folderTask, " app ") { $0.text = " add a page "; $0.chat = 3 }
+        _ = await dispatch(.folderMove, "app") { $0.to = "top" }
+        _ = await dispatch(.folderSession, "app")
         _ = await dispatch(.folderRemove, "app")
         #expect(actions.calls == [
             .folder(.add(path: "/work/app"), scope), .folder(.list, scope), .folder(.show("app", file: "README.md"), scope),
-            .folder(.task("app", text: "add a page", chat: 3), scope), .folder(.remove("app"), scope)
+            .folder(.task("app", text: "add a page", chat: 3), scope), .folder(.move("app", .top), scope), .folder(.session("app"), scope),
+            .folder(.remove("app"), scope)
         ])
     }
 
@@ -49,6 +52,9 @@ struct ControlDispatcherChatTests {
         #expect(await dispatch(.folderAdd) { $0.path = "app" }?.error == "folder.add requires an absolute path")
         #expect(await dispatch(.folderShow)?.error == "folder.show requires a folder name or id")
         #expect(await dispatch(.folderTask, "app")?.error == "folder.task requires a task")
+        #expect(await dispatch(.folderMove, "app")?.error == "folder.move --to must be up|down|top|bottom")
+        #expect(await dispatch(.folderMove, "app") { $0.to = "left" }?.error == "folder.move --to must be up|down|top|bottom")
+        #expect(await dispatch(.folderSession)?.error == "folder.session requires a folder name or id")
         #expect(await dispatch(.chatSend) { $0.text = "x" }?.error == "chat.send requires a chat number, see chat.list")
         #expect(await dispatch(.chatSend) { $0.chat = 1; $0.text = " \n" }?.error == "chat.send requires a text")
         #expect(await dispatch(.chatRead) { $0.chat = 1; $0.after = "x" }?.error == "chat.read --after takes a message id")

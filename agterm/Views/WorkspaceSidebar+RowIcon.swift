@@ -1,5 +1,6 @@
 import agtermCore
 import AppKit
+import IconImage
 import UniformTypeIdentifiers
 
 /// The row menu's Icon submenu: choose an SVG or PNG for the row's normal state, the dark theme or the marked state,
@@ -72,13 +73,14 @@ extension WorkspaceSidebar.Coordinator {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.svg, .png]
         panel.allowsMultipleSelection = false
-        panel.message = "An SVG or PNG up to \(RowIconFormat.maxBytes / 1024) KB."
+        panel.message = "An SVG up to \(RowIconFormat.maxBytes / 1024) KB, or a PNG of any size."
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
-            guard let data = try? Data(contentsOf: url) else {
+            guard let file = try? Data(contentsOf: url) else {
                 self?.showIconRefusal("Cannot read \(url.lastPathComponent).")
                 return
             }
+            let data = IconImage.fitted(file, maxPixels: RowIconFormat.maxPixels, maxBytes: RowIconFormat.maxBytes)
             if case .failure(let rejection) = RowIconFormat.detect(data) {
                 self?.showIconRefusal(rejection.message)
                 return

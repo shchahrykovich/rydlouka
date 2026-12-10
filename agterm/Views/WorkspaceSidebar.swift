@@ -7,6 +7,7 @@ let sessionPasteboardType = NSPasteboard.PasteboardType("com.umputun.agterm.sess
 
 /// Local-only pasteboard type carrying a dragged workspace's UUID.
 let workspacePasteboardType = NSPasteboard.PasteboardType("com.umputun.agterm.workspace")
+let folderPasteboardType = NSPasteboard.PasteboardType("com.umputun.agterm.folder")
 
 /// AppKit `NSOutlineView` sidebar hosted in SwiftUI via `NSViewRepresentable`, chosen over a SwiftUI
 /// `List` so cross-workspace drag-and-drop works natively: a session row dragged onto another workspace
@@ -59,10 +60,11 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // native drag-and-drop: session rows reorder within / move across workspaces; workspace rows
         // reorder among themselves; Finder folder drops create sessions rooted at those folders. Without
         // the workspace type registered AppKit never delivers validate/accept for a workspace drag.
-        outline.registerForDraggedTypes([sessionPasteboardType, workspacePasteboardType, .fileURL])
+        outline.registerForDraggedTypes([sessionPasteboardType, workspacePasteboardType, folderPasteboardType, .fileURL])
         // sidebar rows are app-private move sources with no public representation; the Finder import is
         // independent — Finder owns that external source and supplies `.fileURL`.
-        outline.setDraggingSourceOperationMask(.move, forLocal: true)
+        // a folder dropped on another workspace stays in its own too, so that drop is a copy.
+            outline.setDraggingSourceOperationMask([.move, .copy], forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
 
         context.coordinator.outlineView = outline

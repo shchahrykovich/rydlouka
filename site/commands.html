@@ -1052,7 +1052,7 @@
                 row menu's Icon submenu. <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> reads the image from standard input. A row keeps up to four images: the normal
                 and the focused state (<span style="font-family: &quot;Fragment Mono&quot;, monospace">--state focused</span>, while the workspace is in the focus set), each for the light and the
                 dark theme. A set with no <span style="font-family: &quot;Fragment Mono&quot;, monospace">--state</span> is the normal state; with no <span style="font-family: &quot;Fragment Mono&quot;, monospace">--theme</span> it is both themes. A clear with
-                no <span style="font-family: &quot;Fragment Mono&quot;, monospace">--state</span> clears both states. Refused: a file over 32 KB, a PNG over 512x512, anything that is not SVG or PNG.
+                no <span style="font-family: &quot;Fragment Mono&quot;, monospace">--state</span> clears both states. A PNG over 512x512 or 32 KB is scaled down. Refused: an SVG over 32 KB, anything that is not SVG or PNG.
                 <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.id</span>. Read back via the workspace node's <span style="font-family: &quot;Fragment Mono&quot;, monospace">icon</span> field.
               </p>
             </div>
@@ -4675,7 +4675,7 @@
               </div>
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.add</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
-                Add a folder that exists on this Mac. One that is already there is returned as it is.
+                Add a folder that exists on this Mac. One that is already in the workspace is returned as it is. The same folder can be in several workspaces.
               </p>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.folders</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">path</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">sessions</span> (the ids of the sessions listed under it), <span style="font-family: &quot;Fragment Mono&quot;, monospace">collapsed</span> when true, <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspace</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">workspaceName</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">window</span>. <a href="#tree" style="color: #b4cdf2">tree</a> carries the same nodes as <span style="font-family: &quot;Fragment Mono&quot;, monospace">folders</span> of a workspace, without the last three.
@@ -4712,6 +4712,26 @@
               </p>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 It answers in chat N; without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--chat</span> in the caller's own chat, else in the first channel of the workspace, else in chat 1.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder session FOLDER [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.session</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Open a shell in the folder, listed under it, and print the id of the session. It is not selected.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder move FOLDER --to up|down|top|bottom [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.move</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Change the place of the folder among the folders of its workspace. Read back from the order of <span style="font-family: &quot;Fragment Mono&quot;, monospace">folder list</span> and of <span style="font-family: &quot;Fragment Mono&quot;, monospace">folders</span> in the tree.
               </p>
             </div>
 

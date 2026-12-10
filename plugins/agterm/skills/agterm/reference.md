@@ -523,7 +523,7 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   each for the light and the dark theme. A set with no `--state` is the normal state; with no `--theme` it is both
   themes. A clear with no `--state` clears both states. A row shows the image for its state and the terminal theme,
   else the same state's other theme, else the built-in glyph for that state, so a flagged row with no marked image
-  still shows the filled built-in glyph. Refused: a file over 32 KB, a PNG over 512x512, anything that is not SVG
+  still shows the filled built-in glyph. A PNG over 512x512 or 32 KB is scaled down. Refused: an SVG over 32 KB, anything that is not SVG
   (first element `<svg>`) or PNG. Persists across a relaunch. On a server window's row the image goes to the server and
   every Mac showing that window fetches it. Returns the row id. Read back as the node's `icon`. The GUI twin is the
   row menu's Icon submenu.
@@ -2585,8 +2585,8 @@ All of them are app-global. agterm-server refuses them.
 
 Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs in a folder until it gets a task.
 
-- `agtermctl folder add PATH [--workspace W]` - add a folder that exists on this Mac. One that is already there is
-  returned as it is.
+- `agtermctl folder add PATH [--workspace W]` - add a folder that exists on this Mac. One that is already in the
+  workspace is returned as it is. The same folder can be in several workspaces.
 - `agtermctl folder list [--workspace W]` - the folders of every open window, or of one workspace.
 - `agtermctl folder show FOLDER [--file F] [--workspace W]` - show what the folder holds in its window, and one file
   of it. F is a path inside the folder.
@@ -2595,6 +2595,9 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
   message, once it is idle; otherwise a new session opens in the folder, without selecting it, and starts
   Claude Code with the normal permissions of the user. The agent may read every folder of the workspace. Without `--chat`
   it answers in the caller's own chat, else in the first channel of the workspace, else in chat 1.
+- `agtermctl folder session FOLDER [--workspace W]` - open a shell in the folder, listed under it and not selected, and print its id.
+- `agtermctl folder move FOLDER --to up|down|top|bottom [--workspace W]` - its place among the folders of its workspace, read back
+  from the order of `folder list` and of the tree's `folders`.
 - `agtermctl folder remove FOLDER [--workspace W]` - take it out of the workspace. Its files and its sessions stay.
 
 FOLDER is a name from the sidebar or an id. Without `--workspace` or `--window` the workspace of the calling session

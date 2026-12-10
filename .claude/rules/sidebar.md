@@ -205,6 +205,10 @@ paths:
   place in `Workspace.sessions` stays flat. Drops reorder a folder's sessions inside it or take them out of it; a folder
   takes no session from elsewhere, because the folder is where its agent works.
 - A folded folder shows what it hides with the marker of a folded parent.
+- A folder row drags among the folders of its own workspace (`resolveFolderMove`); the slot comes from the cursor, as for a workspace.
+  Dropped on another workspace it is added there, last, and stays in its own (`resolveFolderCopy`, a `.copy` drop).
+- A row without a pasteboard writer (a channel) makes AppKit select every row a drag passes, so `shouldSelectItem` refuses rows
+  while the current event is a drag. `SidebarPlaceDragTests` sends real mouse events; its window must report itself as key.
 
 ## Workspace focus
 

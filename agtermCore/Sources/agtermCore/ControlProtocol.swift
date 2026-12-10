@@ -192,6 +192,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case folderList = "folder.list"
     case folderShow = "folder.show"
     case folderTask = "folder.task"
+    case folderMove = "folder.move"
+    case folderSession = "folder.session"
     case chatList = "chat.list"
     case chatNew = "chat.new"
     case chatSend = "chat.send"

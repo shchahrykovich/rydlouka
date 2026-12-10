@@ -37,6 +37,33 @@ struct WorkspaceFolderTests {
         #expect(WorkspaceFolder.name(forPath: "/work/rydlouka", taken: []) == "rydlouka-2", "@rydlouka is the assistant of the chats")
     }
 
+    @Test func theSameFolderCanBeInSeveralWorkspaces() throws {
+        let other = try #require(store.workspaces.first { $0.name == "other" })
+        let here = try add("app")
+        let there = try store.addFolder(here.path, toWorkspace: other.id).get()
+        #expect(there.path == here.path && there.name == "app" && there.id != here.id)
+        let inside = try session(in: here)
+        #expect(store.removeFolder(there.id))
+        #expect(store.folder(withID: here.id) != nil)
+        #expect(store.folder(ofSession: inside.id)?.id == here.id)
+    }
+
+    @Test func aFolderMovesAmongTheFoldersOfItsWorkspace() throws {
+        let app = try add("app"), slides = try add("slide shows"), last = try add("other/app")
+        store.reorderFolder(last.id, .up)
+        #expect(current.folders.map(\.id) == [app.id, last.id, slides.id])
+        store.reorderFolder(app.id, .bottom)
+        #expect(current.folders.map(\.id) == [last.id, slides.id, app.id])
+        store.reorderFolder(last.id, .up)
+        #expect(current.folders.map(\.id) == [last.id, slides.id, app.id], "it is the first one already")
+        store.moveFolder(app.id, at: -5)
+        #expect(current.folders.map(\.id) == [app.id, last.id, slides.id])
+        store.moveFolder(app.id, at: 99)
+        #expect(current.folders.map(\.id) == [last.id, slides.id, app.id])
+        store.moveFolder(UUID(), at: 0)
+        #expect(current.folders.map(\.id) == [last.id, slides.id, app.id])
+    }
+
     @Test func aFolderIsRefusedWhereItCannotWork() throws {
         let missing = root.appendingPathComponent("gone").path
         #expect(store.addFolder(missing, toWorkspace: work.id) == .failure(.noSuchDirectory(missing)))

@@ -51,6 +51,17 @@ extension ControlServer {
                 let number = try chat ?? self.chat(for: folder, in: store, caller: scope)
                 let handover = try await center.give(text, to: folder, chat: number)
                 return ControlResponse(ok: true, result: ControlResult(id: handover.session.uuidString))
+            case .move(let name, let direction):
+                let (store, folder) = try folder(name, in: scope)
+                store.reorderFolder(folder.id, direction)
+                return try answer(folder.id, in: store)
+            case .session(let name):
+                let (store, folder) = try folder(name, in: scope)
+                guard let workspace = store.folder(withID: folder.id)?.workspace,
+                      let session = store.addSession(toWorkspace: workspace.id, cwd: folder.path, select: false, folderID: folder.id)
+                else { throw ChatStoreError(message: "a session could not be opened in \(folder.name)") }
+                store.setFolderExpanded(folder.id, expanded: true)
+                return ControlResponse(ok: true, result: ControlResult(id: session.id.uuidString))
             }
         } catch {
             return Self.failure(error)

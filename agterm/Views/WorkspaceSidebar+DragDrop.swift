@@ -23,7 +23,9 @@ extension WorkspaceSidebar.Coordinator {
             // the flagged tree omits workspaces with nothing flagged, so a workspace drop there has no slot to aim at
             guard store.sidebarMode == .tree else { return nil }
             pbItem.setString(node.id.uuidString, forType: workspacePasteboardType)
-        case .channel, .folder:
+        case .folder:
+            pbItem.setString(node.id.uuidString, forType: folderPasteboardType)
+        case .channel:
             return nil
         }
         return pbItem
@@ -39,6 +41,16 @@ extension WorkspaceSidebar.Coordinator {
             if store.remoteActions != nil, remoteWorkspaceStep(move) == nil { return [] }
             // workspace reorder lives at the top level: highlight a between-rows slot under the root.
             outlineView.setDropItem(nil, dropChildIndex: move.dropChildIndex)
+            return .move
+        }
+        if draggedFolderID(from: info) != nil {
+            cancelSpringLoadedExpansion()
+            if let copy = resolveFolderCopy(from: info, item: item) {
+                outlineView.setDropItem(workspaceNode(forID: copy.workspace), dropChildIndex: SidebarDrop.onItemIndex)
+                return .copy
+            }
+            guard let move = resolveFolderMove(from: info, item: item, in: outlineView) else { return [] }
+            outlineView.setDropItem(workspaceNode(forID: move.workspace), dropChildIndex: move.dropChildIndex)
             return .move
         }
         if !draggedSessionIDs(from: info).isEmpty, showsFlatFlaggedList {
@@ -105,6 +117,17 @@ extension WorkspaceSidebar.Coordinator {
             } else {
                 store.moveWorkspace(move.workspaceID, at: move.destination)
             }
+            dropSucceeded = true
+            return true
+        }
+        if let folderID = draggedFolderID(from: info) {
+            if let copy = resolveFolderCopy(from: info, item: item) {
+                guard case .success = store.addFolder(copy.path, toWorkspace: copy.workspace) else { return false }
+                dropSucceeded = true
+                return true
+            }
+            guard let move = resolveFolderMove(from: info, item: item, in: outlineView) else { return false }
+            store.moveFolder(folderID, at: move.destination)
             dropSucceeded = true
             return true
         }
@@ -557,6 +580,35 @@ extension WorkspaceSidebar.Coordinator {
         // is an index among named workspaces
         let rootBlock = outlineView.numberOfChildren(ofItem: nil) - visibleIndices.count
         return (workspaceID, rootBlock + slot, move.destination)
+    }
+
+    /// Resolves a folder drop in the folder's own workspace, nil elsewhere and for a no-op. The slot comes from the cursor
+    /// and the folder rows alone, as a workspace's does: AppKit's slot can lie among the sessions of an open folder.
+    private func resolveFolderMove(from info: NSDraggingInfo, item: Any?, in outlineView: NSOutlineView)
+        -> (workspace: UUID, dropChildIndex: Int, destination: Int)? {
+        guard let id = draggedFolderID(from: info), let workspace = store.folder(withID: id)?.workspace,
+              rowWorkspaceID(for: item) == workspace.id, let source = workspace.folders.firstIndex(where: { $0.id == id }) else { return nil }
+        let cursor = outlineView.convert(info.draggingLocation, from: nil).y
+        let slot = workspace.folders.count { folder in
+            let row = outlineView.row(forItem: node(for: folder.id, kind: .folder))
+            return row >= 0 && cursor > outlineView.rect(ofRow: row).midY
+        }
+        guard let move = SidebarDrop.resolveWorkspace(sourceIndex: source, count: workspace.folders.count, childIndex: slot) else { return nil }
+        let channels = placeRows(inWorkspace: workspace.id) - workspace.folders.count
+        return (workspace.id, channels + slot, move.destination)
+    }
+
+    /// A folder dropped anywhere in another workspace is added there, last as every new folder, and stays where it was.
+    /// Nil in its own workspace, in the top level and where that folder is already.
+    private func resolveFolderCopy(from info: NSDraggingInfo, item: Any?) -> (path: String, workspace: UUID)? {
+        guard let id = draggedFolderID(from: info), let (folder, home) = store.folder(withID: id), let target = rowWorkspaceID(for: item),
+              target != home.id, let workspace = store.namedWorkspaces.first(where: { $0.id == target }),
+              !workspace.folders.contains(where: { $0.path == folder.path }) else { return nil }
+        return (folder.path, target)
+    }
+
+    private func draggedFolderID(from info: NSDraggingInfo) -> UUID? {
+        info.draggingPasteboard.string(forType: folderPasteboardType).flatMap(UUID.init(uuidString:))
     }
 
     /// Reads the dragged workspace id from the pasteboard.

@@ -268,7 +268,7 @@ renumbering. Do not reintroduce a count anywhere.
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
-- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`
+- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`
 - `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
   command with no public surface
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches
@@ -372,6 +372,8 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - `ChatScope.session` is the caller's `AGTERM_SESSION_ID`, sent by the CLI. It names the author and puts its workspace first;
   it is no proof of who wrote.
 - The assistant of the chats is Rydlouka (`ForkBranding.assistantName`), one `claude -p` per answer. `@rydlouka` is hers: no folder gets that name.
+- `ChatClaude.tools` is the whole of what she may run, so it must hold every command `ChatPlace.answering` names. `session new` stays out:
+  its `--command` runs any program, while `folder session` opens a plain shell.
 - `chat.send` never starts her, or two agents could answer each other for ever. Only the user's own message,
   typed in the app, does.
 - `ChatAgents` types a task only into a session that a task opened, and only while Claude Code there is idle: the Return

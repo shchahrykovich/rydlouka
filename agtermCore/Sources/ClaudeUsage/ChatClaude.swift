@@ -5,10 +5,13 @@ public struct ChatPlace: Equatable, Sendable {
     public struct Folder: Equatable, Sendable {
         public let name: String
         public let path: String
+        /// Named in the common chat only, where two workspaces can list the same folder.
+        public let workspace: String?
 
-        public init(name: String, path: String) {
+        public init(name: String, path: String, workspace: String? = nil) {
             self.name = name
             self.path = path
+            self.workspace = workspace
         }
     }
 
@@ -33,7 +36,18 @@ public struct ChatPlace: Equatable, Sendable {
     }
 
     private var folderLines: String {
-        folders.isEmpty ? "It has no folders yet." : folders.map { "- @\($0.name): \($0.path)" }.joined(separator: "\n")
+        folders.isEmpty ? "It has no folders yet." : folders.map { "- @\($0.name): \($0.path)" + ($0.workspace.map { " (workspace \($0))" } ?? "") }.joined(separator: "\n")
+    }
+
+    /// Each path once: the same folder can be in several workspaces.
+    var paths: [String] { Self.unique(folders.map(\.path)) }
+
+    /// Where the user keeps folders like these, the first places to look for another one.
+    private var parents: [String] { Self.unique(folders.map { URL(fileURLWithPath: $0.path).deletingLastPathComponent().path }) }
+
+    private static func unique(_ paths: [String]) -> [String] {
+        var seen: Set<String> = []
+        return paths.filter { seen.insert($0).inserted }
     }
 
     /// The rules of the Claude that answers in the chat.
@@ -55,16 +69,25 @@ public struct ChatPlace: Equatable, Sendable {
         - \(cli) session text --target ID: what a session has on its screen
         - \(cli) chat list, \(cli) chat read NUMBER: the chats
         \(workspace == nil ? "" : "Stay in this workspace unless the user names another one.\n")
-        When the user asks for it, change the sidebar, in a command of its own with the full path:
-        - \(cli) folder add PATH --workspace \(id): add a folder of this Mac, which you can look for first
+        Look for another folder of this Mac with ls\(parents.isEmpty ? "" : ", first in " + parents.joined(separator: " and ")). \
+        Never search a home folder or a folder of projects with Glob or Grep: it takes too long. A command that failed has found nothing out, \
+        so try another one before you say that something does not exist.
+
+        When the user asks for it, change the sidebar. Run each command alone, with the full path: one with a pipe, a ; or && is refused.
+        - \(cli) folder add PATH --workspace \(id): add a folder of this Mac. The same folder can be in several workspaces, so add it \
+        where the user wants it and leave the others as they are
         - \(cli) folder remove NAME --workspace \(id): take it out; its files stay on disk
+        - \(cli) folder move NAME --to up|down|top|bottom --workspace \(id): its place among the folders
+        - \(cli) folder session NAME --workspace \(id): open a terminal in a folder; it prints the id of the session
+        - \(cli) workspace icon set FILE --target ID, \(cli) session icon set FILE --target ID: a logo, from an SVG or PNG file. Find one in the \
+        project yourself, such as its app icon or favicon; a large PNG is scaled down. "clear" in place of "set FILE" takes it away
         - \(cli) chat new NAME --workspace \(id): a new channel; \(cli) chat rename NUMBER NAME: another name for it
         - \(cli) workspace new NAME: a new workspace; it prints the id, which the commands above take to fill it
         - \(cli) workspace rename NAME --target ID, \(cli) workspace move --to up|down|top|bottom --target ID, \(cli) workspace select --target ID
         - \(cli) session rename NAME --target ID, \(cli) session move WORKSPACE-ID --target ID, \(cli) session select --target ID
         \(workspaceID == nil ? "ID is the id of a workspace or session in the tree." : "Any other ID is in the tree.")
-        Always name the ID. You cannot delete a workspace or channel, close a session or type into one: the user does that in the sidebar, \
-        with a right click. Say so when they ask for it, and never give them a command to run instead.
+        Always name the ID. You cannot delete a workspace or channel, close a session, type into one or run a program in it: \
+        the user does that in the sidebar, with a right click, or in the terminal. Say so when they ask for it, and never give them a command to run instead.
         A folder is an agent: \(cli) folder task NAME "TASK" --chat \(chat) --workspace \(id) gives it work (TASK is plain text, \
         without $(...) or backticks). Claude starts in that folder with its own \
         instructions and answers in this chat by itself. When the user asks for work in a folder, hand it over this way with a complete \
@@ -143,8 +166,10 @@ public struct ChatClaude: Sendable {
     static func tools(cli: String) -> [String] {
         ["Read", "Grep", "Glob", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
             // nothing here is lost for good: a removed folder stays on disk, and `chat remove` is left out
-            + ["chat list", "chat read", "chat send", "chat new", "chat rename", "folder list", "folder show", "folder task", "folder add", "folder remove",
-               "workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select"]
+            + ["chat list", "chat read", "chat send", "chat new", "chat rename",
+               "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session",
+               "workspace new", "workspace rename", "workspace move", "workspace select", "workspace icon",
+               "session rename", "session move", "session select", "session icon"]
             .map { "Bash(\(cli) \($0):*)" }
     }
 
@@ -153,7 +178,7 @@ public struct ChatClaude: Sendable {
         var words = ["-p", "--output-format", "stream-json", "--verbose"]
         if let session { words += ["--resume", session] }
         words += ["--append-system-prompt", place.answering, "--allowedTools"] + Self.tools(cli: place.cli)
-        if !place.folders.isEmpty { words += ["--add-dir"] + place.folders.map(\.path) }
+        if !place.folders.isEmpty { words += ["--add-dir"] + place.paths }
         return words.map(ClaudeConfiguration.quoted).joined(separator: " ")
     }
 
@@ -219,7 +244,8 @@ public struct ChatClaude: Sendable {
 
     /// The last two things an answer did, for its note: `Read index.md · Gave a task to a folder`. Nil when it did nothing.
     public static func summary(_ activities: [String]) -> String? {
-        let past = ["Reads ": "Read ", "Adds ": "Added ", "Changes ": "Changed ", "Removes ": "Removed ", "Searches ": "Searched ", "Gives ": "Gave ", "Runs ": "Ran ", "Uses ": "Used "]
+        let past = ["Reads ": "Read ", "Adds ": "Added ", "Changes ": "Changed ", "Removes ": "Removed ", "Searches ": "Searched ",
+                    "Gives ": "Gave ", "Opens ": "Opened ", "Runs ": "Ran ", "Uses ": "Used "]
         var done: [String] = []
         for activity in activities.reversed() where done.count < 2 {
             let word = past.first { activity.hasPrefix($0.key) }
@@ -243,10 +269,12 @@ public struct ChatClaude: Sendable {
             if command.contains("folder task") { return "Gives a task to a folder" }
             if command.contains("folder add") { return "Adds a folder" }
             if command.contains("folder remove") { return "Removes a folder" }
+            if command.contains("folder session") { return "Opens a terminal" }
+            if command.contains(/(workspace|session) icon/) { return "Changes an icon" }
             if command.contains("chat new") { return "Adds a channel" }
             if command.contains("workspace new") { return "Adds a workspace" }
             if command.contains("session text") { return "Reads a session" }
-            if command.contains(/(workspace|session|chat) (rename|move|select)/) { return "Changes the sidebar" }
+            if command.contains(/(workspace|session|chat|folder) (rename|move|select)/) { return "Changes the sidebar" }
             return command.contains("chat read") || command.contains("chat list") ? "Reads the chats" : "Reads the sessions and folders"
         default: return tool.name.map { "Uses \($0)" }
         }

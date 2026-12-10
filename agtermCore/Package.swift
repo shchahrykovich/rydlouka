@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "agtermCore", targets: ["agtermCore"]),
         .library(name: "AgtermResponsibility", targets: ["AgtermResponsibility"]),
         .library(name: "ClaudeUsage", targets: ["ClaudeUsage"]),
+        .library(name: "IconImage", targets: ["IconImage"]),
         .executable(name: "agtermctl", targets: ["agtermctl"]),
         .executable(name: "agterm-server", targets: ["agterm-server"]),
     ],
@@ -21,12 +22,14 @@ let package = Package(
         .target(name: "AgtermResponsibility"),
         // Claude Code's transcripts, cost and limits. It depends on nothing here, so agtermCore stays agent-agnostic.
         .target(name: "ClaudeUsage"),
+        .target(name: "IconImage"),
         .testTarget(name: "ClaudeUsageTests", dependencies: ["ClaudeUsage"]),
         .testTarget(name: "agtermCoreTests", dependencies: ["agtermCore"]),
         .target(
             name: "agtermctlKit",
             dependencies: [
                 "agtermCore",
+                "IconImage",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "QRCodeGenerator", package: "swift-qrcode-generator"),
             ]

@@ -527,7 +527,7 @@ omitted when expanded).
   its own row. `session new`/`workspace new` take `--tint`/`--tint-on`. Read back as the tree node's `tint`/`tintOn`;
   details in reference.md.
 - `session icon set FILE|-` / `workspace icon set FILE|-` `[--state normal|flagged|focused] [--theme light|dark]`, and
-  `... icon clear` - give a sidebar row its own SVG or PNG icon (at most 32 KB) in place of the built-in glyph. You may
+  `... icon clear` - give a sidebar row its own SVG (at most 32 KB) or PNG icon in place of the built-in glyph. You may
   write the SVG yourself: `printf '%s' '<svg ...>' | agtermctl workspace icon set - --target W`. Draw it for a
   16-point row with a `viewBox` and solid colors. Without `--theme` the image is used in both themes; `--state
   flagged`/`focused` is the image while the session is flagged or the workspace is in the focus set. "This workspace"
@@ -756,7 +756,7 @@ Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width`
 [Naming a dev server or hosting a folder](#naming-a-dev-server-or-hosting-a-folder).
 
 **folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F]` · `folder task FOLDER TEXT [--chat N]` (its
-agent does the task) · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT` · `chat read N [--after ID] [--limit N]` ·
+agent does the task) · `folder session FOLDER` (a shell in it) · `folder move FOLDER --to up|down|top|bottom` · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT` · `chat read N [--after ID] [--limit N]` ·
 `chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
 [Chats and folder agents](#chats-and-folder-agents).
 

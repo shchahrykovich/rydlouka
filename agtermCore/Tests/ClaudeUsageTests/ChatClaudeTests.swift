@@ -59,7 +59,8 @@ struct ChatClaudeTests {
 
     @Test func claudeArrangesTheSidebarButClosesAndRunsNothing() {
         let allowed = ChatClaude.tools(cli: "cli")
-        for command in ["workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select", "chat rename"] {
+        for command in ["workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select", "chat rename",
+                        "folder move", "folder session", "workspace icon", "session icon"] {
             #expect(allowed.contains("Bash(cli \(command):*)"))
             #expect(place(workspace: nil).answering.contains("\(cli) \(command)"))
         }
@@ -133,6 +134,27 @@ struct ChatClaudeTests {
             try ChatClaude(configuration: try fake(""), place: place(), session: nil)
                 .answer("x", directory: root.path, environment: ["SHELL": "/bin/sh"], running: running) { _ in }
         }
+    }
+
+    @Test func aFolderOfTwoWorkspacesIsToldApartAndReadOnce() throws {
+        let twice = place(workspace: nil, folders: [.init(name: "app", path: "/work/app", workspace: "site"),
+                                                    .init(name: "app", path: "/work/app", workspace: "prompts")])
+        #expect(twice.answering.contains("- @app: /work/app (workspace site)\n- @app: /work/app (workspace prompts)"))
+        #expect(twice.answering.contains("with ls, first in /work."))
+        #expect(!place(workspace: nil, folders: []).answering.contains("first in"))
+        _ = try ChatClaude(configuration: try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#), place: twice, session: nil)
+            .answer("hello", directory: root.path, environment: ["SHELL": "/bin/sh", "PATH": "/usr/bin:/bin"], onActivity: { _ in })
+        #expect(try written("arguments").hasSuffix("--add-dir\n/work/app\n"))
+    }
+
+    @Test func theNoteNamesTerminalsAndIcons() {
+        func activity(_ command: String) -> String? {
+            ChatClaude.activity(#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cli \#(command)"}}]}}"#, cli: "cli")
+        }
+        #expect(activity("folder session app") == "Opens a terminal")
+        #expect(activity("workspace icon set a.png --target W") == "Changes an icon")
+        #expect(activity("folder move app --to top") == "Changes the sidebar")
+        #expect(ChatClaude.summary(["Changes an icon", "Opens a terminal"]) == "Changed an icon · Opened a terminal")
     }
 
     @Test func severalMessagesNameTheirAuthors() {

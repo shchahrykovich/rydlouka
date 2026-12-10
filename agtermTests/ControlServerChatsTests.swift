@@ -49,6 +49,34 @@ final class ControlServerChatsTests: ChatTestCase {
         XCTAssertFalse(again.ok)
     }
 
+    func testAFolderIsMovedAndATerminalOpensInIt() async throws {
+        let moved = await send(.folderMove, "docs") { $0.to = "top" }
+        XCTAssertTrue(moved.ok, moved.error ?? "")
+        let list = await send(.folderList) { $0.workspace = self.work.uuidString }
+        XCTAssertEqual(list.result?.folders?.map(\.name), ["docs", "app"])
+
+        let selected = store.selectedSessionID
+        store.setFolderExpanded(docs.id, expanded: false)
+        let opened = await send(.folderSession, "docs")
+        let id = try XCTUnwrap(opened.result?.id.flatMap(UUID.init(uuidString:)), opened.error ?? "")
+        XCTAssertEqual(store.folder(ofSession: id)?.id, docs.id)
+        XCTAssertEqual(store.session(withID: id)?.initialCwd, docs.path)
+        XCTAssertEqual(store.selectedSessionID, selected)
+        XCTAssertEqual(store.folder(withID: docs.id)?.folder.isExpanded, true)
+    }
+
+    func testTheSameFolderInTwoWorkspacesIsNamedWithItsWorkspace() async throws {
+        let other = store.addWorkspace(name: "other").id
+        let added = await send(.folderAdd) { $0.path = self.docs.path; $0.workspace = other.uuidString }
+        XCTAssertEqual(added.result?.folders?.first?.workspaceName, "other")
+        let opened = await send(.folderSession, "docs") { $0.workspace = self.work.uuidString }
+        let id = try XCTUnwrap(opened.result?.id.flatMap(UUID.init(uuidString:)), opened.error ?? "")
+        XCTAssertEqual(store.folder(ofSession: id)?.id, docs.id)
+        let removed = await send(.folderRemove, "docs") { $0.workspace = other.uuidString }
+        XCTAssertTrue(removed.ok, removed.error ?? "")
+        XCTAssertNotNil(store.folder(withID: docs.id))
+    }
+
     func testATaskWithoutAChatIsAnsweredInTheFirstChannelOfTheWorkspace() async throws {
         let number = try channel()
         let given = await send(.folderTask, "docs") { $0.text = "add a page" }

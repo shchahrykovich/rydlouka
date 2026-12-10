@@ -72,11 +72,14 @@ final class ChatCenter {
     }
 
     private func place(of channel: ChatChannel) -> ChatPlace {
-        let all = channel.isCommon ? stores.filter(\.takesFoldersAndChannels).flatMap { $0.workspaces.flatMap(\.folders) } : folders(of: channel)
-        return place(channel, workspace: channel.isCommon ? nil : home(of: channel)?.name ?? "", folders: all)
+        guard channel.isCommon else { return place(channel, workspace: home(of: channel)?.name ?? "", folders: folders(of: channel)) }
+        let all = stores.filter(\.takesFoldersAndChannels).flatMap(\.workspaces).flatMap { workspace in
+            workspace.folders.map { ChatPlace.Folder(name: $0.name, path: $0.path, workspace: workspace.name) }
+        }
+        return ChatPlace(chat: channel.number, title: channel.title, workspace: nil, workspaceID: nil, folders: all, cli: agents.cli)
     }
 
-    private func place(_ channel: ChatChannel, workspace: String?, folders: [WorkspaceFolder]) -> ChatPlace {
+    private func place(_ channel: ChatChannel, workspace: String, folders: [WorkspaceFolder]) -> ChatPlace {
         ChatPlace(chat: channel.number, title: channel.title, workspace: workspace, workspaceID: channel.workspace?.uuidString,
                   folders: folders.map { .init(name: $0.name, path: $0.path) }, cli: agents.cli)
     }
