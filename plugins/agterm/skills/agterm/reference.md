@@ -2633,7 +2633,8 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
   workspace is returned as it is. The same folder can be in several workspaces.
 - `agtermctl folder list [--workspace W]` - the folders of every open window, or of one workspace.
 - `agtermctl folder show FOLDER [--file F] [--workspace W]` - show what the folder holds in its window, and one file
-  of it. F is a path inside the folder.
+  of it. F is a path inside the folder. A named pipe, such as a `.env` of 1Password, is read each time it is shown, and the program
+  behind it may ask the user first.
 - `agtermctl folder task FOLDER TEXT [--chat N] [--workspace W]` - give the agent of the folder a task and print the id of
   its session. `-` reads the task from the standard input. Claude Code that an earlier task started gets it as the next
   message, once it is idle; otherwise a new session opens in the folder, without selecting it, and starts
@@ -2657,7 +2658,8 @@ The common chat and the channels of workspaces. A chat is addressed by its numbe
 the chat is removed. Chat 1 is the common one: it always exists and has no workspace.
 
 - `agtermctl chat list [--window W]` - every chat with its number, its workspace and the count of unread messages.
-- `agtermctl chat send NUMBER TEXT` - write a message. `-` reads it from the standard input. It appears under the name
+- `agtermctl chat send NUMBER TEXT` - write a message. `-` reads it from the standard input. Its Markdown is drawn: headings,
+  lists, tables, quotes, code and links. It appears under the name
   of the calling session's folder, or of the session, or as `Script` outside agterm. Rydlouka, the assistant of the
   chats, does not answer it.
 - `agtermctl chat read NUMBER [--limit N] [--after ID]` - the newest messages, oldest first, 50 without `--limit` and

@@ -14,7 +14,7 @@ final class ChatCenter {
     /// What the user has typed and not sent, by chat.
     var drafts: [Int: String] = [:]
     @ObservationIgnored var chooseFolder: @MainActor (AppStore) -> String? = WorkspaceSidebar.Coordinator.folderFromPanel
-    /// What the background program of the automations said last; they answer in the common chat.
+    /// What the background program of the automations said last; they answer in every chat.
     @ObservationIgnored var automations: @MainActor () -> AutomationSnapshot? = { nil }
     /// The automation that answers now, by chat; none while Rydlouka does.
     private(set) var answering: [Int: String] = [:]
@@ -71,8 +71,11 @@ final class ChatCenter {
     /// The folders a message of the chat can name.
     func folders(of channel: ChatChannel) -> [WorkspaceFolder] { home(of: channel)?.folders ?? [] }
 
-    /// The automations a message of the chat can name.
-    func automations(of channel: ChatChannel) -> [AutomationNode] { channel.isCommon ? automations()?.jobs ?? [] : [] }
+    /// The automations a message of the chat can name. A folder of the workspace keeps its name from them.
+    func automations(of channel: ChatChannel) -> [AutomationNode] {
+        let folders = Set(folders(of: channel).map { $0.name.lowercased() })
+        return (automations()?.jobs ?? []).filter { !folders.contains($0.id.lowercased()) }
+    }
 
     /// Adds the folder that the user chooses; nil when they cancel.
     func addFolder(to workspace: UUID) throws -> WorkspaceFolder? {
@@ -106,7 +109,7 @@ final class ChatCenter {
             wanted.insert(number)
             return answer(in: number)
         }
-        guard !mention.task.isEmpty else { return report("Write the \(channel.isCommon ? "question" : "task") after the name.", in: number) }
+        guard !mention.task.isEmpty else { return report("Write the \(mention.folders.allSatisfy(jobs.contains) ? "question" : "task") after the name.", in: number) }
         questions += mention.folders.filter(jobs.contains).map { ($0, message) }
         answer(in: number)
         var done: [String] = []
@@ -146,7 +149,7 @@ final class ChatCenter {
 
     func stop(_ number: Int) {
         wanted.remove(number)
-        if number == ChatChannel.commonNumber { questions = [] }
+        questions.removeAll { $0.message.chat == number }
         runs[number]?.stop()
     }
 
@@ -156,7 +159,7 @@ final class ChatCenter {
     private func answer(in number: Int) {
         guard runs[number] == nil else { return }
         let isForHer = wanted.remove(number) != nil
-        let question = isForHer || number != ChatChannel.commonNumber || questions.isEmpty ? nil : questions.removeFirst()
+        let question = isForHer ? nil : questions.firstIndex { $0.message.chat == number }.map { questions.remove(at: $0) }
         guard isForHer || question != nil else { return }
         let run = ChatProcess()
         runs[number] = run

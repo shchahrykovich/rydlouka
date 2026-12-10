@@ -76,6 +76,49 @@ final class FolderBrowserTests: XCTestCase {
         }
     }
 
+    /// A pipe like the `.env` of 1Password: each reader gets the contents from the program behind it.
+    private func makePipe(_ name: String, serving text: String) throws {
+        let path = path(name)
+        XCTAssertEqual(mkfifo(path, 0o600), 0)
+        serve(text, to: path)
+    }
+
+    private func serve(_ text: String, to path: String) {
+        let write: @Sendable () -> Void = {
+            guard let pipe = FileHandle(forWritingAtPath: path) else { return }
+            try? pipe.write(contentsOf: Data(text.utf8))
+            try? pipe.close()
+        }
+        Thread.detachNewThread(write)
+    }
+
+    func testAPipeIsShownAsAFile() async throws {
+        try makePipe(".env", serving: "KEY=value\n")
+        let env = await FolderDocument.load(path(".env"))
+        guard case .page(let html, .text) = env else { return XCTFail("\(env)") }
+        XCTAssertTrue(html.contains("KEY=value"))
+        try makePipe("notes.md", serving: "# Notes\n")
+        let notes = await FolderDocument.load(path("notes.md"))
+        guard case .page(_, .markdown) = notes else { return XCTFail("\(notes)") }
+    }
+
+    func testAPipeIsReadAgainOnlyWhenItIsChosenAgain() async throws {
+        try makePipe(".env", serving: "KEY=value\n")
+        let browser = FolderBrowser(root: root.path)
+        browser.show(path(".env"))
+        await browser.refresh()
+        _ = await FolderDocument.load(path(".env"))
+        await browser.refresh()
+        XCTAssertEqual(browser.revision, 0)
+        unlink(path(".env"))
+        XCTAssertEqual(mkfifo(path(".env"), 0o600), 0)
+        await browser.refresh()
+        XCTAssertEqual(browser.revision, 0)
+
+        browser.show(path(".env"))
+        XCTAssertEqual(browser.revision, 1)
+    }
+
     func testAnHtmlFileHasItsStyleAndNeverRunsItsCode() async throws {
         try write("h1 { color: rgb(1, 2, 3); }", to: "look.css")
         try write("""

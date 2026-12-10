@@ -141,11 +141,10 @@ private struct ChatMessageRow: View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
                 isAutomation: message.author == .agent && message.session == nil && folders.contains(message.name)) {
             if message.author != .user { note }
-            Text(text)
-                .lineSpacing(3)
-                .textSelection(.enabled)
-                .frame(maxWidth: 680, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if message.author == .user { ChatText(text: typed) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
+            }
+            .frame(maxWidth: 680, alignment: .leading)
             if message.author == .user { note }
         }
         .accessibilityIdentifier("chat-message-\(message.id)")
@@ -162,14 +161,9 @@ private struct ChatMessageRow: View {
         }
     }
 
-    /// What an agent or Rydlouka wrote can hold Markdown for a part of a line; the user's own text stays as it was typed.
-    private var text: AttributedString {
-        guard message.author == .user else {
-            let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace,
-                                                                  failurePolicy: .returnPartiallyParsedIfPossible)
-            return (try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text)
-        }
-        return ChatMention.pieces(of: message.text, folders: folders).reduce(into: AttributedString()) { text, piece in
+    /// The user's own text stays as it was typed, with the names in color.
+    private var typed: AttributedString {
+        ChatMention.pieces(of: message.text, folders: folders).reduce(into: AttributedString()) { text, piece in
             var part = AttributedString(piece.text)
             if piece.isFolder {
                 part.backgroundColor = ChatColor.mention.opacity(0.22)
@@ -320,8 +314,7 @@ private struct TypingDots: View {
     }
 }
 
-/// The field of a chat. `@` opens the list of who can be named above it: Rydlouka, and the folders of the workspace or, in the common chat,
-/// the automations.
+/// The field of a chat. `@` opens the list of who can be named above it: Rydlouka, the folders of the workspace and the automations.
 private struct ChatField: View {
     let center: ChatCenter
     let channel: ChatChannel
@@ -399,8 +392,9 @@ private struct ChatField: View {
     }
 
     private var prompt: String {
-        if workspace != nil { return "Write to Rydlouka, or @ a folder" }
-        return center.automations(of: channel).isEmpty ? "Write to Rydlouka" : "Write to Rydlouka, or @ an automation"
+        let hasAutomations = !center.automations(of: channel).isEmpty
+        if workspace != nil { return "Write to Rydlouka, or @ a folder\(hasAutomations ? " or an automation" : "")" }
+        return hasAutomations ? "Write to Rydlouka, or @ an automation" : "Write to Rydlouka"
     }
 
     private var isEmpty: Bool { draft.wrappedValue.allSatisfy(\.isWhitespace) }
@@ -408,17 +402,16 @@ private struct ChatField: View {
     private func list(_ choices: [ChatChoice]) -> some View {
         VStack(spacing: 0) {
             if choices.isEmpty { note }
-            ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
-                Button { take(choice) } label: {
-                    line(of: choice)
-                        .padding(.horizontal, 10)
-                        .frame(height: 28)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(index == position(in: choices) ? ChatColor.mention.opacity(0.35) : .clear))
-                        .contentShape(Rectangle())
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
+                            button(for: choice, isPicked: index == position(in: choices))
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(index == position(in: choices) ? .isSelected : [])
-                .accessibilityIdentifier("chat-choice-\(choice.id)")
+                .frame(height: Self.choiceHeight * min(CGFloat(choices.count), 8.5))
+                .onChange(of: picked) { if !choices.isEmpty { scroll.scrollTo(choices[position(in: choices)].id) } }
             }
         }
         .padding(5)
@@ -428,6 +421,21 @@ private struct ChatField: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Who the message is for")
         .accessibilityIdentifier("chat-agents")
+    }
+
+    private static let choiceHeight: CGFloat = 28
+
+    private func button(for choice: ChatChoice, isPicked: Bool) -> some View {
+        Button { take(choice) } label: {
+            line(of: choice)
+                .padding(.horizontal, 10)
+                .frame(height: Self.choiceHeight)
+                .background(RoundedRectangle(cornerRadius: 5).fill(isPicked ? ChatColor.mention.opacity(0.35) : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityIdentifier("chat-choice-\(choice.id)")
     }
 
     private func line(of choice: ChatChoice) -> some View {
@@ -454,7 +462,7 @@ private struct ChatField: View {
     }
 
     private var note: some View {
-        Text(workspace.map { "No folder of \($0.name) has this in its name." }
+        Text(workspace.map { "No folder of \($0.name) and no automation has this in its name." }
             ?? "No automation has this in its name. Name folders in the channel of their workspace, or ask \(ForkBranding.assistantName) here.")
             .font(.system(size: 12)).opacity(0.75)
             .padding(.horizontal, 10)

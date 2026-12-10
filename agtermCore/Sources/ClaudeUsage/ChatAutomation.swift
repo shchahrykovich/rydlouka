@@ -1,6 +1,6 @@
 import Foundation
 
-/// An automation that the user asks something in the common chat, as `@deps-check why did it fail?`. Claude answers in its name.
+/// An automation that the user asks something in a chat, as `@deps-check why did it fail?`. Claude answers in its name.
 public struct ChatAutomation: Equatable, Sendable {
     public let name: String
     /// What it does, when, and how its last runs went, for a person to read.
@@ -64,7 +64,7 @@ extension ChatPlace {
         A key or token goes in with --secret VARIABLE=SECRET-NAME. Its value the user enters in Automations, never in this chat; they also \
         allow the job there. Never ask for a value, and never write one into a prompt or a command.
         Before you add a job, be sure of the folder, the time and the work; ask when one is unclear. After it, name the job, its schedule in words \
-        and its next time. The user can ask a job itself in the common chat with @NAME.
+        and its next time. The user can ask a job itself in any chat with @NAME.
         """
     }
 
