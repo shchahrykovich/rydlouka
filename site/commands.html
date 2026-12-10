@@ -1490,7 +1490,14 @@
                 agtermctl session rename &lt;name&gt; [--target T] [--window W]
               </div>
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">session.rename</div>
-              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">Set the session's custom sidebar label.</p>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                Set the session's custom sidebar label. A terminal session attached from another Mac or agterm-server
+                is renamed there, and the reply waits for its answer. That needs a connected stream and this Mac
+                presenting the session or leading its primary or split pane; a name over 1024 Unicode code points is refused,
+                and no answer within 10 seconds reports the rename unconfirmed, though it may have applied. A page
+                session and a session attached before the stream existed keep the label on this Mac, as does a
+                connected origin too old to take renames.
+              </p>
             </div>
 
             <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
@@ -3812,7 +3819,7 @@
               <p style="font-size: 13.5px; line-height: 1.6; color: #a7afbb; margin: 8px 0 0">
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">--agent-question</span> asks as an agent's own question (<span style="font-family: &quot;Fragment Mono&quot;, monospace">--pane</span> or
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">--pane-id</span>, terminal style, no <span style="font-family: &quot;Fragment Mono&quot;, monospace">--follow</span>): it is held for a paired iPhone's
-                NEEDS YOU list while nobody views the pane on the Mac or on a phone, and otherwise fails with
+                NEEDS YOU list while no Mac is in use, the pane is not open on a phone and, on agterm-server, no Mac or terminal is attached to it, and otherwise fails with
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">not presented</span> and opens nothing.
                 With <span style="font-family: &quot;Fragment Mono&quot;, monospace">--no-block</span> it prints <span style="font-family: &quot;Fragment Mono&quot;, monospace">{"id":"…","token":"…"}</span>. Pass that token
                 as <span style="font-family: &quot;Fragment Mono&quot;, monospace">--agent-token</span> with the same call's next question, which is then held by the same rule; a token this

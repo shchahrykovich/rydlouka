@@ -729,7 +729,7 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   for `recent open`. `--window` naming a server window runs it on that server. An app too old for it refuses with
   `the running app is too old for session undo`.
 - `session select [--target] [--window W]`.
-- `session rename <name> [--target] [--window W]`.
+- `session rename <name> [--target] [--window W]`. For an attached terminal session see Remote sessions.
 - `session reveal [--target] [--window W]` — select the target session's focused-pane working
   directory in Finder. Errors when that directory no longer exists.
 - `session go --to next|prev|first|last|next-attention|prev-attention|back|forward|N [--window W]` — move the
@@ -2026,8 +2026,8 @@ GUI pane selectors require it. Terminal asks can coexist with GUI asks and picks
 `--window W` selects the window; `--follow` raises it without changing session selection.
 `--timeout SECONDS` (at most 86400) cancels the dialog unanswered after that long.
 `--agent-question` (`ask.agent`) asks as an agent's own question (`--pane` or `--pane-id`, terminal style, no
-`--follow`): it is held for a paired iPhone's NEEDS YOU list while nobody views the pane on the Mac or on a phone, and
-otherwise fails `not presented` with nothing opened. With `--no-block` it prints `{"id":"…","token":"…"}`;
+`--follow`): it is held for a paired iPhone's NEEDS YOU list while no Mac is in use, the pane is not open on a phone and,
+on agterm-server, no Mac or terminal is attached to it, and otherwise fails `not presented` with nothing opened. With `--no-block` it prints `{"id":"…","token":"…"}`;
 `--agent-token TOKEN` passes that token with the same call's next question, which is then held by the same rule; a
 token this host never issued fails `not presented`. An agterm too old for it opens nothing and fails, printing
 `the running app is too old for agent questions` without `--json`.
@@ -2821,10 +2821,19 @@ and sorts the same way before `pick`, passing `--companions` to `zmx attach` onl
 
 A program in an attached session runs on the origin and talks to the origin's agterm, so what it asks
 agterm to draw would show there only. Every terminal attach therefore also opens a presentation stream (a page row from another Mac uses its page channel instead and mirrors nothing, following only its companions when it is top-level; one from agterm-server gets the full stream), and this
-Mac mirrors the origin session's status, its `session context`, its `session info` line, its `notify` notifications, its HUD and
-the layout of panes already attached.
+Mac mirrors the origin session's status, its `session context`, its `session info` line, its `notify` notifications, its HUD
+and the layout of panes already attached, and a terminal session's name.
 Nothing has to be set up beyond the `agtermctl` PATH precondition above. What to expect:
 
+- An attached terminal session shows its manual name on the origin, the last one received kept across a dropped
+  stream and a relaunch. `session rename` here (or the sidebar rename) renames it on the origin, so other attached
+  Macs follow unless they gave the session a label of their own; a blank name clears it there. This Mac must present the session or lead its primary or split pane,
+  else it errors `another Mac presents this session`. Other errors: `the origin of this session is not connected`
+  (no live stream), `the origin did not confirm the rename` (no answer in 10 s or the link dropped; it may still
+  have applied), `the session is closing on its origin`, and the 1024 code point limit. A label given here that
+  equals the name the session was attached under is dropped once the origin's name arrives; another stays until
+  a rename here is accepted. A page session, a session attached before the stream existed and a connected origin
+  predating name mirroring keep the rename on this Mac.
 - The origin's context shows in this Mac's title bar and as the row's `context` in `tree`. A
   `session context` set on this Mac's row wins over it, and `--clear` here removes only that local value,
   so the origin's latest context shows again. It cannot blank the origin's. An origin running an agterm

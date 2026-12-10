@@ -943,6 +943,10 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <td>a context set here wins over the mirrored one; clearing it here shows the other Mac's again</td>
 </tr>
 <tr>
+<td>session name</td>
+<td>a terminal session, from another Mac or agterm-server, shows its manual name there; renaming it here renames it there, and a blank name brings back the automatic one; a label you gave it here before stays until a rename here is accepted, unless it is the name the session was attached under (<a href="/commands#session">when a rename is refused</a>)</td>
+</tr>
+<tr>
 <td>sidebar info line, <code>notify</code> notifications, HUD</td>
 <td>a timed HUD closes on this Mac's own count of the time left, so the two can close a moment apart</td>
 </tr>
@@ -951,7 +955,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <p>What stays local: local panes, the divider ratio and keyboard focus. A HUD or overlay opened by a program on this Mac is never replaced by a mirrored one. A terminal notification (OSC 9/777) is not mirrored: it already arrives in the pane's output and shows here once.</p>
 <ul>
 <li>A page session uses its page channel instead and mirrors none of this.</li>
-<li>The stream needs only <code>agtermctl</code> on the other Mac's ssh PATH. An agterm there from before context mirroring mirrors everything but the context; one too old for the stream reads <code>unsupported</code> and the attach still works.</li>
+<li>The stream needs only <code>agtermctl</code> on the other Mac's ssh PATH. An agterm there from before context mirroring mirrors everything but the context; a connected one from before name mirroring keeps a rename here on this Mac only; one too old for the stream reads <code>unsupported</code> and the attach still works.</li>
 <li><code>agtermctl tree --json</code> reports the stream as the row's <code>presentation</code>. <code>connected</code> means mirroring works; it says nothing about the panes' own ssh connections.</li>
 <li>An older other Mac leaves the layout alone.</li>
 </ul>
@@ -989,7 +993,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <p><code>pbcopy</code> on the other Mac fills that Mac's clipboard, not yours. <a href="/commands#clipboard"><code>agtermctl clipboard set</code></a> sends the text through the pane, asking every terminal attached to it to set its clipboard, this Mac's included; each applies its own <code>clipboard-write</code> setting. It needs no terminal, so an agent's shell tool can use it.</p>
 <p>Files and screenshots you paste or drop into an attached pane are copied to the other Mac, as <a href="#terminals-paste">Paste and drop</a> describes.</p>
 <h3 id="remote-sessions-disconnect">When the connection drops</h3>
-<p><strong>The presentation stream.</strong> Mirrored status, context and HUD clear here and return on reconnect. Retries run after 1, 2, 4, 8, 16, then 30 seconds, every 5 minutes after eight failures in a row, and never stop; waking the Mac or a network change retries at once. While it is down:</p>
+<p><strong>The presentation stream.</strong> Mirrored status, context and HUD clear here and return on reconnect; the last manual name received stays, across a relaunch too. Retries run after 1, 2, 4, 8, 16, then 30 seconds, every 5 minutes after eight failures in a row, and never stop; waking the Mac or a network change retries at once. While it is down:</p>
 <ul>
 <li>the row says so and names the host;</li>
 <li>a notification raised over there is never shown here;</li>
@@ -1177,7 +1181,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
           <!-- PHONE -->
           <section id="phone" class="doc-v2" style="scroll-margin-top: 88px; padding-top: 56px">
 <h2>iPhone</h2>
-<p>The agterm iPhone app lists the sessions of a Mac or an agterm-server host and opens one pane at a time to read and type into. A question Claude Code's main agent asks in a pane nobody is looking at waits on the phone's list as a card. The phone reaches the host over ssh with a key of its own, so nothing new listens on the host; only <a href="#phone-alerts">alerts</a> pass through agterm's push relay.</p>
+<p>The agterm iPhone app lists the sessions of a Mac or an agterm-server host and opens one pane at a time to read and type into. A question Claude Code's main agent asks while you are away from your Macs waits on the phone's list as a card. The phone reaches the host over ssh with a key of its own, so nothing new listens on the host; only <a href="#phone-alerts">alerts</a> pass through agterm's push relay.</p>
 <p>The app is not on the App Store yet. To try it, run <code>scripts/setup-ios.sh</code> in a checkout, generate the project with <code>xcodegen</code> in <code>ios/</code>, and build it in Xcode signed with your own team.</p>
 <h3 id="phone-pair">Pair the phone with a host</h3>
 <p>Pairing takes one scan of a code the host shows:</p>
@@ -1202,23 +1206,24 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <ul>
 <li>A split session shows one pane at a time, with a Left / Right (or Top / Bottom) switch. A ◆ marks the side the session's agent status comes from.</li>
 <li>The keyboard button shows the on-screen keyboard. Two rows of keys above it send Esc, Tab, ^C, Shift-Tab, the arrows and Return, one tap each; a held arrow repeats, ctrl shows a Latin keyboard and turns the next letter A to Z into a control key, and paste sends the clipboard. A multi-line paste is refused unless the program asked for pastes, since each line would otherwise run as typed. Opening the keyboard moves the view and leaves the program's size alone; rotating the phone resizes it.</li>
+<li>The compose button at the top opens an editor for writing a longer text before it reaches the pane, with the keyboard's dictation and editing; like the terminal keyboard, it does not capitalize or autocorrect. <strong>Insert</strong> pastes it at the cursor without pressing Return, so the Return key submits it. A text with line breaks follows the paste rule above: when the program does not take it, the editor says why and keeps your text. Insert is disabled while the pane cannot take input, and a text written for one side of a split goes only into that side. When a card appears on the pane, the editor closes; your text returns when you reopen compose on the same pane. A card for a pane that is no longer available offers <strong>Copy draft</strong> instead, which puts the text on the clipboard.</li>
 <li>Drag up or down to scroll. A program that handles the scroll wheel takes the drag, as it does on the Mac: in fullscreen Claude Code it scrolls the conversation.</li>
 <li>While the phone leads the pane, a question a program there opens with <code>agtermctl ask</code> comes to the phone as a card. A picker, program overlay or page for that pane stays on the Mac; on agterm-server it goes to an attached Mac that can show it, and waits while none can.</li>
 <li>When the Mac takes the pane back, the phone dims it and shows <strong>in use on the Mac</strong>, with <strong>Take back</strong> and <strong>Close</strong>.</li>
 <li>When the connection drops, the phone keeps the last screen, pauses input and reconnects. Nothing typed while it was away is sent later.</li>
 </ul>
 <h3 id="phone-claude">Claude's questions on the phone</h3>
-<p>A question Claude Code's main agent asks with its question tool waits on the phone's list when nobody is looking at its pane: the row shows the question under <strong>NEEDS YOU</strong>, and tapping it opens a card. It needs a paired phone and the <a href="#status-hooks">agent hooks</a> installed on the host. A subagent's question, or one too large for the cards to carry whole, stays in Claude.</p>
+<p>A question Claude Code's main agent asks with its question tool waits on the phone's list while nobody is at a Mac: the row shows the question under <strong>NEEDS YOU</strong>, and tapping it opens a card. It needs a paired phone and the <a href="#status-hooks">agent hooks</a> installed on the host. A subagent's question, or one too large for the cards to carry whole, stays in Claude.</p>
 <ul>
 <li>The card shows the question, Claude's options with their descriptions, a field for an answer of your own under <strong>Other</strong>, and how long it stays open.</li>
 <li><strong>Send</strong> answers. Several questions come one card at a time with <strong>Next</strong>, then a card that lists the answers before they go. A checkbox question sent with nothing picked or typed comes back asking for at least one.</li>
 <li><strong>Open Session</strong> opens the pane on the phone, and Claude asks there in its own terminal.</li>
-<li><strong>In Claude</strong> hands the question back, and Claude asks it in the terminal as usual. So does every other way it leaves the list before the last <strong>Send</strong> is accepted: the pane showing on a Mac in use, the first key pressed in it on a Mac showing it (that key goes to no program), the phone opening the pane, or nearly an hour passing. Answers given on earlier cards are then discarded; once the final answer is accepted, it is kept.</li>
-<li>When the pane is in view on a Mac in use, whether the host or another Mac the session is attached to, or open on a phone, or no phone is paired, Claude asks as usual and nothing waits. A pane is in view when some of its window shows, not covered by other windows or left on another Space. <a href="#phone-alerts">Alerts on the phone</a> says when a Mac counts as in use.</li>
+<li><strong>In Claude</strong> hands the question back, and Claude asks it in the terminal as usual. So does every other way it leaves the list before the last <strong>Send</strong> is accepted: a Mac coming into use, the first key pressed in the pane on a Mac showing it (that key goes to no program), the phone opening the pane, or nearly an hour passing. Answers given on earlier cards are then discarded; once the final answer is accepted, it is kept.</li>
+<li>While a Mac is in use, whether the host or another Mac attached to one of its sessions, and whichever session it shows, Claude asks as usual and nothing waits. The same holds while the pane is open on a phone, or when no phone is paired. <a href="#phone-alerts">Alerts on the phone</a> says when a Mac counts as in use.</li>
 </ul>
 
 <h3 id="phone-alerts">Alerts on the phone</h3>
-<p>When a session on a paired host starts waiting on you, the phone shows an alert reading <code>HOST: SESSION needs you</code>. A session waits when its <a href="#status">agent status</a> turns <strong>blocked</strong> or when it holds a question for the phone. One alert covers the whole wait: the next comes only after the session stopped waiting and starts again. Nothing is sent while you are at a Mac: the host, or any Mac attached to one of its sessions, in use, whichever session it shows. The alert goes out once no Mac is in use, if the session still waits. A Mac counts as away once it locks or its display sleeps, and, when its <strong>Settings ▸ Phones ▸ Inactivity timer</strong> is set to 2, 5, 10 or 30 minutes, once it has had no keyboard or mouse input for that long; the alert waits until the host and every attached Mac are away. The timer is off by default; turn it on for a Mac kept awake, whose display never sleeps. On a Mac host the same rule decides whether a question is held for the phone; an agterm-server host holds one only while no Mac or terminal is attached to the pane. Nothing is sent for a pane open on a phone either.</p>
+<p>When a session on a paired host starts waiting on you, the phone shows an alert reading <code>HOST: SESSION needs you</code>. A session waits when its <a href="#status">agent status</a> turns <strong>blocked</strong> or when it holds a question for the phone. One alert covers the whole wait: the next comes only after the session stopped waiting and starts again. Nothing is sent while you are at a Mac: the host, or any Mac attached to one of its sessions, in use, whichever session it shows. The alert goes out once no Mac is in use, if the session still waits. A Mac counts as away once it locks or its display sleeps, and, when its <strong>Settings ▸ Phones ▸ Inactivity timer</strong> is set to 2, 5, 10 or 30 minutes, once it has had no keyboard or mouse input for that long; the alert waits until the host and every attached Mac are away. The timer is off by default; turn it on for a Mac kept awake, whose display never sleeps. The same rule decides whether a question is held for the phone; an agterm-server host also holds none while a Mac or terminal is attached to the pane, even an away Mac. Nothing is sent for a pane open on a phone either.</p>
 <ul>
 <li>The phone asks to allow notifications after the first host is added. To stop alerts, turn them off in the iPhone's <strong>Settings ▸ Notifications ▸ Agterm</strong>: the phone removes its registration from each host the next time it connects. Turning them back on registers again.</li>
 <li>Tapping an alert opens its host and waits up to 15 seconds for the session list: a held question opens its card, a blocked session opens its pane, and a session that ended or a question that already closed leaves you on the list.</li>
@@ -2613,7 +2618,7 @@ agtermctl session icon clear --target &quot;$AGTERM_SESSION_ID&quot;</code></pre
 </tr>
 <tr>
 <td>Claude Code</td>
-<td>six hooks: prompt and tool run → active, Stop → completed, interrupt → idle, permission request and permission prompt → blocked; and a question hook that holds the main agent's questions for a paired <a href="#phone-claude">phone</a> while nobody views the pane</td>
+<td>six hooks: prompt and tool run → active, Stop → completed, interrupt → idle, permission request and permission prompt → blocked; and a question hook that holds the main agent's questions for a paired <a href="#phone-claude">phone</a> while nobody is at a Mac</td>
 </tr>
 <tr>
 <td>Codex</td>
