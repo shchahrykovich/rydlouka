@@ -41,6 +41,8 @@ extension WorkspaceSidebar.Coordinator {
         var companion = false
         /// info is the shown info line; a change reloads the row and re-asks its height.
         var info: [SessionInfoSpan]?
+        /// The folder a workspace row stands for.
+        var path: String?
 
         func differsOnlyInLabel(from other: RowContent) -> Bool {
             var relabeled = self
@@ -75,9 +77,10 @@ extension WorkspaceSidebar.Coordinator {
     /// The visible content of a workspace row.
     func rowContent(forWorkspace workspace: Workspace) -> RowContent {
         RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
-                   unseen: effectiveUnseen(displayedUnseen(for: workspace)),
+                   unseen: workspaceUnseen(workspace),
                    indicator: AgentIndicator(), flagged: false,
-                   focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace))
+                   focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
+                   path: mergedFolder(of: workspace)?.path)
     }
 
     /// The visible content of a session row.  Both callers pass the owning
@@ -87,7 +90,7 @@ extension WorkspaceSidebar.Coordinator {
                    splitAxis: session.splitAxis,
                    unseen: effectiveUnseen(session.unseenCount),
                    indicator: session.agentIndicator, flagged: session.flagged,
-                   focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
+                   focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: shownIcon(of: session),
                    foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
                    info: sessionInfo(for: session))
     }

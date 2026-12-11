@@ -155,6 +155,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// so the mount's own rebuild counts as rendered. A change to either swaps the whole data source.
         private var lastMode: SidebarMode = .tree
         private var lastFlaggedLayout: FlaggedViewLayout?
+        private var lastListedOpenSessions = false
         /// The next rebuild reloads every row rather than applying rows in place: the first build has no loaded
         /// outline to edit, and a metrics change must re-run the cell builder for rows that stay.
         private var needsFullReload = true
@@ -170,7 +171,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// over empty and a guard would skip the push, leaving the PREVIOUS mount's ids in the store while
         /// the outline shows every row folded. The store field is `@ObservationIgnored`, so a redundant
         /// push costs one set copy and invalidates nothing.
-        private var expandedWorkspaceIDs = Set<UUID>() {
+        private(set) var expandedWorkspaceIDs = Set<UUID>() {
             didSet { store.noteSidebarExpansion(expandedWorkspaceIDs) }
         }
         /// Parents whose companion rows are open, and open folders, tracked like `expandedWorkspaceIDs`: a suppressed reveal
@@ -370,7 +371,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
             for row in 0 ..< outline.numberOfRows {
                 guard let node = outline.item(atRow: row) as? SidebarNode, node.kind == .session,
                       let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView else { continue }
-                cell.statusIcon.apply(effectiveIndicator(forSession: node.id))
+                cell.statusIcon.apply(effectiveIndicator(forSession: node.id), quiet: listsOpenSessions)
+                refreshNotes(of: cell, forSession: node.id)
                 cell.setCompanionMarker(foldedAttention(forSession: node.id))
             }
         }
@@ -437,11 +439,15 @@ struct WorkspaceSidebar: NSViewRepresentable {
         func reconcile() {
             defer { applyRowProgress() }
             // a mode or layout flip swaps the whole data source, so rebuild regardless of the shape diff.
-            if store.sidebarMode != lastMode || flaggedLayout != lastFlaggedLayout || currentShape() != lastShape {
+            if layoutChanged || currentShape() != lastShape {
                 rebuildAndReload()
                 return
             }
             reloadChangedContentRows()
+        }
+
+        private var layoutChanged: Bool {
+            store.sidebarMode != lastMode || flaggedLayout != lastFlaggedLayout || listsOpenSessions != lastListedOpenSessions
         }
 
         /// Updates only the rows whose visible content changed, a badge roll-up's workspace row included. A label alone
@@ -488,17 +494,18 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // a mode or layout switch moves the selected row, possibly under a collapsed workspace, while the
             // selected id stays the same: forget the last reveal so the next `syncSelection` reveals it again.
             // Only a switch does this. Any other rebuild must leave a deliberate fold alone.
-            let switched = store.sidebarMode != lastMode || flaggedLayout != lastFlaggedLayout
+            let switched = layoutChanged
             if switched { lastRevealedSelection = nil }
             let fullReload = switched || needsFullReload
             needsFullReload = false
-            let renderedRows = Self.rowLayout(of: roots)
+            let renderedRows = Self.rowLayout(of: roots, emptyWorkspacesExpand: !listsOpenSessions)
             let renderedContent = lastRowContent
             let renderedColumns = (outline as? SidebarOutlineView).map { [$0.reservesDisclosureColumn, $0.listsSessionsFlat] }
             // record what this build renders HERE, not in `reconcile`: the mount builds directly, and an
             // unrecorded first build makes the next reconcile rebuild for a change that never happened.
             lastMode = store.sidebarMode
             lastFlaggedLayout = flaggedLayout
+            lastListedOpenSessions = listsOpenSessions
             lastShape = currentShape()
             lastRowContent = Dictionary(uniqueKeysWithValues: rowContents())
             (outline as? SidebarOutlineView)?.reservesDisclosureColumn = rendersWorkspaceRows && !leadingHidden.contains(.workspaceChevrons)
@@ -508,8 +515,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
             var seen = Set<UUID>()
             if rendersWorkspaceRows {
-                var newRoots: [SidebarNode] = []
-                for (workspace, sessions) in workspaceProjection {
+                var newRoots = listsOpenSessions ? openLayoutRoots() : []
+                newRoots.forEach { $0.collectIDs(into: &seen) }
+                for (workspace, sessions) in listsOpenSessions ? [] : workspaceProjection {
                     seen.formUnion(sessions.map(\.id))
                     guard !workspace.isRoot else {
                         newRoots.append(contentsOf: sessionNodes(for: sessions))
@@ -547,7 +555,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             let columns = (outline as? SidebarOutlineView).map { [$0.reservesDisclosureColumn, $0.listsSessionsFlat] }
             applyingSelection = true
             let inPlace = !fullReload && columns == renderedColumns
-                && applyRowInsertionsAndRemovals(from: renderedRows, to: Self.rowLayout(of: roots), in: outline)
+                && applyRowInsertionsAndRemovals(from: renderedRows, to: Self.rowLayout(of: roots, emptyWorkspacesExpand: !listsOpenSessions), in: outline)
             applyingSelection = false
             if inPlace {
                 // rows the change left in place keep their cells, so refresh any whose content moved with it
@@ -677,6 +685,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // persist ONLY a genuine user expand: a programmatic reveal or rebuild re-apply sets
             // suppressExpansionPersist, updating the visual set above without burning the persisted intent.
             if !suppressExpansionPersist { store.setWorkspaceExpanded(node.id, expanded: true) }
+            refreshFoldBadge(of: node)
             applyParentExpansion(under: node)
         }
 
@@ -686,6 +695,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             expandedWorkspaceIDs.remove(node.id)
             // persist only a genuine user collapse; programmatic collapses are suppressed (see didExpand).
             if !suppressExpansionPersist { store.setWorkspaceExpanded(node.id, expanded: false) }
+            refreshFoldBadge(of: node)
         }
 
         func node(for id: UUID, kind: SidebarNode.Kind) -> SidebarNode {
@@ -707,7 +717,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             defer { applyingSelection = false }
             let shownID = shownPlaceID
             guard store.windowView == .terminal || shownID != nil else { return outline.deselectAll(nil) }
-            guard let selectedID = shownID ?? store.selectedSessionID, let node = nodeCache[selectedID], node.kind != .workspace else {
+            guard let selectedID = shownID ?? store.selectedSessionID, let node = nodeCache[selectedID], node.kind != .workspace || selectedID == shownID else {
                 outline.deselectAll(nil)
                 lastRevealedSelection = nil
                 return
@@ -730,7 +740,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             var rows = IndexSet()
             let selectedIDs = shownID != nil || store.sidebarSelectionIDs.isEmpty ? [selectedID] : store.sidebarSelectionIDs
             for id in selectedIDs {
-                guard let selectedNode = nodeCache[id], selectedNode.kind != .workspace else { continue }
+                guard let selectedNode = nodeCache[id], selectedNode.kind != .workspace || id == shownID else { continue }
                 let selectedRow = outline.row(forItem: selectedNode)
                 if selectedRow >= 0 { rows.insert(selectedRow) }
             }
@@ -828,7 +838,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
             guard let node = item as? SidebarNode else { return false }
-            return node.kind == .workspace || !node.children.isEmpty
+            return (node.kind == .workspace && !listsOpenSessions) || !node.children.isEmpty
         }
 
         /// Leading row icons as monochrome template symbols. A flagged SESSION swaps to its base glyph's
@@ -868,7 +878,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         /// The row label from an already-resolved session and its owning workspace name.
         func rowLabel(for session: Session, workspaceName: String) -> String {
-            guard let flaggedLayout else { return session.displayName }
+            guard let flaggedLayout else { return isOpenRow(session) ? OpenSessionRow.name(of: session) : session.displayName }
             let label = store.listLabel(for: session)
             return flaggedLayout == .flat && !workspaceName.isEmpty ? "\(label) : \(workspaceName)" : label
         }

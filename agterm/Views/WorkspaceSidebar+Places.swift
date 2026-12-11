@@ -15,16 +15,17 @@ extension WorkspaceSidebar.Coordinator {
         store.sidebarMode == .tree ? workspace.folders : []
     }
 
-    private func channelRows(of workspace: Workspace) -> [UUID] {
+    func channelRows(of workspace: Workspace) -> [UUID] {
         let unnamed = unnamedChannel.flatMap { $0.workspace == workspace.id ? $0.id : nil }
         return channels(of: workspace).map(\.id) + [unnamed].compactMap(\.self)
     }
 
     func placeIDs(of workspace: Workspace) -> [UUID] {
-        channelRows(of: workspace) + folders(of: workspace).map(\.id)
+        mergedFolder(of: workspace) == nil ? channelRows(of: workspace) + folders(of: workspace).map(\.id) : []
     }
 
     func childNodes(of workspace: Workspace, sessions: [Session]) -> [SidebarNode] {
+        guard mergedFolder(of: workspace) == nil else { return [] }
         let channels = channelRows(of: workspace).map { node(for: $0, kind: .channel) }
         let folders = folders(of: workspace).map { node(for: $0.id, kind: .folder) }
         folders.forEach { $0.children = [] }
@@ -45,14 +46,16 @@ extension WorkspaceSidebar.Coordinator {
 
     /// The channel or folder row of what the window shows; the common chat has its row in the sidebar menu.
     var shownPlaceID: UUID? {
-        if let folder = store.shownFolderID { return folder }
+        if let folder = store.shownFolderID {
+            return store.folder(withID: folder).flatMap { mergedFolder(of: $0.workspace) == nil ? nil : $0.workspace.id } ?? folder
+        }
         guard let chat = store.shownChat, chat.workspace != nil else { return nil }
         return actions.chats?.channel(chat.number)?.id
     }
 
     func place(of node: SidebarNode) -> Workspace? {
         switch node.kind {
-        case .workspace, .session: nil
+        case .workspace, .session, .section: nil
         case .folder: store.folder(withID: node.id)?.workspace
         case .channel:
             store.workspaces.first { $0.id == actions.chats?.channel(withID: node.id)?.workspace }
@@ -61,7 +64,7 @@ extension WorkspaceSidebar.Coordinator {
 
     // a folded folder shows what it hides, as a folded parent does
     private func hiddenSessions(inFolder id: UUID) -> [Session] {
-        guard !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
+        guard !listsOpenSessions, !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
         let top = workspace.sessions(inFolder: id)
         return top + top.flatMap { store.companions(of: $0.id) }
     }
@@ -103,8 +106,8 @@ extension WorkspaceSidebar.Coordinator {
 
     func openPlace(_ node: SidebarNode) {
         store.noteUserActivity()
-        if node.kind == .folder {
-            store.showFolder(node.id)
+        if let folder = mergedFolder(ofRow: node)?.id ?? (node.kind == .folder ? node.id : nil) {
+            store.showFolder(folder)
         } else if let channel = actions.chats?.channel(withID: node.id) {
             store.showChat(ShownChat(number: channel.number, workspace: channel.workspace))
         }
@@ -233,16 +236,16 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     @objc private func menuNewFolderSession(_ sender: NSMenuItem) {
-        (sender.representedObject as? SidebarNode).map { addSession(inFolder: $0.id) }
+        (sender.representedObject as? SidebarNode).map { addSession(inFolder: mergedFolder(ofRow: $0)?.id ?? $0.id) }
     }
 
-    @objc private func menuRevealFolder(_ sender: NSMenuItem) {
-        guard let node = sender.representedObject as? SidebarNode, let folder = store.folder(withID: node.id)?.folder else { return }
+    @objc func menuRevealFolder(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode, let folder = mergedFolder(ofRow: node) ?? store.folder(withID: node.id)?.folder else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path, isDirectory: true)])
     }
 
-    @objc private func menuRemoveFolder(_ sender: NSMenuItem) {
-        (sender.representedObject as? SidebarNode).map { _ = store.removeFolder($0.id) }
+    @objc func menuRemoveFolder(_ sender: NSMenuItem) {
+        (sender.representedObject as? SidebarNode).map { _ = store.removeFolder(mergedFolder(ofRow: $0)?.id ?? $0.id) }
     }
 
     @objc private func menuDeleteChannel(_ sender: NSMenuItem) {

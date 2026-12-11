@@ -113,6 +113,14 @@ struct ControlModesTests {
         #expect(ControlFlaggedLayoutMode.parse("grid") == nil)
     }
 
+    @Test func sidebarLayoutModeParsesModes() {
+        #expect(ControlSidebarLayoutMode.parse(nil) == .toggle)
+        #expect(ControlSidebarLayoutMode.parse("open") == .open)
+        #expect(ControlSidebarLayoutMode.parse("nested") == .nested)
+        #expect(ControlSidebarLayoutMode.parse("toggle") == .toggle)
+        #expect(ControlSidebarLayoutMode.parse("tree") == nil)
+    }
+
     @Test func sidebarDensityModeParsesModes() {
         #expect(ControlSidebarDensityMode.parse(nil) == .toggle)
         #expect(ControlSidebarDensityMode.parse("default") == .standard)

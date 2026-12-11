@@ -559,6 +559,17 @@ struct AppSettingsTests {
         #expect(legacy.effectiveSidebarDensity == .standard)
     }
 
+    @Test func sidebarLayoutDefaultsToOpenResolvesTolerantlyAndIsNotAGhosttyKey() throws {
+        #expect(AppSettings().effectiveSidebarLayout == .open)
+        #expect(AppSettings(sidebarLayout: "nested").ghosttyConfigLines() == AppSettings().ghosttyConfigLines())
+        for layout in SidebarLayout.allCases {
+            let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(AppSettings(sidebarLayout: layout.rawValue)))
+            #expect(decoded.sidebarLayout == layout.rawValue)
+            #expect(decoded.effectiveSidebarLayout == layout)
+        }
+        #expect(AppSettings(sidebarLayout: "grid").effectiveSidebarLayout == .open)
+    }
+
     struct DensityMetrics: Sendable {
         let padding, indent, info, lift, inset: Double
     }

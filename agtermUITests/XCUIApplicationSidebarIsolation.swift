@@ -20,6 +20,7 @@ extension XCUIApplication {
     /// (and any test-specific env) before calling.
     func launchForUITest(file: StaticString = #filePath, line: UInt = #line) {
         launchEnvironment["AGTERM_UITEST_FORCE_SIDEBAR_VISIBLE"] = "1"
+        launchEnvironment["AGTERM_UITEST_SIDEBAR_LAYOUT"] = launchEnvironment["AGTERM_UITEST_SIDEBAR_LAYOUT"] ?? "nested"
         launchForeground(file: file, line: line)
     }
 

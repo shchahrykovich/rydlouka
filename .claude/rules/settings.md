@@ -340,6 +340,9 @@ paths:
   metric it changes, and [[sidebar]] owns how a mounted outline applies them. Its picker sits under Sidebar font
   size in Appearance, which `testSidebarDensityPickerPersistsAndTheAppearanceTabFits` keeps from scrolling.
   The control catalog carries it as `sidebar.density`.
+- `sidebarLayout` is a raw `SidebarLayout` (`open`|`nested`), nil for `open`, mirrored to `GhosttyApp.sidebarLayout`;
+  app-wide. A nil value reads `AGTERM_UITEST_SIDEBAR_LAYOUT` first, which both test schemes set to `nested`.
+  [[sidebar]] owns the layout. The control catalog carries it as `sidebar.layout`.
 - `terminalInputSource` is a macOS input source id, nil = off. `InputSourceLock` in `agtermCore` decides and
   `TerminalInputSource` is the only caller of Text Input Source selection: it selects the id while agterm
   is active and any of its windows is key, whatever holds first responder there (terminals, pages, palettes,

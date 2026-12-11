@@ -15,6 +15,11 @@ enum SidebarInfoMetrics {
     static func rowHeight(base: Double, density: SidebarDensity) -> CGFloat {
         AppSettings.sidebarRowHeight(fontSize: base, density: density) + lineHeight(base: base)
     }
+
+    /// A header stands a little apart from the rows above it.
+    static func sectionHeight(base: Double, density: SidebarDensity) -> CGFloat {
+        AppSettings.sidebarRowHeight(fontSize: base, density: density) + 2
+    }
 }
 
 /// SidebarInfoCellView is a session cell with a styled info line under the name. Colors are rebuilt on every
@@ -24,13 +29,25 @@ final class SidebarInfoCellView: SidebarCellView {
     let infoField = NSTextField(labelWithString: "")
     var titleBandHeight: NSLayoutConstraint?
     var infoTop: NSLayoutConstraint?
+    /// What the Open list draws right after the first span.
+    struct Notes: Equatable {
+        let symbols: [String]
+        let state: String?
+        let color: NSColor
+    }
+
+    var notes: Notes? {
+        didSet { if notes != oldValue { render() } }
+    }
+
     private var spans: [SessionInfoSpan] = []
     private var base = AppSettings.defaultSidebarFontSize
     private var selected = false
 
     /// apply also resets both layout constants, since a reused cell keeps the density it was built with.
-    func apply(spans: [SessionInfoSpan], base: Double, density: SidebarDensity) {
+    func apply(spans: [SessionInfoSpan], base: Double, density: SidebarDensity, notes: Notes? = nil) {
         self.spans = spans
+        self.notes = notes
         self.base = base
         titleBandHeight?.constant = AppSettings.sidebarRowHeight(fontSize: base, density: density)
         infoTop?.constant = -density.infoLineSpacing
@@ -54,7 +71,8 @@ final class SidebarInfoCellView: SidebarCellView {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         let text = NSMutableAttributedString()
-        for span in spans {
+        for (index, span) in spans.enumerated() {
+            if index == 1 { append(notes, to: text, foreground: foreground, paragraph) }
             let font = font(for: span)
             let color = color(for: span, foreground: foreground)
             for (piece, emoji) in Self.emojiRuns(span.text) {
@@ -67,10 +85,30 @@ final class SidebarInfoCellView: SidebarCellView {
                 text.append(NSAttributedString(string: piece, attributes: attributes))
             }
         }
+        if spans.count == 1 { append(notes, to: text, foreground: foreground, paragraph) }
         // single-line mode places the text for the field's own font, so it must match the info font
         infoField.font = SidebarInfoMetrics.font(base: base)
         infoField.attributedStringValue = text
         needsLayout = true
+    }
+
+    private func append(_ notes: Notes?, to text: NSMutableAttributedString, foreground: NSColor, _ paragraph: NSParagraphStyle) {
+        guard let notes else { return }
+        let font = SidebarInfoMetrics.font(base: base)
+        let plain: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: paragraph,
+                                                    .foregroundColor: color(for: SessionInfoSpan(text: ""), foreground: foreground)]
+        for symbol in notes.symbols {
+            let attachment = NSTextAttachment()
+            attachment.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: font.pointSize - 2, weight: .regular))
+            let mark = NSMutableAttributedString(string: " ", attributes: plain)
+            mark.append(NSAttributedString(attachment: attachment))
+            mark.addAttributes(plain, range: NSRange(location: 0, length: mark.length))
+            text.append(mark)
+        }
+        guard let state = notes.state else { return }
+        text.append(NSAttributedString(string: " · ", attributes: plain))
+        text.append(NSAttributedString(string: state, attributes: plain.merging([.foregroundColor: selected ? foreground : notes.color]) { $1 }))
     }
 
     // a color emoji glyph spans about -0.25em to 1em, so at the text's point size it reads oversized and low

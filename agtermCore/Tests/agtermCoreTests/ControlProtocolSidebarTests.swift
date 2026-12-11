@@ -53,6 +53,15 @@ struct ControlProtocolSidebarTests {
         #expect(decoded == ControlRequest(cmd: .sidebarDensity, args: ControlArgs(mode: "compact")))
     }
 
+    @Test func sidebarLayoutUsesItsWireNamesAndIsOmittedWhenNil() throws {
+        let raw = #"{"cmd":"sidebar.layout","args":{"mode":"nested"}}"#
+        #expect(try JSONDecoder().decode(ControlRequest.self, from: Data(raw.utf8)) == ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: "nested")))
+        let response = ControlResponse(ok: true, result: ControlResult(tree: ControlTree(workspaces: [], sidebarLayout: "open")))
+        #expect(try roundTrip(response) == response)
+        let json = String(decoding: try JSONEncoder().encode(ControlTree(workspaces: [])), as: UTF8.self)
+        #expect(!json.contains("sidebarLayout"))
+    }
+
     @Test func flaggedLayoutRequestRoundTrips() throws {
         let request = ControlRequest(cmd: .sidebarFlaggedLayout, args: ControlArgs(mode: "tree"))
         let data = try JSONEncoder().encode(request)

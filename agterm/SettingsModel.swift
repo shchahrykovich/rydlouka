@@ -230,6 +230,11 @@ final class SettingsModel {
         settings.sidebarDensity = density == .standard ? nil : density.rawValue
         persistAndApply()
     }
+    func setSidebarLayout(_ layout: SidebarLayout) {
+        guard layout != sidebarLayout else { return }
+        settings.sidebarLayout = layout.rawValue
+        persistAndApply()
+    }
     func setInterfaceFontSize(_ value: Double?) { settings.interfaceFontSize = value; persistAndApply() }
     func setQuickTerminalSizePercent(_ value: Int?) {
         settings.quickTerminalSizePercent = value
@@ -929,6 +934,7 @@ final class SettingsModel {
     private func applySidebarFontSize() {
         GhosttyApp.shared.setSidebarFontSize(settings.effectiveSidebarFontSize)
         GhosttyApp.shared.setSidebarDensity(settings.effectiveSidebarDensity)
+        GhosttyApp.shared.setSidebarLayout(sidebarLayout)
     }
 
     private func applyInterfaceFontSize() {

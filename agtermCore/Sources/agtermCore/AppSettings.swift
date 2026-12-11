@@ -20,6 +20,14 @@ public enum FlaggedViewLayout: String, Codable, Sendable, CaseIterable {
     case tree
 }
 
+/// SidebarLayout arranges the ordinary sidebar: `open` lists every session in one block on top and the workspaces
+/// with their channels and folders under it, `nested` keeps each session under its workspace.
+/// App-wide. Raw-stored, resolved by `effectiveSidebarLayout`.
+public enum SidebarLayout: String, Codable, Sendable, CaseIterable {
+    case open
+    case nested
+}
+
 /// SidebarDensity is the sidebar's row spacing: `standard` (raw "default") or `compact`, which tightens the
 /// row padding, indent and info-line gap. App-wide. Raw-stored, resolved by `effectiveSidebarDensity`.
 public enum SidebarDensity: String, Codable, Sendable, CaseIterable {
@@ -553,6 +561,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sessionInfoDisplay: String?
     /// sidebarDensity is the raw `SidebarDensity`; nil = default. Resolved by `effectiveSidebarDensity`.
     public var sidebarDensity: String?
+    /// sidebarLayout is the raw `SidebarLayout`; nil = open. Resolved by `effectiveSidebarLayout`.
+    public var sidebarLayout: String?
     /// Raw `LinkOpenMode`; nil = browser. Resolved by `effectiveLinkOpenMode`.
     public var linkOpenMode: String?
     /// terminalInputSource is the keyboard input source id selected while an agterm window has the keyboard;
@@ -600,7 +610,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 autoHideSidebarInactiveWindows: Bool? = nil, flaggedViewLayout: String? = nil,
                 linkOpenMode: String? = nil, terminalInputSource: String? = nil,
                 htmlOverlayZoom: Double? = nil, welcomeShown: Bool? = nil, sessionInfoDisplay: String? = nil,
-                sidebarDensity: String? = nil, inputSourceMode: String? = nil, macIdleMinutes: Int? = nil) {
+                sidebarDensity: String? = nil, inputSourceMode: String? = nil, macIdleMinutes: Int? = nil,
+                sidebarLayout: String? = nil) {
+        self.sidebarLayout = sidebarLayout
         self.macIdleMinutes = macIdleMinutes
         self.inputSourceMode = inputSourceMode
         self.sessionInfoDisplay = sessionInfoDisplay
@@ -705,6 +717,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The resolved flagged-view layout: the explicit `flaggedViewLayout` when a KNOWN raw value, else `flat`.
     public var effectiveFlaggedViewLayout: FlaggedViewLayout {
         flaggedViewLayout.flatMap(FlaggedViewLayout.init(rawValue:)) ?? .flat
+    }
+
+    /// effectiveSidebarLayout is the explicit `sidebarLayout` when a KNOWN raw value, else `open`.
+    public var effectiveSidebarLayout: SidebarLayout {
+        sidebarLayout.flatMap(SidebarLayout.init(rawValue:)) ?? .open
     }
 
     /// The resolved keyboard layout lock mode: the explicit `inputSourceMode` when a KNOWN raw value, else `lock`.

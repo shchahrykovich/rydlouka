@@ -22,7 +22,9 @@ struct SidebarMenu: View {
                 let unread = view == .chat ? unreadInCommonChat : 0
                 let running = view == .automations ? automations?.runningCount ?? 0 : 0
                 let notice = notice(of: view)
-                let text = selected ? Color(nsColor: SidebarCellView.themeTextColor(selected: true)) : chromeText
+                // a view with nothing new steps back behind the sessions
+                let text = selected ? Color(nsColor: SidebarCellView.themeTextColor(selected: true))
+                    : unread > 0 || notice != nil ? chromeText : Color(nsColor: SidebarCellView.dimmed(NSColor(chromeText), to: 0.72))
                 Button {
                     store.setWindowView(view)
                 } label: {
@@ -61,6 +63,7 @@ struct SidebarMenu: View {
             Image(systemName: symbol)
                 .frame(width: 18)
             Text(title)
+                .fontWeight(unread > 0 ? .semibold : nil)
                 .lineLimit(1)
             Spacer(minLength: 0)
             if running > 0 { Text("\(running)").font(.system(size: 11, weight: .medium)).monospacedDigit().opacity(0.7) }

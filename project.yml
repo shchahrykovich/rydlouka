@@ -324,6 +324,7 @@ schemes:
         AGTERM_STATE_DIR: "$(TARGET_TEMP_DIR)/agtermTests-state"
         AGTERM_CONTROL_SOCKET: "/tmp/agterm-hosted-tests-$(UID).sock"
         AGTERM_HOSTED_TESTS: "1"
+        AGTERM_UITEST_SIDEBAR_LAYOUT: nested
         # exercise startup normalization and preserve a non-C text locale
         # clear LC_ALL so inherited values cannot override the category fixtures
         LC_ALL: ""

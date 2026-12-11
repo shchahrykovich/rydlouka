@@ -44,6 +44,22 @@ paths:
   how the Tint submenu's swatches vanished. Any menu item whose image carries meaning sets `.visible`, by key
   (`setValue(1, forKey: "preferredImageVisibility")`) while CI builds with the macOS 26 SDK, which lacks the property.
 
+## The Open layout
+
+- `SidebarLayout.open`, the default, is two blocks under `.section` headers: every session of `workspaceProjection`, then the
+  named workspaces with only their channels and folders. `WorkspaceSidebar+OpenLayout.swift` owns it, and `listsOpenSessions` is
+  the one predicate: the ordinary tree under `open`. The flagged view never uses it. `nested` is the tree the rest of this file
+  describes, and both test schemes pin it, so a test of the Open layout sets the mirror itself (`SidebarOpenLayoutTests`).
+- The order in Open is the store's order. Status, unread and recency never move a session.
+- A workspace with one folder of the same name and no channels is one row (`mergedFolder`): a click opens the folder, and "+" and
+  New Session start in it.
+- An Open row always has the info line: `OpenSessionRow.place`, then the state words, then routes and the session's own info. With
+  the workspace's image on it, the line also carries the flag, cloud and split symbols the image replaced.
+- A session gap takes a session only among those of its own workspace and folder (`openListGap`), since anywhere else the order on
+  screen could not follow the drop. A workspace or folder row takes it as a whole.
+- Brightness says state: workspace text 0.6, session 0.88, waiting or unread 1. `TextDimming` raises an opacity that would leave
+  the text under 4.5:1 on the theme's background.
+
 ## Drag and row actions
 
 - Session drops honor `proposedChildIndex`; `SidebarDrop.resolveSession` applies the same-parent

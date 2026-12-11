@@ -196,12 +196,32 @@ class SidebarCellView: NSTableCellView {
     func setColors(selected: Bool) {
         let color = Self.themeTextColor(selected: selected)
         let tintColor = tint.map { NSColor.tint($0.color) }
-        textField?.textColor = tint?.shows(.name) == true ? tintColor : color
+        textField?.textColor = tint?.shows(.name) == true ? tintColor : selected ? color : Self.dimmed(color, to: textOpacity)
+        // a template image takes its strength from the tint below
+        imageView?.alphaValue = selected || imageView?.image?.isTemplate != false ? 1 : imageOpacity
         let iconAlpha: CGFloat = selected ? 0.85 : 0.6
         imageView?.contentTintColor = tint?.shows(.icon) == true ? tintColor : color.withAlphaComponent(iconAlpha)
         addButton?.contentTintColor = color.withAlphaComponent(iconAlpha)
         channelButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
         folderButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
+    }
+
+    private var textOpacity: CGFloat = 1
+    private var imageOpacity: CGFloat = 1
+
+    /// How bright an unselected row is; `setColors` draws it.
+    func setEmphasis(text: CGFloat, image: CGFloat) {
+        textOpacity = text
+        imageOpacity = image
+    }
+
+    static func dimmed(_ color: NSColor, to opacity: CGFloat) -> NSColor {
+        guard opacity < 1, let text = color.usingColorSpace(.sRGB),
+              let background = GhosttyApp.shared.terminalBackgroundColor?.usingColorSpace(.sRGB) else { return color }
+        func rgb(_ color: NSColor) -> TextDimming.RGB {
+            .init(red: Double(color.redComponent), green: Double(color.greenComponent), blue: Double(color.blueComponent))
+        }
+        return color.withAlphaComponent(TextDimming.opacity(Double(opacity), of: rgb(text), on: rgb(background)))
     }
 
     /// themeTextColor is the row text color the theme gives for a selection state, never a row tint.
@@ -305,7 +325,8 @@ final class StatusIconView: NSImageView {
 
     /// apply renders the indicator's tinted glyph and updates tooltip + accessibility value to the state name;
     /// `.idle` hides the view and stops the blink.
-    func apply(_ indicator: AgentIndicator) {
+    /// `quiet` is the Open list: work in progress is a small still ring, and only a session that waits draws the eye.
+    func apply(_ indicator: AgentIndicator, quiet: Bool = false) {
         toolTip = indicator.status.tooltipText
         guard indicator.status != .idle else {
             isHidden = true
@@ -316,10 +337,12 @@ final class StatusIconView: NSImageView {
             return
         }
         isHidden = false
-        image = Self.icon(for: indicator.status, override: indicator.color, shape: indicator.shape)
+        let calm = quiet && indicator.status == .active
+        imageScaling = quiet ? .scaleProportionallyDown : .scaleProportionallyUpOrDown
+        image = quiet ? Self.quietIcon(for: indicator) : Self.icon(for: indicator.status, override: indicator.color, shape: indicator.shape)
         widthConstraint.constant = Self.glyphWidth
         setAccessibilityValue(indicator.status.rawValue)
-        let shouldBlink = indicator.blink && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let shouldBlink = indicator.blink && !calm && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if shouldBlink { startBlink() } else { stopBlink() }
     }
 
@@ -336,6 +359,24 @@ final class StatusIconView: NSImageView {
 
     private func stopBlink() {
         layer?.removeAnimation(forKey: Self.blinkKey)
+    }
+
+    // a shape the user or the caller chose stays
+    private static func quietIcon(for indicator: AgentIndicator) -> NSImage? {
+        let app = GhosttyApp.shared
+        let status = indicator.status
+        let color = app.statusColor(for: status, override: indicator.color)
+        guard indicator.shape == nil, !app.hasConfiguredStatusShape(for: status), status != .completed else {
+            return icon(for: status, override: indicator.color, shape: indicator.shape)
+        }
+        if status == .blocked {
+            let config = NSImage.SymbolConfiguration(pointSize: glyphPointSize, weight: .bold)
+                .applying(.init(paletteColors: [.black.withAlphaComponent(0.85), color]))
+            return NSImage(systemSymbolName: "exclamationmark.circle.fill", accessibilityDescription: status.rawValue)?.withSymbolConfiguration(config)
+        }
+        let ring = indicator.color == nil ? SidebarCellView.themeTextColor(selected: false).withAlphaComponent(0.5) : color
+        let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .bold).applying(.init(paletteColors: [ring]))
+        return NSImage(systemSymbolName: "circle", accessibilityDescription: status.rawValue)?.withSymbolConfiguration(config)
     }
 
     private static func icon(for status: AgentStatus, override colorHex: String?, shape: StatusShape?) -> NSImage? {
@@ -485,13 +526,15 @@ final class SidebarRowView: NSTableRowView {
 final class SidebarNode {
     enum Kind {
         case workspace, session, channel, folder
+        /// A header of the Open layout.
+        case section
 
         /// nil for the rows whose icon is the only thing that tells what they are, so it cannot be hidden.
         var iconElement: InterfaceElement? {
             switch self {
             case .workspace: .workspaceIcons
             case .session: .sessionIcons
-            case .channel, .folder: nil
+            case .channel, .folder, .section: nil
             }
         }
 
@@ -501,6 +544,7 @@ final class SidebarNode {
             case .session: "session-row"
             case .channel: "channel-row"
             case .folder: "folder-row"
+            case .section: "sidebar-section"
             }
         }
     }
@@ -513,6 +557,11 @@ final class SidebarNode {
     init(kind: Kind, id: UUID) {
         self.kind = kind
         self.id = id
+    }
+
+    func collectIDs(into ids: inout Set<UUID>) {
+        ids.insert(id)
+        children.forEach { $0.collectIDs(into: &ids) }
     }
 }
 

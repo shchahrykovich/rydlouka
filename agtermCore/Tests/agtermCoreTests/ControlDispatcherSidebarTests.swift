@@ -50,6 +50,25 @@ struct ControlDispatcherSidebarTests {
         #expect(actions.calls.isEmpty)
     }
 
+    @Test(arguments: [("open", .open), ("nested", .nested), ("toggle", .toggle), (nil, .toggle)] as [(String?, ControlSidebarLayoutMode)])
+    func sidebarLayoutRoutesTheParsedMode(_ raw: String?, _ mode: ControlSidebarLayoutMode) async {
+        let actions = MockControlActions()
+
+        let response = await ControlDispatcher(actions: actions).dispatch(ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: raw)))
+
+        #expect(response == ControlResponse(ok: true))
+        #expect(actions.calls == [.sidebarLayout(mode)])
+    }
+
+    @Test func sidebarLayoutRejectsAnUnknownModeWithoutCallingActions() async {
+        let actions = MockControlActions()
+
+        let response = await ControlDispatcher(actions: actions).dispatch(ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: "grid")))
+
+        #expect(response == ControlResponse(ok: false, error: "invalid sidebar layout: grid"))
+        #expect(actions.calls.isEmpty)
+    }
+
     @Test func sidebarWidthRoutesPointsAndWindow() async {
         let actions = MockControlActions()
         let dispatcher = ControlDispatcher(actions: actions)

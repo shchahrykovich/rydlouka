@@ -34,13 +34,12 @@ final class SidebarOutlineView: NSOutlineView {
     var alignsTopLevelLeaves = false
 
     /// selectionMinX is where a row's selection pill starts. A flat list has no strip to leave room for, and a
-    /// top-level session's pill spans the strip, where its companions' triangle sits. It is negative for a row whose
+    /// top-level row's pill spans the strip, where its triangle sits. It is negative for a row whose
     /// first glyph sits at the outline's edge, whose pill then hangs into the scroll view's left inset.
     func selectionMinX(atRow row: Int) -> CGFloat {
         if overhangsLeadingEdge(row) { return -Self.edgePillOverhang }
         if listsSessionsFlat { return 0 }
-        guard reservesDisclosureColumn, row >= 0, level(forRow: row) == 0,
-              (item(atRow: row) as? SidebarNode)?.kind == .session else { return 8 }
+        guard reservesDisclosureColumn, row >= 0, level(forRow: row) == 0 else { return 8 }
         return 0
     }
 

@@ -131,7 +131,7 @@ sidebar is currently shown — the read side of the write-only `sidebar` command
 `session go --to back|forward` has a target in the user's Back/Forward history), `linkOpenMode` (`browser`, `overlay`, `overlay95`, `overlay75` or `overlay50`, app-wide —
 the read side of `browser links`), `sidebarFlaggedLayout` (`flat`, `plain` or `tree`, app-wide —
 the read side of `sidebar flagged-layout`), `sidebarDensity` (`default` or `compact`, app-wide — the read side of
-`sidebar density`), `flaggedOrder` (the window's flagged session ids in the flat list's
+`sidebar density`), `sidebarLayout` (`open` or `nested`, app-wide — the read side of `sidebar layout`), `flaggedOrder` (the window's flagged session ids in the flat list's
 saved order — the read side of `session flag move`, omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in
 points — the read side of `sidebar width`, on `tree` only), `windowView` (`terminal` or the sidebar menu view the
 window shows — the read side of `window view`), `workspaceFilter`, `quickVisible` (whether the
@@ -741,6 +741,8 @@ back from the tree's top-level `sidebarMode`) · `sidebar flagged-layout [flat|p
 view as one flat list, `plain` for the same list without workspace names, or nested under workspace rows; app-wide, no `--window`, echoes the resulting layout; read
 back from `sidebarFlaggedLayout`) · `sidebar density [default|compact|toggle]` (sidebar row spacing, `compact` for
 shorter rows and a smaller indent; app-wide, no `--window`, echoes the result; read back from `sidebarDensity`) ·
+`sidebar layout [open|nested|toggle]` (list every session on top, above the workspaces, or each one under its workspace; app-wide, no
+`--window`, echoes the result; read back from `sidebarLayout`) ·
 `sidebar expand [--window W]` (expand every workspace) ·
 `sidebar collapse [--window W]` (collapse all workspaces except the active one, which stays expanded) ·
 `sidebar width <points> [--window W]` (move the divider, clamped to 160...560pt; prints the stored width

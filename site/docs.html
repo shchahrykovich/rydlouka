@@ -492,7 +492,11 @@ command &quot;Session here&quot; ctrl+a&gt;n agtermctl session new --cwd &quot;$
 <p>A <strong>session</strong> is one running shell with a name, a working directory and its own scrollback: the unit you work in, and a row in the sidebar. A <strong>workspace</strong> is a named group of sessions for one project or context. A session can move between workspaces while it runs, keeping its shell and scrollback. A session can also sit outside any workspace, among the window's <a href="#workspaces-top-level">top-level sessions</a>.</p>
 <h3 id="workspaces-sidebar">The sidebar</h3>
 <ul>
-<li>The sidebar is a two-level tree: the top-level sessions first, with no row above them, then the workspaces, each holding sessions. A workspace row has a filled folder icon, a session row an outlined terminal.</li>
+<li><strong>Open</strong> at the top lists every session of the window: its name, and under it the workspace and folder it belongs to. The order is the order of the workspaces; it never changes by itself. A session that needs you says <strong>waits for you</strong> there, and one that is done says <strong>finished</strong>.</li>
+<li><strong>Projects</strong> below lists the workspaces with their channels and folders. A workspace with one folder of the same name and no channels is one row: a click shows the folder, and a new session starts in it.</li>
+<li>A session shows its own icon, or else the icon of its workspace.</li>
+<li>Drag a session up or down among the sessions of its own workspace and folder, or onto a workspace or a folder to move it there.</li>
+<li><strong>Settings ▸ General ▸ Sessions in the sidebar</strong> set to <strong>Under their workspace</strong> makes one tree instead: the top-level sessions first, then the workspaces, each holding its sessions. A workspace row has a grid icon there, a session row an outlined terminal.</li>
 <li>An unnamed terminal session uses the focused pane's terminal title when it has one, or else the last folder of its working directory. In a local window, a split reopens with focus on its left or top pane. Renaming pins a name of your own; clearing it restores automatic naming. Rename inline by double-clicking a row's name.</li>
 <li>The four icons at the bottom of the sidebar add a workspace, add a session, and toggle the workspace filter and the flagged view.</li>
 <li>A click on a workspace's icon folds it at once.</li>
@@ -1298,6 +1302,7 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
 <li><strong>Open links in</strong>: the browser, or a session overlay at full size, 95%, 75% or 50%, for a ⌘-clicked web link (see <a href="#links">links</a>).</li>
 <li>Whether clicking a workspace row folds and unfolds it (on by default). The disclosure triangle, the row's icon and the row's right-click Collapse/Expand Workspace always do.</li>
 <li><strong>Flagged view layout</strong> for every window: a flat list with or without each row's workspace name, or a workspace tree. The tree shares each workspace's fold state with the ordinary tree.</li>
+<li><strong>Sessions in the sidebar</strong> for every window: on top, in one list, or under their workspace (see <a href="#workspaces-sidebar">the sidebar</a>).</li>
 <li><strong>Quick terminal size</strong>: the quick terminal's share of the screen (<a href="#terminals-quick">Quick terminal</a>).</li>
 <li>Where a new session opens: your home directory (default), the current session's directory, or a folder you pick; and whether New Session adds it at the end of the workspace or right after the current session.</li>
 <li><strong>Restore mode</strong>: fresh shells, re-run commands, or Live sessions (<a href="#restore">Restore &amp; persistence</a>).</li>

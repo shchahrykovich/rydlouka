@@ -57,6 +57,15 @@ struct SidebarCommandsTests {
         #expect(throws: (any Error).self) { try Agtermctl.parseAsRoot(["sidebar", "density", "compact", "--window", "w"]) }
     }
 
+    @Test func sidebarLayoutDefaultsToggleAndNamesALayout() throws {
+        #expect(try request(["sidebar", "layout"]) == ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: "toggle")))
+        for layout in ["open", "nested"] {
+            #expect(try request(["sidebar", "layout", layout]) == ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: layout)))
+        }
+        #expect(throws: (any Error).self) { try Agtermctl.parseAsRoot(["sidebar", "layout", "grid"]) }
+        #expect(throws: (any Error).self) { try Agtermctl.parseAsRoot(["sidebar", "layout", "open", "--window", "w"]) }
+    }
+
     @Test func sidebarModeRejectsBadMode() {
         #expect(throws: (any Error).self) { try Agtermctl.parseAsRoot(["sidebar", "mode", "sideways"]) }
     }

@@ -29,6 +29,7 @@ extension WorkspaceSidebar.Coordinator {
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
         let base = GhosttyApp.shared.sidebarFontSize
         let density = GhosttyApp.shared.sidebarDensity
+        if (item as? SidebarNode)?.kind == .section { return SidebarInfoMetrics.sectionHeight(base: base, density: density) }
         guard let node = item as? SidebarNode, node.kind == .session, sessionInfo(forSession: node.id) != nil else {
             return AppSettings.sidebarRowHeight(fontSize: base, density: density)
         }
@@ -42,12 +43,11 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     /// sessionInfo(for:) is the same line for a caller that already holds the session, sparing the id lookup:
-    /// the names of the session's routes, then its own info.
+    /// where the session is in the Open list, the names of its routes, then its own info.
     func sessionInfo(for session: Session) -> [SessionInfoSpan]? {
-        guard showsSessionInfo else { return nil }
-        let info = session.effectiveInfo?.spans
-        guard let names = actions.router?.sessionNames[session.id] else { return info }
-        return [SessionInfoSpan(text: names.joined(separator: ", "))] + (info.map { [SessionInfoSpan(text: " · ")] + $0 } ?? [])
+        let parts = [openRowPlace(of: session), showsSessionInfo ? actions.router?.sessionNames[session.id]?.joined(separator: ", ") : nil]
+            .compactMap { $0.map { [SessionInfoSpan(text: $0)] } } + [showsSessionInfo ? session.effectiveInfo?.spans : nil].compactMap(\.self)
+        return parts.isEmpty ? nil : Array(parts.joined(separator: [SessionInfoSpan(text: " · ")]))
     }
 
     private var showsSessionInfo: Bool {
@@ -60,12 +60,14 @@ extension WorkspaceSidebar.Coordinator {
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? SidebarNode else { return nil }
+        guard node.kind != .section else { return sectionCell(for: node, in: outlineView) }
         let info = node.kind == .session ? sessionInfo(forSession: node.id) : nil
         let name = switch node.kind {
         case .workspace: "workspace-cell"
         case .session: info == nil ? "session-cell" : "session-info-cell"
         case .channel: "channel-cell"
         case .folder: "folder-cell"
+        case .section: "section-cell"
         }
         let identifier = NSUserInterfaceItemIdentifier(name)
         let cell = (outlineView.makeView(withIdentifier: identifier, owner: self) as? SidebarCellView) ?? makeCell(identifier: identifier)
@@ -81,7 +83,7 @@ extension WorkspaceSidebar.Coordinator {
         // a recycled cell may carry the prior row's badge/hover state; reset before use. NOT the status
         // glyph: each branch assigns it in full, and an idle round-trip restarts the blink on reload.
         applyBadge(toCell: cell, count: 0)
-        cell.badge.color = node.kind == .channel ? .controlAccentColor : .systemRed
+        cell.badge.color = node.kind == .channel || (node.kind == .workspace && listsOpenSessions) ? .controlAccentColor : .systemRed
         cell.hideHoverButtons()
         cell.takesFolders = store.sidebarMode == .tree && store.takesFoldersAndChannels
         cell.takesChannels = cell.takesFolders && actions.chats != nil
@@ -90,6 +92,7 @@ extension WorkspaceSidebar.Coordinator {
         cell.path = nil
         cell.setIconVisible(showsIcon(of: node))
         switch node.kind {
+        case .section: break
         case .channel, .folder:
             applyBadge(toCell: cell, count: configurePlace(cell, for: node))
             field.setAccessibilityIdentifier(node.kind.rowIdentifier)
@@ -100,13 +103,14 @@ extension WorkspaceSidebar.Coordinator {
             cell.statusIcon.apply(AgentIndicator())
             cell.setProgress(nil)
             field.stringValue = workspace?.name ?? ""
-            field.font = .systemFont(ofSize: GhosttyApp.shared.sidebarFontSize, weight: .medium)
+            field.font = .systemFont(ofSize: GhosttyApp.shared.sidebarFontSize, weight: listsOpenSessions ? .regular : .medium)
+            cell.path = workspace.flatMap(mergedFolder)?.path
             field.setAccessibilityIdentifier("workspace-row")
             // expose the workspace name so app.staticTexts["workspace 1"] resolves
             field.setAccessibilityLabel(workspace?.name ?? "")
             // roll-up badge so an unseen notification stays visible when the workspace is collapsed
             // (gated by the Settings badge toggle, like the session badge below)
-            applyBadge(toCell: cell, count: effectiveUnseen(workspace.map(displayedUnseen(for:)) ?? 0))
+            applyBadge(toCell: cell, count: workspace.map(workspaceUnseen) ?? 0)
             // a workspace in the focus set draws the SAME grid glyph at BLACK weight, keyed on MEMBERSHIP
             // alone and NOT on `focusEnabled` — so the marked set stays legible with the filter off, while
             // looking at the whole tree.
@@ -117,14 +121,14 @@ extension WorkspaceSidebar.Coordinator {
             cell.tint = workspace?.tint
         case .session:
             field.stringValue = rowLabel(forSession: node.id)
-            field.font = .systemFont(ofSize: GhosttyApp.shared.sidebarFontSize)
-            field.setAccessibilityIdentifier("session-row")
             let session = store.session(withID: node.id)
+            field.font = .systemFont(ofSize: GhosttyApp.shared.sidebarFontSize, weight: session.map(isOpenRow) == true ? .semibold : .regular)
+            field.setAccessibilityIdentifier("session-row")
             // the row's value carries its name, so the companion role goes in the label
             field.setAccessibilityLabel(session?.parentID != nil ? "companion" : nil)
             cell.setCompanionMarker(foldedAttention(forSession: node.id))
             applyBadge(toCell: cell, count: effectiveUnseen(session?.unseenCount ?? 0))
-            cell.statusIcon.apply(effectiveIndicator(forSession: node.id))
+            cell.statusIcon.apply(effectiveIndicator(forSession: node.id), quiet: listsOpenSessions)
             cell.setProgress(rowProgress(for: session))
             // the split-rectangle icon (matching the toolbar split button) shows in BOTH modes so a split
             // stays distinguishable at a glance, and `hasSplit` keeps it while merely hidden. Only the
@@ -134,7 +138,7 @@ extension WorkspaceSidebar.Coordinator {
             let flagged = store.sidebarMode == .tree && session?.flagged == true
             let notice = session.flatMap(presentationNotice(for:))
             // a custom image replaces every built-in glyph, the split, page and remote ones included
-            cell.imageView?.image = session.flatMap(customIcon).flatMap(RowIconImages.shared.image(named:))
+            cell.imageView?.image = session.flatMap(shownIcon).flatMap(RowIconImages.shared.image(named:))
                 ?? (session?.content == .page
                     ? (flagged ? flaggedPageSessionIcon : pageSessionIcon)
                     : iconForSession(split: showSplitIcon, axis: session?.splitAxis ?? .leftRight, flagged: flagged,
@@ -144,9 +148,10 @@ extension WorkspaceSidebar.Coordinator {
             cell.tint = session?.tint
             if let info {
                 (cell as? SidebarInfoCellView)?.apply(spans: info, base: GhosttyApp.shared.sidebarFontSize,
-                                                      density: GhosttyApp.shared.sidebarDensity)
+                                                      density: GhosttyApp.shared.sidebarDensity, notes: session.flatMap(openRowNotes))
             }
         }
+        applyEmphasis(to: cell, for: node, unseen: cell.badge.count)
         // text/icon colors track the terminal theme, a selected row the selection foreground, and a row
         // tint overrides the parts it colors. This build-time pass is a first guess: row(forItem:) can
         // miss (-1) while the row map is in flux during a reload or expand/collapse animation.
@@ -188,12 +193,17 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
+    // the status color of the second line is a global setting, like the glyph's
+    func refreshNotes(of cell: SidebarCellView, forSession id: UUID) {
+        (cell as? SidebarInfoCellView)?.notes = store.session(withID: id).flatMap(openRowNotes)
+    }
+
     /// presentationNotice is the line a remote row shows while it has ended or its stream is not up.
     func presentationNotice(for session: Session) -> String? { session.remoteRowNotice }
 
     /// Shows the unseen-notification `count` capsule on the row (hidden, zero-width when 0, so the
     /// name reclaims the space). The `notify-badge` accessibility hook lives on `BadgeView`.
-    private func applyBadge(toCell cell: SidebarCellView, count: Int) {
+    func applyBadge(toCell cell: SidebarCellView, count: Int) {
         cell.badge.isHidden = count == 0
         cell.badge.count = count
     }

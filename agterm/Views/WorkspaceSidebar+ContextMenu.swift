@@ -14,7 +14,7 @@ extension WorkspaceSidebar.Coordinator {
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
         // a click on the already-selected session changes no selection, so it returns from a menu view here
         if node.kind == .session { store.setWindowView(.terminal) }
-        if node.kind == .channel || node.kind == .folder {
+        if node.kind == .channel || node.kind == .folder || mergedFolder(ofRow: node) != nil {
             guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
             return openPlace(node)
         }
@@ -79,7 +79,7 @@ extension WorkspaceSidebar.Coordinator {
 
     /// Builds the per-row context menu, resolving the clicked row lazily so one menu serves every row.
     func menu(forRow row: Int) -> NSMenu? {
-        guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return nil }
+        guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode, node.kind != .section else { return nil }
         if node.kind == .channel || node.kind == .folder { return placeMenu(for: node) }
         let menu = NSMenu()
         // explicit enabled state (a remote window's server-blocked items), not responder-chain auto-enabling.
@@ -126,7 +126,7 @@ extension WorkspaceSidebar.Coordinator {
         }
 
         switch node.kind {
-        case .channel, .folder:
+        case .channel, .folder, .section:
             break
         case .session:
             // "Duplicate Session" opens a fresh shell in this session's directory, right after it.
@@ -257,11 +257,21 @@ extension WorkspaceSidebar.Coordinator {
             addFolder.isEnabled = store.takesFoldersAndChannels
             menu.addItem(addFolder)
             // the one per-row fold that survives a hidden chevron with row click turned off.
-            let fold = NSMenuItem(title: outline.isItemExpanded(node) ? "Collapse Workspace" : "Expand Workspace",
-                                  action: #selector(menuToggleWorkspaceExpansion(_:)), keyEquivalent: "")
-            fold.target = self
-            fold.representedObject = node
-            menu.addItem(fold)
+            if outline.isExpandable(node) {
+                let fold = NSMenuItem(title: outline.isItemExpanded(node) ? "Collapse Workspace" : "Expand Workspace",
+                                      action: #selector(menuToggleWorkspaceExpansion(_:)), keyEquivalent: "")
+                fold.target = self
+                fold.representedObject = node
+                menu.addItem(fold)
+            }
+            if mergedFolder(ofRow: node) != nil {
+                for (title, action) in [("Reveal in Finder", #selector(menuRevealFolder(_:))), ("Remove Folder", #selector(menuRemoveFolder(_:)))] {
+                    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = node
+                    menu.addItem(item)
+                }
+            }
             // the focus items are their own group: they filter what the tree shows, unlike the create items
             // above and the destructive one below.
             menu.addItem(.separator())
@@ -333,11 +343,12 @@ extension WorkspaceSidebar.Coordinator {
     /// pasteboard.
     @objc func menuCopyName(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
-        let name = switch node.kind {
+        let name: String? = switch node.kind {
         case .session: store.session(withID: node.id)?.displayName
         case .workspace: store.workspaceName(node.id)
         case .channel: actions.chats?.channel(withID: node.id)?.name
         case .folder: store.folder(withID: node.id)?.folder.name
+        case .section: nil
         }
         // a row gone between the right-click and the choice, or a blank workspace name: leave the
         // pasteboard as the user had it rather than clearing it to write nothing.
@@ -484,7 +495,12 @@ extension WorkspaceSidebar.Coordinator {
 
     @objc private func menuNewSession(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
-        addNewSession(toWorkspace: node.id)
+        addSession(fromRow: node)
+    }
+
+    /// A workspace row that stands for its folder starts the session there, as the folder's row does.
+    private func addSession(fromRow node: SidebarNode) {
+        if let folder = mergedFolder(ofRow: node) { addSession(inFolder: folder.id) } else { addNewSession(toWorkspace: node.id) }
     }
 
     /// Inline "+" button on a workspace or folder row, the right-click "New Session" action. The button carries no
@@ -497,7 +513,7 @@ extension WorkspaceSidebar.Coordinator {
         let row = outline.row(for: sender)
         guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
         if node.kind == .folder { addSession(inFolder: node.id) }
-        if node.kind == .workspace { addNewSession(toWorkspace: node.id) }
+        if node.kind == .workspace { addSession(fromRow: node) }
     }
 
     @objc private func menuDeleteWorkspace(_ sender: NSMenuItem) {

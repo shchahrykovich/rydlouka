@@ -499,6 +499,14 @@ struct AppStoreTreeProjectionTests {
         #expect(store.controlTree(paneForeground: { _ in nil }, sidebarDensity: .standard).sidebarDensity == "default")
     }
 
+    @Test func controlTreeReportsThePassedSidebarLayoutInEitherSidebarMode() {
+        let store = makeStore()
+        #expect(store.controlTree().sidebarLayout == nil)
+        #expect(store.controlTree(paneForeground: { _ in nil }, sidebarLayout: .open).sidebarLayout == "open")
+        store.setSidebarMode(.flagged)
+        #expect(store.controlTree(paneForeground: { _ in nil }, sidebarLayout: .nested).sidebarLayout == "nested")
+    }
+
     @Test func controlTreeReportsTheSavedFlaggedOrderAndOmitsItWhenNothingIsFlagged() throws {
         let store = makeStore()
         let ws = store.addWorkspace(name: "work")

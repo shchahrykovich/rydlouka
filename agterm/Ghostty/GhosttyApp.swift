@@ -144,6 +144,8 @@ final class GhosttyApp {
     private(set) var sidebarFontSize: CGFloat = CGFloat(AppSettings.defaultSidebarFontSize)
     /// The sidebar row spacing; the Coordinator reads it with `sidebarFontSize`. Settings-mirrored.
     private(set) var sidebarDensity: SidebarDensity = .standard
+    /// sidebarLayout is where every ordinary sidebar lists sessions; read per rebuild and on `.agtermAppearanceChanged`.
+    private(set) var sidebarLayout: SidebarLayout = .open
     /// The sizes the palette/picker and session switcher derive from the separate `interfaceFontSize`,
     /// resolved once per settings change rather than per row.
     private(set) var interfaceMetrics = InterfaceMetrics(fontSize: AppSettings.defaultInterfaceFontSize)
@@ -343,6 +345,10 @@ final class GhosttyApp {
         sidebarDensity = density
     }
 
+    func setSidebarLayout(_ layout: SidebarLayout) {
+        sidebarLayout = layout
+    }
+
     /// `InterfaceMetrics` clamps its own input, so a hand-edited out-of-range value lands in range here too.
     func setInterfaceFontSize(_ size: Double) {
         interfaceMetrics = InterfaceMetrics(fontSize: size)
@@ -392,6 +398,8 @@ final class GhosttyApp {
         case .idle: nil
         }
     }
+
+    func hasConfiguredStatusShape(for status: AgentStatus) -> Bool { configuredStatusShape(for: status) != nil }
 
     /// The configured tint for a status glyph. `idle` never renders a glyph (filtered out before any glyph is
     /// built), so its `.clear` is a benign unused default.

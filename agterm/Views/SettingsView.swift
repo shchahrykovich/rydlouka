@@ -191,6 +191,13 @@ private struct GeneralSettingsView: View {
                         .help("Keep a closed session or workspace a few seconds so ⌘Z brings it back. Off closes at once, still listed in Open Recent")
                 }
                 .accessibilityIdentifier("settings-close-grace-undo")
+                Picker(selection: Binding(get: { model.sidebarLayout }, set: { model.setSidebarLayout($0) })) {
+                    Text("On top, in one list").tag(SidebarLayout.open)
+                    Text("Under their workspace").tag(SidebarLayout.nested)
+                } label: {
+                    Text("Sessions in the sidebar").help("List every open session on top with the workspaces under them, or keep each session under its workspace")
+                }
+                .accessibilityIdentifier("settings-sidebar-layout")
                 Picker(selection: flaggedViewLayout) {
                     Text("Flat list").tag(FlaggedViewLayout.flat)
                     Text("Flat list, names only").tag(FlaggedViewLayout.plain)
