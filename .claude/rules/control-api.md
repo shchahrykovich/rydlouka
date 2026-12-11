@@ -393,7 +393,8 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   the pipe's mtime, so `FolderBrowser` gives it a constant stamp. `BoundedFile`, behind clicked links, still refuses pipes.
 - `FolderPreviewView` shows what no page can: `AVPlayerView` for a playable video or sound, `QLPreviewView` for the rest.
   Never call `QLPreviewView.close()`: it aborts the whole app on a view Quick Look has not activated. Quick Look also drew an mp4 as
-  an empty view there, which is why media has its own player.
+  an empty view there, which is why media has its own player. It runs outside `DocumentRules`, so a type it could load from the
+  network for (`canReachTheNetwork`) keeps its message instead.
 - The file list's width (`AppStore.folderListWidth`) is per window and has no control form, and neither has its file menu:
   a script has `open` and the shell.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows

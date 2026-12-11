@@ -86,6 +86,17 @@ final class FolderBrowserTests: XCTestCase {
         }
     }
 
+    func testAWebDocumentNeverGoesToQuickLook() async throws {
+        for name in ["a.webarchive", "a.mhtml", "a.mht", "a.xhtml", "a.xht", "a.shtml", "a.xml", "a.WebArchive", "a.svg", "a.html", "a.webloc", "a.eml", "a.epub"] {
+            try Data([0, 255, 0, 255]).write(to: root.appendingPathComponent(name))
+            let document = await FolderDocument.load(path(name))
+            guard case .failure = document else { return XCTFail("\(name): \(document)") }
+        }
+        try FileManager.default.createSymbolicLink(atPath: path("notes.bin"), withDestinationPath: path("a.webarchive"))
+        let link = await FolderDocument.load(path("notes.bin"))
+        guard case .failure = link else { return XCTFail("\(link)") }
+    }
+
     func testASoundGetsThePlayerAndABrokenVideoQuickLook() async throws {
         try makeSound("a.wav")
         try Data([0, 255, 0, 255]).write(to: root.appendingPathComponent("a.mp4"))

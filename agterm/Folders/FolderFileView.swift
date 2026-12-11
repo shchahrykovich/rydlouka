@@ -2,6 +2,7 @@ import agtermCore
 import AVKit
 import QuickLookUI
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 /// A file as the folder view shows it, made off the main actor.
@@ -69,8 +70,21 @@ enum FolderDocument: Equatable, Sendable {
 
     // a file nobody can read has nothing to preview, so its message stays
     private func orPreview(of path: String) -> FolderDocument {
-        guard case .failure = self, FileManager.default.isReadableFile(atPath: path) else { return self }
+        guard case .failure = self, FileManager.default.isReadableFile(atPath: path), !Self.canReachTheNetwork(path) else { return self }
         return .preview
+    }
+
+    private static let networkTypes: [UTType] = [.html, .xml, .webArchive, .internetLocation, .emailMessage, .epub]
+    private static let networkExtensions: Set<String> = ["mhtml", "mht", "xhtml", "xht", "shtml"]
+
+    /// Whether Quick Look could load something from the network for the file. `DocumentRules` holds only for a page made here.
+    private static func canReachTheNetwork(_ path: String) -> Bool {
+        let file = URL(fileURLWithPath: path)
+        return [file, file.resolvingSymlinksInPath()].contains { url in
+            let name = url.pathExtension.lowercased()
+            let types = [UTType(filenameExtension: name), try? url.resourceValues(forKeys: [.contentTypeKey]).contentType].compactMap { $0 }
+            return networkExtensions.contains(name) || types.contains { type in networkTypes.contains { type.conforms(to: $0) } }
+        }
     }
 }
 
