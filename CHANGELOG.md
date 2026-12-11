@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.2 - 2026-12-11
+
+### Improved
+
+- **Add Folder…** tells you when the folder is already in the workspace. A folder with the same name as its workspace shares one row with it, so before, adding it again looked as if nothing happened
+
 ## v1.5.1 - 2026-12-11
 
 ### New Features
