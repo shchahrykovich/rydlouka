@@ -25,7 +25,7 @@ extension WorkspaceSidebar.Coordinator {
             pbItem.setString(node.id.uuidString, forType: workspacePasteboardType)
         case .folder:
             pbItem.setString(node.id.uuidString, forType: folderPasteboardType)
-        case .channel, .section:
+        case .channel:
             return nil
         }
         return pbItem
@@ -59,7 +59,7 @@ extension WorkspaceSidebar.Coordinator {
         }
         if let reparent = resolveCompanionReparent(from: info, item: item, childIndex: index) {
             if let workspace = store.workspace(forSession: reparent.parent)?.id {
-                scheduleSpringLoadedExpansion(of: workspace, under: item, in: outlineView)
+                scheduleSpringLoadedExpansion(of: workspace, in: outlineView)
             }
             outlineView.setDropItem(reparent.dropItem, dropChildIndex: reparent.dropChildIndex)
             return .move
@@ -69,9 +69,9 @@ extension WorkspaceSidebar.Coordinator {
             return []
         }
         if let promotion = resolveCompanionPromotion(from: info, item: item, childIndex: index) {
-            let slot = index == SidebarDrop.onItemIndex || item == nil ? index : max(index, placeRows(inWorkspace: promotion.workspace))
-            outlineView.setDropItem(item, dropChildIndex: listsOpenSessions && item != nil ? SidebarDrop.onItemIndex : slot)
-            scheduleSpringLoadedExpansion(of: promotion.workspace, under: item, in: outlineView)
+            let slot = index == SidebarDrop.onItemIndex ? index : max(index, placeRows(inWorkspace: promotion.workspace))
+            outlineView.setDropItem(item, dropChildIndex: slot)
+            scheduleSpringLoadedExpansion(of: promotion.workspace, in: outlineView)
             return .move
         }
         if !draggedSessionIDs(from: info).isEmpty {
@@ -80,16 +80,14 @@ extension WorkspaceSidebar.Coordinator {
                 cancelSpringLoadedExpansion()
                 return []
             }
-            if let gap = move.openListGap {
-                outlineView.setDropItem(nil, dropChildIndex: gap)
-            } else if let onRow = move.onFlaggedTreeRow {
+            if let onRow = move.onFlaggedTreeRow {
                 outlineView.setDropItem(onRow, dropChildIndex: SidebarDrop.onItemIndex)
             } else if let parent = move.dropParent {
                 outlineView.setDropItem(parent, dropChildIndex: move.dropChildIndex)
             } else {
                 outlineView.setDropItem(workspaceNode(forID: move.workspace), dropChildIndex: move.dropChildIndex)
             }
-            scheduleSpringLoadedExpansion(of: move.workspace, under: item, in: outlineView)
+            scheduleSpringLoadedExpansion(of: move.workspace, in: outlineView)
             return .move
         }
         guard store.remoteActions == nil, let drop = resolveDirectoryDrop(from: info, item: item) else {
@@ -97,9 +95,8 @@ extension WorkspaceSidebar.Coordinator {
             return []
         }
         // the root has no row: a drop on one of its sessions keeps that row, which acceptDrop resolves back to it
-        let openRow = (item as? SidebarNode).flatMap { listsOpenSessions && $0.kind == .session ? $0 : nil }
-        outlineView.setDropItem(openRow ?? workspaceNode(forID: drop.workspaceID) ?? item, dropChildIndex: SidebarDrop.onItemIndex)
-        scheduleSpringLoadedExpansion(of: drop.workspaceID, under: item, in: outlineView)
+        outlineView.setDropItem(workspaceNode(forID: drop.workspaceID) ?? item, dropChildIndex: SidebarDrop.onItemIndex)
+        scheduleSpringLoadedExpansion(of: drop.workspaceID, in: outlineView)
         return .copy
     }
 
@@ -219,17 +216,18 @@ extension WorkspaceSidebar.Coordinator {
         var leavesFolder = false
         /// The folder that lists the sessions from now on.
         var folder: UUID?
-        /// The gap of the Open list to highlight.
-        var openListGap: Int?
     }
 
     /// Resolves a proposed session drop into the move it would perform, nil when the drop is invalid or a
     /// no-op, so `validateDrop` and `acceptDrop` agree exactly. Reads the pasteboard + store to map dragged
     /// sessions and the drop-target row to indices, then defers the index arithmetic (drop-on-row redirect,
     /// post-removal insertion slot, no-op detection) to the host-free `SidebarDrop.resolveSessions`.
-    private func resolveSessionMove(from info: NSDraggingInfo, item: Any?, childIndex proposed: Int) -> SessionMove? {
+    private func resolveSessionMove(from info: NSDraggingInfo, item: Any?, childIndex index: Int) -> SessionMove? {
         let sessionIDs = draggedSessionIDs(from: info)
-        guard !sessionIDs.isEmpty, let (rowID, rowKind, index) = dropRow(item: item, childIndex: proposed, moving: sessionIDs) else { return nil }
+        guard !sessionIDs.isEmpty, let row = dropRow(item: item, childIndex: index) else { return nil }
+        // a workspace row that stands for its folder takes sessions as the folder's row does
+        let merged = (item as? SidebarNode).flatMap(mergedFolder(ofRow:))
+        let (rowID, rowKind) = merged.map { ($0.id, .folder) } ?? row
         let flaggedTree = store.sidebarMode == .flagged
 
         let target: SidebarDrop.SessionDropTarget
@@ -263,14 +261,15 @@ extension WorkspaceSidebar.Coordinator {
             guard let workspace = store.folder(withID: rowID)?.workspace, store.canMoveSessions(sessionIDs, toFolder: rowID) else { return nil }
             target = .workspaceRow(id: workspace.id, sessionCount: workspace.sessions.count)
             if index != SidebarDrop.onItemIndex {
-                let visible = workspace.sessions.indices.filter { workspace.folder(of: workspace.sessions[$0])?.id == rowID }
+                let visible = merged != nil ? topLevelIndices(inWorkspace: workspace.id)
+                    : workspace.sessions.indices.filter { workspace.folder(of: workspace.sessions[$0])?.id == rowID }
                 childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: index)
                 highlight = index
             }
             dropParent = item as? SidebarNode
             folder = rowID
             leavesFolder = false
-        case .channel, .section:
+        case .channel:
             return nil
         case .session where index != SidebarDrop.onItemIndex:
             // a gap among a parent's companions takes only that parent's own companions
@@ -280,12 +279,10 @@ extension WorkspaceSidebar.Coordinator {
             childIndex = SidebarDrop.companionChildIndex(parentIndex: parent.index, slot: index)
             highlight = index
             dropParent = item as? SidebarNode
-        case .session where listsOpenSessions:
-            // several sessions have no place on one row: its order is its project's
-            return nil
         case .session:
             if !flaggedTree, store.session(withID: rowID)?.parentID == nil, let (folder, workspace) = store.folder(ofSession: rowID)
-                .flatMap({ store.folder(withID: $0.id) }), let row = workspace.sessions(inFolder: folder.id).firstIndex(where: { $0.id == rowID }) {
+                .flatMap({ store.folder(withID: $0.id) }), mergedFolder(of: workspace) == nil,
+                let row = workspace.sessions(inFolder: folder.id).firstIndex(where: { $0.id == rowID }) {
                 return resolveSessionMove(from: info, item: node(for: folder.id, kind: .folder), childIndex: row + 1)
             }
             guard let drop = store.sessionLocation(ofSession: rowID) else { return nil }
@@ -315,8 +312,7 @@ extension WorkspaceSidebar.Coordinator {
         return SessionMove(sessionIDs: sessionIDs, workspace: move.workspace,
                            dropChildIndex: highlight ?? move.dropChildIndex, destination: move.destination,
                            onFlaggedTreeRow: flaggedTree && rowKind == .session ? item as? SidebarNode : nil,
-                           dropParent: dropParent, leavesFolder: leavesFolder, folder: folder,
-                           openListGap: listsOpenSessions && item == nil ? proposed : nil)
+                           dropParent: dropParent, leavesFolder: leavesFolder, folder: folder)
     }
 
     private func joinsFolder(_ folder: UUID?, _ ids: [UUID]) -> Bool {
@@ -325,22 +321,15 @@ extension WorkspaceSidebar.Coordinator {
 
     /// dropRow names the row a drop targets: the proposed node, or the root for a gap among the outline's
     /// top-level rows inside the shown root block, whose container has no row of its own.
-    /// In the Open layout a workspace or folder row takes a session as a whole, since it lists none, and a gap belongs to
-    /// the project around it.
-    private func dropRow(item: Any?, childIndex index: Int, moving ids: [UUID]) -> (UUID, SidebarNode.Kind, Int)? {
-        if let node = item as? SidebarNode {
-            guard listsOpenSessions, node.kind == .workspace || node.kind == .folder else { return (node.id, node.kind, index) }
-            if let folder = mergedFolder(ofRow: node) { return (folder.id, .folder, SidebarDrop.onItemIndex) }
-            return (node.id, node.kind, SidebarDrop.onItemIndex)
-        }
-        guard !listsOpenSessions else { return openListGap(index, moving: ids) }
+    private func dropRow(item: Any?, childIndex index: Int) -> (UUID, SidebarNode.Kind)? {
+        if let node = item as? SidebarNode { return (node.id, node.kind) }
         guard let root = store.rootWorkspace, let outline = outlineView else { return nil }
         let rootRows = (0..<outline.numberOfChildren(ofItem: nil))
             .filter { (outline.child($0, ofItem: nil) as? SidebarNode)?.kind == .session }.count
         guard SidebarDrop.isRootGap(childIndex: index, rootRows: rootRows,
                                     rootShown: workspaceProjection.contains { $0.workspace.id == root.id })
         else { return nil }
-        return (root.id, .workspace, index)
+        return (root.id, .workspace)
     }
 
     // dropItem/dropChildIndex is what validateDrop sets and acceptDrop reads back, so both resolve the same move
@@ -398,7 +387,7 @@ extension WorkspaceSidebar.Coordinator {
     private func resolveCompanionPromotion(from info: NSDraggingInfo, item: Any?, childIndex index: Int) -> CompanionPromotionDrop? {
         let ids = draggedSessionIDs(from: info)
         guard nestsCompanions, ids.count == 1, let id = ids.first, store.session(withID: id)?.parentID != nil,
-              let (rowID, rowKind, index) = dropRow(item: item, childIndex: index, moving: ids), rowKind == .workspace else { return nil }
+              let (rowID, rowKind) = dropRow(item: item, childIndex: index), rowKind == .workspace else { return nil }
         let slot = index == SidebarDrop.onItemIndex ? nil : max(0, index - placeRows(inWorkspace: rowID))
         guard case .success = store.canPromoteCompanion(id, to: .workspace(rowID, slot: slot)) else { return nil }
         return CompanionPromotionDrop(companion: id, workspace: rowID, slot: slot)
@@ -416,10 +405,13 @@ extension WorkspaceSidebar.Coordinator {
 
     private func topLevelIndices(inWorkspace id: UUID) -> [Int] {
         guard let workspace = store.workspaces.first(where: { $0.id == id }) else { return [] }
-        return workspace.sessions.indices.filter { workspace.sessions[$0].parentID == nil && workspace.folder(of: workspace.sessions[$0]) == nil }
+        let listsAll = mergedFolder(of: workspace) != nil
+        return workspace.sessions.indices.filter {
+            workspace.sessions[$0].parentID == nil && (listsAll || workspace.folder(of: workspace.sessions[$0]) == nil)
+        }
     }
 
-    func placeRows(inWorkspace id: UUID) -> Int {
+    private func placeRows(inWorkspace id: UUID) -> Int {
         store.workspaces.first { $0.id == id }.map { placeIDs(of: $0).count } ?? 0
     }
 
@@ -471,8 +463,6 @@ extension WorkspaceSidebar.Coordinator {
             return store.workspace(forSession: node.id)?.id
         case .channel, .folder:
             return place(of: node)?.id
-        case .section:
-            return nil
         }
     }
 
@@ -501,10 +491,8 @@ extension WorkspaceSidebar.Coordinator {
         return (directories, exceedsLimit)
     }
 
-    private func scheduleSpringLoadedExpansion(of workspaceID: UUID, under item: Any?, in outlineView: NSOutlineView) {
-        // the project of a row in the Open list is elsewhere, so only a drag over the project itself opens it
-        let overProject = [.workspace, .folder].contains((item as? SidebarNode)?.kind)
-        guard rendersWorkspaceRows, !listsOpenSessions || overProject, let node = workspaceNode(forID: workspaceID) else {
+    private func scheduleSpringLoadedExpansion(of workspaceID: UUID, in outlineView: NSOutlineView) {
+        guard rendersWorkspaceRows, let node = workspaceNode(forID: workspaceID) else {
             cancelSpringLoadedExpansion()
             return
         }
@@ -636,7 +624,7 @@ extension WorkspaceSidebar.Coordinator {
     /// Nil in its own workspace, in the top level and where that folder is already.
     private func resolveFolderCopy(from info: NSDraggingInfo, item: Any?) -> (path: String, workspace: UUID)? {
         guard let id = draggedFolderID(from: info), let (folder, home) = store.folder(withID: id), let target = rowWorkspaceID(for: item),
-              target != home.id, !listsOpenSessions || (item as? SidebarNode)?.kind != .session, let workspace = store.namedWorkspaces.first(where: { $0.id == target }),
+              target != home.id, let workspace = store.namedWorkspaces.first(where: { $0.id == target }),
               !workspace.folders.contains(where: { $0.path == folder.path }) else { return nil }
         return (folder.path, target)
     }

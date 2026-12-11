@@ -5,13 +5,13 @@ import AppKit
 /// `_effectiveSemanticContext` and `_effectiveGlassMaterialContext` dependency on the outline per re-parent and never
 /// prunes it, so every full reload grows the outline by two entries per visible row, without bound.
 extension WorkspaceSidebar.Coordinator {
-    /// The child ids of every container row, keyed by its id, the outline root under nil. A workspace is always a
-    /// container, but for an empty one that draws no triangle; a session only while it holds companions, so a first or last companion changes the key set.
-    static func rowLayout(of roots: [SidebarNode], emptyWorkspacesExpand: Bool = true) -> [UUID?: [UUID]] {
+    /// The child ids of every container row, keyed by its id, the outline root under nil. A row is a container only while
+    /// it holds others, so a first or last child changes the key set.
+    static func rowLayout(of roots: [SidebarNode]) -> [UUID?: [UUID]] {
         var layout: [UUID?: [UUID]] = [nil: roots.map(\.id)]
         var pending = roots
         while let node = pending.popLast() {
-            guard (node.kind == .workspace && emptyWorkspacesExpand) || !node.children.isEmpty else { continue }
+            guard !node.children.isEmpty else { continue }
             layout[node.id] = node.children.map(\.id)
             pending += node.children
         }

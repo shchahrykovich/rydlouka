@@ -29,7 +29,7 @@ paths:
   `workspaceRowClickExpands`, whose mirror gates the sidebar row-click toggle only ([[sidebar]]).
   Default-off nil fields include attention button, Dock bounce, global config inheritance, close
   confirmation, auto-follow, attention-includes-active, attention-across-windows, hidden inactive sidebars,
-  and interface hiding.
+  folding inactive workspaces ([[sidebar]]), and interface hiding.
   `restoreMode` defaults to `none`; the legacy `restoreRunningCommand` boolean migrates to `rerun` or `none`.
 - `newSessionPlacement` (nil = `end`) applies only to New Session: `AppActions.newSession()` and the
   workspace row's New Session and "+", through `AppActions.resolvedNewSessionIndex`. It inserts after the
@@ -337,9 +337,6 @@ paths:
   metric it changes, and [[sidebar]] owns how a mounted outline applies them. Its picker sits under Sidebar font
   size in Appearance, which must not scroll.
   The control catalog carries it as `sidebar.density`.
-- `sidebarLayout` is a raw `SidebarLayout` (`open`|`nested`), nil for `open`, mirrored to `GhosttyApp.sidebarLayout`;
-  app-wide. A nil value reads `AGTERM_UITEST_SIDEBAR_LAYOUT` first, which both test schemes set to `nested`.
-  [[sidebar]] owns the layout. The control catalog carries it as `sidebar.layout`.
 - `terminalInputSource` is a macOS input source id, nil = off. `InputSourceLock` in `agtermCore` decides and
   `TerminalInputSource` is the only caller of Text Input Source selection: it selects the id while agterm
   is active and any of its windows is key, whatever holds first responder there (terminals, pages, palettes,

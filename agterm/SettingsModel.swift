@@ -66,7 +66,7 @@ final class SettingsModel {
         applyBaseFontSize()
         applyAgentStatusColors()
         applyAgentStatusShapes()
-        applyWorkspaceRowClickExpands()
+        applyWorkspaceFolding()
         applyAttentionButtonEnabled()
         applyStatusReset()
         applyBadgeReset()
@@ -220,6 +220,7 @@ final class SettingsModel {
     func setCursorBlink(_ value: Bool?) { settings.cursorBlink = value; persistAndApply() }
     // sidebar behavior, not a ghostty key; the Coordinator reads the mirror on the next click.
     func setWorkspaceRowClickExpands(_ value: Bool?) { settings.workspaceRowClickExpands = value; persistAndApply() }
+    func setFoldInactiveWorkspaces(_ value: Bool?) { settings.foldInactiveWorkspaces = value; persistAndApply() }
     func setInactivePaneMuteStrength(_ value: Int?) { settings.inactivePaneMuteStrength = value; persistAndApply() }
     func setSidebarBackgroundShift(_ value: Int?) { settings.sidebarBackgroundShift = value; persistAndApply() }
     func setSidebarFontSize(_ value: Double?) { settings.sidebarFontSize = value; persistAndApply() }
@@ -228,11 +229,6 @@ final class SettingsModel {
     func setSidebarDensity(_ density: SidebarDensity) {
         guard density != settings.effectiveSidebarDensity else { return }
         settings.sidebarDensity = density == .standard ? nil : density.rawValue
-        persistAndApply()
-    }
-    func setSidebarLayout(_ layout: SidebarLayout) {
-        guard layout != sidebarLayout else { return }
-        settings.sidebarLayout = layout.rawValue
         persistAndApply()
     }
     func setInterfaceFontSize(_ value: Double?) { settings.interfaceFontSize = value; persistAndApply() }
@@ -833,7 +829,7 @@ final class SettingsModel {
         applyBaseFontSize()
         applyAgentStatusColors()
         applyAgentStatusShapes()
-        applyWorkspaceRowClickExpands()
+        applyWorkspaceFolding()
         applyAttentionButtonEnabled()
         applyStatusReset()
         applyBadgeReset()
@@ -872,8 +868,9 @@ final class SettingsModel {
         GhosttyApp.shared.setNotificationBadgeEnabled(settings.notificationBadgeEnabled ?? true)
     }
 
-    private func applyWorkspaceRowClickExpands() {
+    private func applyWorkspaceFolding() {
         GhosttyApp.shared.setWorkspaceRowClickExpands(settings.workspaceRowClickExpands ?? true)
+        GhosttyApp.shared.setFoldsInactiveWorkspaces(settings.foldInactiveWorkspaces ?? false)
     }
 
     private func applyAttentionButtonEnabled() {
@@ -940,7 +937,6 @@ final class SettingsModel {
     private func applySidebarFontSize() {
         GhosttyApp.shared.setSidebarFontSize(settings.effectiveSidebarFontSize)
         GhosttyApp.shared.setSidebarDensity(settings.effectiveSidebarDensity)
-        GhosttyApp.shared.setSidebarLayout(sidebarLayout)
     }
 
     private func applyInterfaceFontSize() {

@@ -47,7 +47,7 @@ final class SidebarStatusBlinkTests: XCTestCase {
         let session = try XCTUnwrap(store.activeSession)
         buildSidebar(for: store)
 
-        session.agentIndicator = AgentIndicator(status: .active, blink: true)
+        session.agentIndicator = AgentIndicator(status: .blocked, blink: true)
         coordinator.reconcile()
         let (firstCell, firstBlink) = try renderedStatus(forSession: session.id)
         let built = builds.count

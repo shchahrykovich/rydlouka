@@ -492,11 +492,10 @@ command &quot;Session here&quot; ctrl+a&gt;n agtermctl session new --cwd &quot;$
 <p>A <strong>session</strong> is one running shell with a name, a working directory and its own scrollback: the unit you work in, and a row in the sidebar. A <strong>workspace</strong> is a named group of sessions for one project or context. A session can move between workspaces while it runs, keeping its shell and scrollback. A session can also sit outside any workspace, among the window's <a href="#workspaces-top-level">top-level sessions</a>.</p>
 <h3 id="workspaces-sidebar">The sidebar</h3>
 <ul>
-<li><strong>Open</strong> at the top lists every session of the window: its name, and under it the workspace and folder it belongs to. The order is the order of the workspaces; it never changes by itself. A session that needs you says <strong>waits for you</strong> there, and one that is done says <strong>finished</strong>.</li>
-<li><strong>Projects</strong> below lists the workspaces with their channels and folders. A workspace with one folder of the same name and no channels is one row: a click shows the folder, and a new session starts in it.</li>
-<li>A session shows its own icon, or else the icon of its workspace.</li>
-<li>Drag a session up or down among the sessions of its own workspace and folder, or onto a workspace or a folder to move it there.</li>
-<li><strong>Settings ▸ General ▸ Sessions in the sidebar</strong> set to <strong>Under their workspace</strong> makes one tree instead: the top-level sessions first, then the workspaces, each holding its sessions. A workspace row has a grid icon there, a session row an outlined terminal.</li>
+<li>The sidebar is a two-level tree: the top-level sessions first, with no row above them, then the workspaces, each holding sessions. A workspace row has a grid icon, a session row an outlined terminal.</li>
+<li>A workspace with one folder of the same name and no channels is one row with its sessions under it: a click shows the folder, and a new session starts in it. The disclosure triangle or the icon folds it.</li>
+<li>Brightness says what is in use. A workspace with open sessions, a session that waits for you and anything unread are at full strength; workspaces without sessions, channels and folders are dimmer.</li>
+<li>The status icon is a still ring while an agent works, an exclamation mark when it waits for you, and a filled circle when it is done. A shape you choose in Settings or with <code>--shape</code> replaces it. A folded workspace shows the status of the session in it that needs you most.</li>
 <li>An unnamed terminal session uses the focused pane's terminal title when it has one, or else the last folder of its working directory. In a local window, a split reopens with focus on its left or top pane. Renaming pins a name of your own; clearing it restores automatic naming. Rename inline by double-clicking a row's name.</li>
 <li>The four icons at the bottom of the sidebar add a workspace, add a session, and toggle the workspace filter and the flagged view.</li>
 <li>A click on a workspace's icon folds it at once.</li>
@@ -1303,8 +1302,8 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
 <li>Mouse scroll speed and right-click to paste.</li>
 <li><strong>Open links in</strong>: the browser, or a session overlay at full size, 95%, 75% or 50%, for a ⌘-clicked web link (see <a href="#links">links</a>).</li>
 <li>Whether clicking a workspace row folds and unfolds it (on by default). The disclosure triangle, the row's icon and the row's right-click Collapse/Expand Workspace always do.</li>
+<li>Whether an inactive workspace collapses by itself (off by default). It is one with no sessions and nothing unread that you have not used for 5 minutes. The workspace of the folder or channel on screen stays open, and nothing folds while the pointer is over the sidebar.</li>
 <li><strong>Flagged view layout</strong> for every window: a flat list with or without each row's workspace name, or a workspace tree. The tree shares each workspace's fold state with the ordinary tree.</li>
-<li><strong>Sessions in the sidebar</strong> for every window: on top, in one list, or under their workspace (see <a href="#workspaces-sidebar">the sidebar</a>).</li>
 <li><strong>Quick terminal size</strong>: the quick terminal's share of the screen (<a href="#terminals-quick">Quick terminal</a>).</li>
 <li>Where a new session opens: your home directory (default), the current session's directory, or a folder you pick; and whether New Session adds it at the end of the workspace or right after the current session.</li>
 <li><strong>Restore mode</strong>: fresh shells, re-run commands, or Live sessions (<a href="#restore">Restore &amp; persistence</a>).</li>
@@ -2493,7 +2492,7 @@ agtermctl session status idle --target &quot;$AGTERM_SESSION_ID&quot;       # cl
 </tr>
 <tr>
 <td><code>--blink</code></td>
-<td>adds an attention pulse. macOS Reduce Motion stops the repeating sidebar and dashboard animation and keeps the status; the pulse returns when Reduce Motion is off</td>
+<td>adds an attention pulse; in the sidebar, <code>active</code> stays still. macOS Reduce Motion stops the repeating sidebar and dashboard animation and keeps the status; the pulse returns when Reduce Motion is off</td>
 </tr>
 <tr>
 <td><code>--sound NAME</code></td>
@@ -2846,7 +2845,7 @@ timeout = 5</code></pre>
 <li>Start a message with <code>@</code> and a folder to give that folder a task: <code>@site add a page about prices</code>. Rydlouka stays silent then, and the folder's agent answers. A message can name several folders. Name an <a href="#automations">automation</a> the same way to ask about that job or to change it; when a folder of the workspace has the same name, the folder gets the message. A message with <code>@rydlouka</code> goes to her alone, also when it names folders: she passes the work on. While you type a name, a list shows who has that part in the name: the arrow keys choose, Return or Tab takes one, Esc closes the list. In a workspace without folders the list offers <strong>Add Folder…</strong>.</li>
 <li>Return sends, Shift-Return starts a new line. While Rydlouka works, the chat shows that she is typing and what she does. <strong>Stop</strong> ends an answer that takes too long.</li>
 <li>Markdown in the messages of Rydlouka, agents, jobs and scripts is drawn: headings, lists, tables, quotes, code and links. Your own messages stay as you typed them.</li>
-<li>A channel with unread messages is bold and shows their number. Right-click a channel to rename or delete it; deleting also removes its messages.</li>
+<li>A channel with unread messages is bold and shows their number. The row of its workspace counts them too, folded or not. That number is blue for messages alone, and red when it includes notifications of sessions. Right-click a channel to rename or delete it; deleting also removes its messages.</li>
 </ul>
 <p><strong># general</strong> at the top of the <a href="#sidebar-menu">sidebar menu</a> is the common chat. It belongs to no workspace, and Rydlouka sees all of them there.</p>
 <h3 id="chats-folders">Folders</h3>

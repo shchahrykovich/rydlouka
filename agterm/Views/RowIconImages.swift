@@ -22,8 +22,9 @@ final class RowIconImages {
         guard let data = store.data(named: name), let image = NSImage(data: data) else { return nil }
         image.isTemplate = false
         image.size = NSSize(width: 16, height: 16)
-        cache[name] = image
-        return image
+        let quiet = image.muted(saturation: 0.7)
+        cache[name] = quiet
+        return quiet
     }
 
     /// shown is the image a row with `icon` shows for its state and theme: its name when the picture is here, nil

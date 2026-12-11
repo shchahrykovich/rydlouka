@@ -22,7 +22,7 @@ extension AppStore {
                             dashboardFontMode: () -> String? = { nil }, app: AppIdentity? = nil,
                             liveReset: ControlLiveResetReadback? = nil, indexUnsaved: Bool = false,
                             flaggedLayout: FlaggedViewLayout? = nil, htmlZoom: Double? = nil,
-                            linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil, sidebarLayout: SidebarLayout? = nil,
+                            linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil,
                             routes: [String: [String]] = [:]) -> ControlTree {
         let activeID = selectedSessionID
         // `currentWorkspaceID`, not the selected session's owner: an EMPTY destination selects nothing, so
@@ -164,7 +164,7 @@ extension AppStore {
                            pickPending: pickPending(), askPending: askPending(), app: app, liveReset: liveReset,
                            indexUnsaved: indexUnsaved ? true : nil, snapshotUnsaved: snapshotUnsaved ? true : nil,
                            linkOpenMode: linkOpenMode?.rawValue,
-                           sidebarDensity: sidebarDensity?.rawValue, sidebarLayout: sidebarLayout?.rawValue,
+                           sidebarDensity: sidebarDensity?.rawValue,
                            canGoBack: headless ? nil : canNavigateHistory(.back),
                            canGoForward: headless ? nil : canNavigateHistory(.forward))
         tree.windowView = headless ? nil : windowView.rawValue

@@ -76,7 +76,7 @@ public enum HeadlessCommandPolicy {
     static let physicalWindowCommands: Set<Command> = [
         .windowNew, .windowSelect, .windowGo, .windowClose, .windowRename, .windowDelete, .windowResize,
         .windowMove, .windowZoom, .windowFullscreen, .windowMinimize, .windowRemoteOpen,
-        .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarLayout, .sidebarExpand, .sidebarCollapse,
+        .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarExpand, .sidebarCollapse,
         .sidebarWidth, .windowView, .fontInc, .fontDec, .fontReset, .quick, .quickType, .quickText, .dashboard,
         .surfaceZoom, .themeSet, .themeList, .keymapReload, .keymapList, .keymapRun,
         .configReload, .browserClear, .browserLinks,

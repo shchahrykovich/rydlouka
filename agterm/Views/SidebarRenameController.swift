@@ -66,7 +66,7 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
     /// from double-click. A request for another row commits the open edit first, since its end-editing would
     /// otherwise clear the new edit's state; a repeat for the row being edited keeps that edit.
     func beginEditing(node: SidebarNode) {
-        guard node.kind != .folder, node.kind != .section, !committing, !isTrackingMouse, let outline = outlineView else { return }
+        guard node.kind != .folder, !committing, !isTrackingMouse, let outline = outlineView else { return }
         if let editingNode {
             guard editingNode.id != node.id else { return }
             outline.window?.makeFirstResponder(nil)
@@ -78,7 +78,7 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
         renameOriginalValue = field.stringValue
         // the flagged view shows a decorated `name : workspace` label; seed the field with the bare session
         // name so an edit never bakes the ` : workspace` tail into the custom name. no-op in tree mode.
-        if node.kind == .session, store.sidebarMode == .flagged, let session = store.session(withID: node.id) {
+        if node.kind == .session, let session = store.session(withID: node.id) {
             field.stringValue = session.displayName
         }
         field.isEditable = true
@@ -151,7 +151,7 @@ final class SidebarRenameController: NSObject, NSTextFieldDelegate {
             store.renameWorkspace(node.id, to: newValue)
         case .channel:
             onChannelNamed?(node, newValue)
-        case .folder, .section:
+        case .folder:
             break
         }
     }

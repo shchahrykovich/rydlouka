@@ -4,7 +4,7 @@ import RouterServer
 import SwiftUI
 
 enum RouterColor {
-    static let attention = Color(red: 0.94, green: 0.63, blue: 0.29)
+    static let attention = Color(nsColor: MarkColor.waiting)
     static let online = Color(red: 0.33, green: 0.75, blue: 0.37)
     static let path = Color(red: 0.36, green: 0.61, blue: 0.94)
 }

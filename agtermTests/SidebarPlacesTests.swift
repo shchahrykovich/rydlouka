@@ -124,6 +124,26 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(store.shownFolderID.flatMap { store.folder(withID: $0)?.folder.path }, news)
     }
 
+    func testTheHoverButtonsStayOnlyOnTheRowUnderThePointer() throws {
+        let other = store.addWorkspace(name: "other").id
+        buildSidebar()
+        func enter(_ cell: SidebarCellView) throws {
+            cell.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+                                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                                         trackingNumber: 0, userData: nil)))
+        }
+        let first = try cell(work), second = try cell(other)
+        first.updateTrackingAreas()
+        try enter(first)
+        XCTAssertEqual(first.addButton?.isHidden, false)
+        let area = first.trackingAreas
+        first.updateTrackingAreas()
+        XCTAssertEqual(first.trackingAreas, area, "a new area forgets that the pointer is inside and reports no exit")
+        try enter(second)
+        XCTAssertEqual(first.addButton?.isHidden, true)
+        XCTAssertEqual(second.addButton?.isHidden, false)
+    }
+
     func testAFolderShowsItsFullPathOnHoverAlsoWhenItsNameIsCut() throws {
         let long = stateDir.appendingPathComponent(String(repeating: "long", count: 30))
         try FileManager.default.createDirectory(at: long, withIntermediateDirectories: true)
@@ -144,6 +164,145 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertTrue(coordinator.foldedAttention(forFolder: docs.id).isEmpty)
         outline.collapseItem(try node(docs.id))
         XCTAssertEqual(coordinator.foldedAttention(forFolder: docs.id).map(\.indicator.status), [.blocked])
+    }
+
+    func testAFoldedWorkspaceShowsTheUnreadMessagesOfItsChannels() throws {
+        let number = try channel(), loose = try session()
+        buildSidebar()
+        outline.collapseItem(try node(work))
+        try chats.post("Done", to: number, author: .assistant, name: "Rydlouka")
+        coordinator.reconcile()
+        XCTAssertEqual(try badge(work).count, 1)
+        XCTAssertEqual(try badge(work).color, MarkColor.messages)
+        XCTAssertFalse(try badge(work).isHidden)
+
+        loose.unseenCount = 2
+        coordinator.reconcile()
+        XCTAssertEqual(try badge(work).count, 3)
+        XCTAssertEqual(try badge(work).color, MarkColor.notifications)
+
+        loose.unseenCount = 0
+        try chats.open(number)
+        coordinator.reconcile()
+        XCTAssertTrue(try badge(work).isHidden)
+    }
+
+    func testAProjectWithOneFolderOfItsNameIsOneRowWithTheSessionsInIt() throws {
+        let (site, folder) = try project("site")
+        buildSidebar()
+        XCTAssertFalse(outline.isExpandable(try node(site)))
+        XCTAssertFalse(try XCTUnwrap(coordinator.menu(forRow: try row(site))).items.contains { $0.title == "Collapse Workspace" })
+        coordinator.openPlace(try node(site))
+        XCTAssertEqual(store.shownFolderID, folder.id)
+        coordinator.syncSelection()
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(site)])
+
+        let menu = try XCTUnwrap(coordinator.menu(forRow: try row(site)))
+        XCTAssertTrue(Set(["Reveal in Finder", "Remove Folder"]).isSubset(of: menu.items.map(\.title)))
+        let new = try XCTUnwrap(menu.items.first { $0.title == "New Session" })
+        coordinator.perform(new.action, with: new)
+        coordinator.reconcile()
+        coordinator.syncSelection()
+        let inside = try XCTUnwrap(store.selectedSessionID)
+        XCTAssertEqual(store.folder(ofSession: inside)?.id, folder.id)
+        XCTAssertEqual(try node(site).children.map(\.id), [inside])
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(inside)])
+
+        _ = try chats.create(nil, in: site)
+        coordinator.reconcile()
+        XCTAssertEqual(try node(site).children.map(\.kind), [.channel, .folder], "a channel needs the folder's own row")
+    }
+
+    func testAProjectThatStandsForItsFolderTakesSessionsIntoIt() throws {
+        let (site, folder) = try project("site")
+        let first = try XCTUnwrap(store.addSession(toWorkspace: site, cwd: "/tmp", select: false, folderID: folder.id))
+        let second = try session(), third = try session()
+        buildSidebar()
+        XCTAssertTrue(try drop(second.id, onto: site))
+        XCTAssertEqual(sessions(in: folder), [first.id, second.id])
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(third.id, onto: site, childIndex: 1))
+        XCTAssertEqual(sessions(in: folder), [first.id, third.id, second.id])
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(second.id, onto: site, childIndex: 1))
+        XCTAssertEqual(sessions(in: folder), [first.id, second.id, third.id])
+    }
+
+    func testAFoldedWorkspaceShowsThatASessionInItWaits() throws {
+        let inside = try session(in: docs), other = try session()
+        store.setAgentIndicator(AgentIndicator(status: .active), forSession: other.id)
+        buildSidebar()
+        XCTAssertEqual(try cell(work).statusIcon.status, .idle)
+        outline.collapseItem(try node(work))
+        XCTAssertEqual(try cell(work).statusIcon.status, .active)
+        store.setAgentIndicator(AgentIndicator(status: .blocked), forSession: inside.id)
+        coordinator.reconcile()
+        XCTAssertEqual(try cell(work).statusIcon.status, .blocked)
+        outline.expandItem(try node(work))
+        XCTAssertEqual(try cell(work).statusIcon.status, .idle)
+    }
+
+    func testAProjectWithSessionsIsAsBrightAsTheTheme() throws {
+        buildSidebar()
+        func strength(_ id: UUID) throws -> CGFloat { try XCTUnwrap(try cell(id).textField?.textColor).alphaComponent }
+        XCTAssertLessThan(try strength(work), 1)
+        let inside = try session(in: docs)
+        coordinator.reconcile()
+        XCTAssertEqual(try strength(work), 1)
+        XCTAssertLessThan(try strength(docs.id), 1)
+        outline.collapseItem(try node(work))
+        XCTAssertEqual(try strength(work), 1)
+        outline.expandItem(try node(work))
+        outline.expandItem(try node(docs.id))
+        XCTAssertLessThan(try strength(inside.id), 1)
+        store.setAgentIndicator(AgentIndicator(status: .blocked), forSession: inside.id)
+        coordinator.reconcile()
+        XCTAssertEqual(try strength(inside.id), 1)
+        _ = store.closeSession(inside.id)
+        coordinator.reconcile()
+        XCTAssertLessThan(try strength(work), 1)
+    }
+
+    func testAnOpenProjectWithoutSessionsFoldsAfterFiveQuietMinutes() throws {
+        let withSession = store.addWorkspace(name: "busy").id, unread = store.addWorkspace(name: "unread").id
+        let shown = store.addWorkspace(name: "shown").id
+        for id in [withSession, unread, shown] { _ = try store.addFolder(docs.path, toWorkspace: id).get() }
+        _ = store.addSession(toWorkspace: withSession, cwd: "/tmp")
+        let number = try chats.create(nil, in: unread).number
+        try chats.post("Done", to: number, author: .assistant, name: "Rydlouka")
+        let folder = try XCTUnwrap(store.workspaces.first { $0.id == shown }?.folders.first)
+        store.showFolder(folder.id)
+        buildSidebar()
+        var pointerOver = false
+        coordinator.pointerIsOverSidebar = { pointerOver }
+        func open(_ id: UUID) throws -> Bool { outline.isItemExpanded(try node(id)) }
+        let start = Date()
+        func minutes(_ count: Double) { coordinator.foldInactiveWorkspaces(now: start.addingTimeInterval(count * 60)) }
+
+        minutes(0)
+        minutes(4.9)
+        XCTAssertTrue(try open(work))
+        pointerOver = true
+        minutes(5)
+        XCTAssertTrue(try open(work), "nothing moves under the pointer")
+        pointerOver = false
+        minutes(5)
+        XCTAssertFalse(try open(work))
+        XCTAssertEqual(store.workspaces.first { $0.id == work }?.isExpanded, false)
+        for id in [withSession, unread, shown] { XCTAssertTrue(try open(id)) }
+
+        outline.expandItem(try node(work))
+        minutes(6)
+        XCTAssertTrue(try open(work), "opening it starts the time again")
+        store.showFolder(docs.id)
+        minutes(10)
+        XCTAssertTrue(try open(work))
+        store.setWindowView(.terminal)
+        minutes(11)
+        minutes(15.9)
+        XCTAssertTrue(try open(work), "a visit starts the time again")
+        minutes(16)
+        XCTAssertFalse(try open(work))
     }
 
     func testDropsMoveASessionInsideItsFolderAndOutOfIt() throws {
@@ -306,6 +465,17 @@ final class SidebarPlacesTests: ChatTestCase {
         return coordinator.outlineView(outline, acceptDrop: info, item: outline.dropItem, childIndex: outline.dropChildIndex)
     }
 
+    private func cell(_ id: UUID) throws -> SidebarCellView {
+        try XCTUnwrap(outline.view(atColumn: 0, row: try row(id), makeIfNecessary: true) as? SidebarCellView)
+    }
+
+    private func project(_ name: String) throws -> (UUID, WorkspaceFolder) {
+        let url = stateDir.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let workspace = store.addWorkspace(name: name).id
+        return (workspace, try store.addFolder(url.path, toWorkspace: workspace).get())
+    }
+
     private func session(in folder: WorkspaceFolder? = nil) throws -> Session {
         try XCTUnwrap(store.addSession(toWorkspace: work, cwd: "/tmp", select: false, folderID: folder?.id))
     }
@@ -323,6 +493,10 @@ final class SidebarPlacesTests: ChatTestCase {
         guard coordinator.outlineView(outline, validateDrop: info, proposedItem: try node(target), proposedChildIndex: childIndex) == .move
         else { return false }
         return coordinator.outlineView(outline, acceptDrop: info, item: outline.dropItem, childIndex: outline.dropChildIndex)
+    }
+
+    private func badge(_ id: UUID) throws -> BadgeView {
+        try XCTUnwrap(outline.view(atColumn: 0, row: try row(id), makeIfNecessary: true) as? SidebarCellView).badge
     }
 
     private func node(_ id: UUID) throws -> SidebarNode { try XCTUnwrap(outline.item(atRow: try row(id)) as? SidebarNode) }

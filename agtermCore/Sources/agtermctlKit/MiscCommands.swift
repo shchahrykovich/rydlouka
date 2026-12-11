@@ -739,7 +739,7 @@ struct ModalCommandRunner {
 struct Sidebar: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Sidebar visibility and view mode.",
-        subcommands: [Visibility.self, Mode.self, FlaggedLayout.self, Layout.self, Density.self, Expand.self, Collapse.self, Width.self],
+        subcommands: [Visibility.self, Mode.self, FlaggedLayout.self, Density.self, Expand.self, Collapse.self, Width.self],
         defaultSubcommand: Visibility.self
     )
 
@@ -787,24 +787,6 @@ struct Sidebar: ParsableCommand {
 
         func makeRequest() throws -> ControlRequest {
             ControlRequest(cmd: .sidebarFlaggedLayout, args: ControlArgs(mode: layout))
-        }
-    }
-
-    /// Sets where every window's ordinary sidebar lists sessions; app-wide, so no `--window`.
-    struct Layout: RequestCommand {
-        static let configuration = CommandConfiguration(
-            commandName: "layout", abstract: "Where the sidebar lists sessions (open|nested|toggle).")
-        @Argument(help: "Layout: open (one list on top), nested (under their workspace), or toggle (default).") var layout: String = "toggle"
-        @OptionGroup var options: BasicOptions
-
-        func validate() throws {
-            guard ControlSidebarLayoutMode.parse(layout) != nil else {
-                throw ValidationError("layout must be open, nested, or toggle")
-            }
-        }
-
-        func makeRequest() throws -> ControlRequest {
-            ControlRequest(cmd: .sidebarLayout, args: ControlArgs(mode: layout))
         }
     }
 

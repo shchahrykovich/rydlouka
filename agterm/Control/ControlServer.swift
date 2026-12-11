@@ -817,7 +817,7 @@ final class ControlServer {
                 .sessionIcon, .workspaceIcon, .iconGet, .sessionRestore, .notify,
                 .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear, .browserLinks,
                 .configReload, .themeSet, .themeList,
-                .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarLayout, .sidebarExpand, .sidebarCollapse,
+                .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarExpand, .sidebarCollapse,
                 .sidebarWidth, .windowView, .sessionType, .sessionCopy,
                 .sessionPaste, .sessionPasteText, .sessionSelectAll,
                 .sessionSearch, .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize,
@@ -938,7 +938,7 @@ final class ControlServer {
             flaggedLayout: GhosttyApp.shared.flaggedViewLayout,
             htmlZoom: HtmlOverlayRegistry.shared.zoom,
             linkOpenMode: settingsModel.settings.effectiveLinkOpenMode,
-            sidebarDensity: GhosttyApp.shared.sidebarDensity, sidebarLayout: GhosttyApp.shared.sidebarLayout, routes: actions.router?.sessionAddresses ?? [:]
+            sidebarDensity: GhosttyApp.shared.sidebarDensity, routes: actions.router?.sessionAddresses ?? [:]
         )
         tree.remote = windowID.flatMap(library.remoteNode(for:))
         tree.catalogViewers = windowID.flatMap(originViewers)

@@ -14,16 +14,21 @@ extension WorkspaceSidebar.Coordinator {
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
         // a click on the already-selected session changes no selection, so it returns from a menu view here
         if node.kind == .session { store.setWindowView(.terminal) }
-        if node.kind == .channel || node.kind == .folder || mergedFolder(ofRow: node) != nil {
+        if node.kind == .channel || node.kind == .folder {
             guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
             return openPlace(node)
         }
         guard node.kind == .workspace else { return }
-        if clickHitsWorkspaceIcon(sender, row: row) {
+        let opens = mergedFolder(ofRow: node) != nil
+        if clickHitsWorkspaceIcon(sender, row: row), !opens || sender.isExpandable(node) {
             pendingRowToggle?.cancel()
             pendingRowToggle = nil
             toggleExpansion(of: node, in: sender)
             return
+        }
+        if opens {
+            guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
+            return openPlace(node)
         }
         guard GhosttyApp.shared.workspaceRowClickExpands else { return }
         if let event = NSApp.currentEvent, clickHitsControl(event, in: sender, row: row) { return }
@@ -79,7 +84,7 @@ extension WorkspaceSidebar.Coordinator {
 
     /// Builds the per-row context menu, resolving the clicked row lazily so one menu serves every row.
     func menu(forRow row: Int) -> NSMenu? {
-        guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode, node.kind != .section else { return nil }
+        guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return nil }
         if node.kind == .channel || node.kind == .folder { return placeMenu(for: node) }
         let menu = NSMenu()
         // explicit enabled state (a remote window's server-blocked items), not responder-chain auto-enabling.
@@ -126,7 +131,7 @@ extension WorkspaceSidebar.Coordinator {
         }
 
         switch node.kind {
-        case .channel, .folder, .section:
+        case .channel, .folder:
             break
         case .session:
             // "Duplicate Session" opens a fresh shell in this session's directory, right after it.
@@ -343,12 +348,11 @@ extension WorkspaceSidebar.Coordinator {
     /// pasteboard.
     @objc func menuCopyName(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
-        let name: String? = switch node.kind {
+        let name = switch node.kind {
         case .session: store.session(withID: node.id)?.displayName
         case .workspace: store.workspaceName(node.id)
         case .channel: actions.chats?.channel(withID: node.id)?.name
         case .folder: store.folder(withID: node.id)?.folder.name
-        case .section: nil
         }
         // a row gone between the right-click and the choice, or a blank workspace name: leave the
         // pasteboard as the user had it rather than clearing it to write nothing.

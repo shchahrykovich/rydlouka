@@ -385,7 +385,7 @@ omitted by an agterm-server host), `linkOpenMode` (`browser`, `overlay`, `overla
 `sidebarFlaggedLayout` (`flat`, `plain` or `tree` — how the flagged view is arranged, the read side
 of `sidebar flagged-layout`; app-wide, so every window reports the same value, under the ordinary tree
 too), `sidebarDensity` (`default` or `compact` — the sidebar row spacing, the read side of `sidebar density`;
-app-wide), `sidebarLayout` (`open` or `nested` — where the ordinary sidebar lists sessions, the read side of `sidebar layout`; app-wide), `flaggedOrder` (the window's flagged session ids in the flat list's saved order, the read side of
+app-wide), `flaggedOrder` (the window's flagged session ids in the flat list's saved order, the read side of
 `session flag move`; omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in points, the read side of
 `sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder` or `chat` — what the
 window's terminal area shows, the read side of `window view`, `folder show` and `chat show`), `shownFolder` and `shownChat` (the id of
@@ -946,7 +946,7 @@ error keeps those names for compatibility.
   set the sidebar agent-status glyph. Every APPLIED write stamps the session node's
   `statusChangedAt`, including idle and one that re-pushes the same status, so a poller can read the last
   set time without keeping state of its own; a call another pane's status keeps off the row
-  leaves the stamp alone. `--blink` requests an attention pulse; macOS Reduce Motion
+  leaves the stamp alone. `--blink` requests an attention pulse (an `active` glyph in the sidebar stays still); macOS Reduce Motion
   suppresses the repeating sidebar and dashboard animation while keeping the status visible, and the
   pulse resumes when Reduce Motion is disabled. `--auto-reset` clears it back to idle once the session
   is visited (use for a one-shot completion flash). `--if-idle` applies the status only while the
@@ -2162,12 +2162,6 @@ and their indent; `default` restores the standard spacing. `toggle` is the defau
 error. APP-WIDE, the same setting as Settings ▸ Appearance ▸ Sidebar density: no `--window`, no open window
 needed, and every window's sidebar follows at once. Returns the resulting density in `result.text`; read back
 as the tree's top-level `sidebarDensity`.
-
-`agtermctl sidebar layout [open|nested|toggle]` — pick where the ordinary sidebar lists sessions. `open` lists
-every session of the window on top, above the workspaces; `nested` puts each one under its workspace. `toggle`
-is the default; an unknown layout is an error. APP-WIDE, the same setting as Settings ▸ General ▸ Sessions in
-the sidebar: no `--window`, no open window needed. Returns the resulting layout in `result.text`; read back as
-the tree's top-level `sidebarLayout`. The tree's own shape is the same in both: sessions stay in their workspaces.
 
 `agtermctl sidebar expand [--window W]` — expand every workspace row in a window's sidebar tree.
 Defaults to the frontmost window; `--window` (id / prefix / `active`) targets any OPEN window, so a

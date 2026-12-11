@@ -123,6 +123,11 @@ private struct GeneralSettingsView: View {
                     Text("Click a workspace row to expand or collapse").help("Off leaves folding to the triangle, the row's icon and its right-click menu")
                 }
                 .accessibilityIdentifier("settings-workspace-row-click-expands")
+                Toggle(isOn: foldInactiveWorkspaces) {
+                    Text("Collapse inactive workspaces after 5 minutes")
+                        .help("An open workspace with no sessions and nothing unread folds when you have not used it for 5 minutes")
+                }
+                .accessibilityIdentifier("settings-fold-inactive-workspaces")
             }
 
             Section("Sessions") {
@@ -191,13 +196,6 @@ private struct GeneralSettingsView: View {
                         .help("Keep a closed session or workspace a few seconds so ⌘Z brings it back. Off closes at once, still listed in Open Recent")
                 }
                 .accessibilityIdentifier("settings-close-grace-undo")
-                Picker(selection: Binding(get: { model.sidebarLayout }, set: { model.setSidebarLayout($0) })) {
-                    Text("On top, in one list").tag(SidebarLayout.open)
-                    Text("Under their workspace").tag(SidebarLayout.nested)
-                } label: {
-                    Text("Sessions in the sidebar").help("List every open session on top with the workspaces under them, or keep each session under its workspace")
-                }
-                .accessibilityIdentifier("settings-sidebar-layout")
                 Picker(selection: flaggedViewLayout) {
                     Text("Flat list").tag(FlaggedViewLayout.flat)
                     Text("Flat list, names only").tag(FlaggedViewLayout.plain)
@@ -283,6 +281,10 @@ private struct GeneralSettingsView: View {
     private var workspaceRowClickExpands: Binding<Bool> {
         Binding(get: { model.settings.workspaceRowClickExpands ?? true },
                 set: { model.setWorkspaceRowClickExpands($0 ? nil : false) })
+    }
+
+    private var foldInactiveWorkspaces: Binding<Bool> {
+        Binding(get: { model.settings.foldInactiveWorkspaces ?? false }, set: { model.setFoldInactiveWorkspaces($0 ? true : nil) })
     }
 
     /// Default 3. The config emits 3 either way, so the default speed is effective regardless.
@@ -661,8 +663,8 @@ private struct AgentStatusSettingsView: View {
     private static func defaultColor(for status: AgentStatus) -> NSColor {
         switch status {
         case .active: return GhosttyApp.defaultActiveStatusColor
-        case .blocked: return .systemOrange
-        case .completed: return .systemGreen
+        case .blocked: return MarkColor.waiting
+        case .completed: return MarkColor.done
         case .idle: return .clear
         }
     }

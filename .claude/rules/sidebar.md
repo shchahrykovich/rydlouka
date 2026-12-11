@@ -38,21 +38,22 @@ paths:
   how the Tint submenu's swatches vanished. Any menu item whose image carries meaning sets `.visible`, by key
   (`setValue(1, forKey: "preferredImageVisibility")`) while CI builds with the macOS 26 SDK, which lacks the property.
 
-## The Open layout
+## Brightness and merged projects
 
-- `SidebarLayout.open`, the default, is two blocks under `.section` headers: every session of `workspaceProjection`, then the
-  named workspaces with only their channels and folders. `WorkspaceSidebar+OpenLayout.swift` owns it, and `listsOpenSessions` is
-  the one predicate: the ordinary tree under `open`. The flagged view never uses it. `nested` is the tree the rest of this file
-  describes, and both test schemes pin it, so a test of the Open layout sets the mirror itself (`SidebarOpenLayoutTests`).
-- The order in Open is the store's order. Status, unread and recency never move a session.
-- A workspace with one folder of the same name and no channels is one row (`mergedFolder`): a click opens the folder, and "+" and
-  New Session start in it.
-- An Open row always has the info line: `OpenSessionRow.place`, then the state words, then routes and the session's own info. With
-  the workspace's image on it, the line also carries the flag, cloud and split symbols the image replaced.
-- A session gap takes a session only among those of its own workspace and folder (`openListGap`), since anywhere else the order on
-  screen could not follow the drop. A workspace or folder row takes it as a whole.
-- Brightness says state: workspace text 0.6, session 0.88, waiting or unread 1. `TextDimming` raises an opacity that would leave
-  the text under 4.5:1 on the theme's background.
+- `WorkspaceSidebar+Emphasis.swift` owns both, for the ordinary tree only; the flagged view keeps full strength.
+- Sessions always stay under their workspaces. A separate list of open sessions above them shipped in 1.5.0 and was removed.
+- Brightness says state: a workspace with sessions, and anything waiting or unread, 1; session 0.88; every other workspace,
+  channel and folder 0.6. `TextDimming` raises an
+  opacity that would leave the text under 4.5:1 on the theme's background.
+- A workspace with one folder of the same name and no channels is one row (`mergedFolder`) that lists all its sessions: a click
+  opens the folder whatever the row-click setting, the icon folds it, and "+", New Session and a session drop go into the folder.
+- A workspace row draws a triangle only while it has children.
+- A folded workspace shows the status of its most urgent session (`foldedIndicator`); an open one shows none.
+- `WorkspaceSidebar+InactiveFold.swift` folds an open workspace with no sessions and no badge after `InactiveWorkspaceFold.delay`, on a
+  15-second tick that runs only while `foldInactiveWorkspaces` is on. The shown, current and sole focused workspace are exempt; a tick
+  with the pointer over the sidebar folds nothing. It persists like a user's fold. Settings only, with no control form: a script has
+  `workspace.collapse`.
+- `StatusIconView` draws `active` as a small ring that never blinks, unless a shape was chosen.
 
 ## Drag and row actions
 
@@ -215,6 +216,8 @@ paths:
 - A folded folder shows what it hides with the marker of a folded parent.
 - A folder row drags among the folders of its own workspace (`resolveFolderMove`); the slot comes from the cursor, as for a workspace.
   Dropped on another workspace it is added there, last, and stays in its own (`resolveFolderCopy`, a `.copy` drop).
+- A workspace row's badge adds the unread messages of its channels to its sessions' notifications, folded or not: red while it
+  counts a notification, blue otherwise. `MarkColor` owns the colors of every mark.
 - A row without a pasteboard writer (a channel) makes AppKit select every row a drag passes, so `shouldSelectItem` refuses rows
   while the current event is a drag. `SidebarPlaceDragTests` sends real mouse events; its window must report itself as key.
 

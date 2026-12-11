@@ -100,6 +100,8 @@ final class GhosttyApp {
     /// workspaceRowClickExpands mirrors the setting for `handleSingleClick`; on by default. The disclosure
     /// triangle, which AppKit toggles natively, and the row icon ignore it.
     private(set) var workspaceRowClickExpands: Bool = true
+    /// foldsInactiveWorkspaces mirrors the setting for every sidebar's `updateInactiveFoldTimer`.
+    private(set) var foldsInactiveWorkspaces = false
     /// The persisted choice and effective mode frozen before the first surface. An ineligible live request
     /// falls back to fresh shells without releasing its daemon claims. Settings changes never mutate either
     /// latch, so later sessions, reap, and reopened windows use the same launch policy.
@@ -144,8 +146,6 @@ final class GhosttyApp {
     private(set) var sidebarFontSize: CGFloat = CGFloat(AppSettings.defaultSidebarFontSize)
     /// The sidebar row spacing; the Coordinator reads it with `sidebarFontSize`. Settings-mirrored.
     private(set) var sidebarDensity: SidebarDensity = .standard
-    /// sidebarLayout is where every ordinary sidebar lists sessions; read per rebuild and on `.agtermAppearanceChanged`.
-    private(set) var sidebarLayout: SidebarLayout = .open
     /// The sizes the palette/picker and session switcher derive from the separate `interfaceFontSize`,
     /// resolved once per settings change rather than per row.
     private(set) var interfaceMetrics = InterfaceMetrics(fontSize: AppSettings.defaultInterfaceFontSize)
@@ -157,12 +157,12 @@ final class GhosttyApp {
     /// font-override clear needs to recognize its own async CELL_SIZE report (`pendingFontRestore`).
     private(set) var baseFontSize: Double = DashboardLayout.ghosttyDefaultFontSize
     /// The agent-status glyph colors — active defaults to a muted lavender-grey (`#DBD9E6`), blocked/completed
-    /// to system orange/green. `StatusIconView` reads them when building the glyph, `SettingsModel` writes
+    /// to `MarkColor`. `StatusIconView` reads them when building the glyph, `SettingsModel` writes
     /// them (from the user's hex or the default); settings-mirrored like `toolbarMode`.
     static let defaultActiveStatusColor: NSColor = NSColor(agtermHex: "#DBD9E6") ?? .systemBlue
     private(set) var activeStatusColor: NSColor = GhosttyApp.defaultActiveStatusColor
-    private(set) var blockedStatusColor: NSColor = .systemOrange
-    private(set) var completedStatusColor: NSColor = .systemGreen
+    private(set) var blockedStatusColor: NSColor = MarkColor.waiting
+    private(set) var completedStatusColor: NSColor = MarkColor.done
     /// The agent-status glyph silhouettes, nil meaning the built-in plain circle. The two render sites read
     /// them through `statusSymbolName(for:override:)`, `SettingsModel` writes them (tolerantly decoded from
     /// `AppSettings`); settings-mirrored like `toolbarMode`.
@@ -291,6 +291,10 @@ final class GhosttyApp {
         workspaceRowClickExpands = enabled
     }
 
+    func setFoldsInactiveWorkspaces(_ enabled: Bool) {
+        foldsInactiveWorkspaces = enabled
+    }
+
     func setAttentionButtonEnabled(_ enabled: Bool) {
         attentionButtonEnabled = enabled
     }
@@ -346,10 +350,6 @@ final class GhosttyApp {
         sidebarDensity = density
     }
 
-    func setSidebarLayout(_ layout: SidebarLayout) {
-        sidebarLayout = layout
-    }
-
     /// `InterfaceMetrics` clamps its own input, so a hand-edited out-of-range value lands in range here too.
     func setInterfaceFontSize(_ size: Double) {
         interfaceMetrics = InterfaceMetrics(fontSize: size)
@@ -360,11 +360,11 @@ final class GhosttyApp {
         quickTerminalSizePercent = percent
     }
 
-    /// Set the agent-status glyph colors from the user's hex settings; nil or malformed → the system default.
+    /// Set the agent-status glyph colors from the user's hex settings; nil or malformed → the default.
     func setAgentStatusColors(activeHex: String?, blockedHex: String?, completedHex: String?) {
         activeStatusColor = NSColor(agtermHex: activeHex) ?? GhosttyApp.defaultActiveStatusColor
-        blockedStatusColor = NSColor(agtermHex: blockedHex) ?? .systemOrange
-        completedStatusColor = NSColor(agtermHex: completedHex) ?? .systemGreen
+        blockedStatusColor = NSColor(agtermHex: blockedHex) ?? MarkColor.waiting
+        completedStatusColor = NSColor(agtermHex: completedHex) ?? MarkColor.done
     }
 
     func setAgentStatusShapes(active: StatusShape?, blocked: StatusShape?, completed: StatusShape?) {

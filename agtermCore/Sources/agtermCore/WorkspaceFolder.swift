@@ -213,3 +213,13 @@ extension AppStore {
         return workspace.folder(of: top)
     }
 }
+
+extension Workspace {
+    /// The only folder of the workspace when both have the same name, so one row can stand for the two. `name` can carry a
+    /// number or differ from the directory, so the directory's own name counts.
+    public var folderOfTheSameName: WorkspaceFolder? {
+        guard !isRoot, folders.count == 1, let folder = folders.first,
+              (folder.path as NSString).lastPathComponent.caseInsensitiveCompare(name) == .orderedSame else { return nil }
+        return folder
+    }
+}

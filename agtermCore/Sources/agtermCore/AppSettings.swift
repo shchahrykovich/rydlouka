@@ -20,14 +20,6 @@ public enum FlaggedViewLayout: String, Codable, Sendable, CaseIterable {
     case tree
 }
 
-/// SidebarLayout arranges the ordinary sidebar: `open` lists every session in one block on top and the workspaces
-/// with their channels and folders under it, `nested` keeps each session under its workspace.
-/// App-wide. Raw-stored, resolved by `effectiveSidebarLayout`.
-public enum SidebarLayout: String, Codable, Sendable, CaseIterable {
-    case open
-    case nested
-}
-
 /// SidebarDensity is the sidebar's row spacing: `standard` (raw "default") or `compact`, which tightens the
 /// row padding, indent and info-line gap. App-wide. Raw-stored, resolved by `effectiveSidebarDensity`.
 public enum SidebarDensity: String, Codable, Sendable, CaseIterable {
@@ -508,6 +500,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// workspaceRowClickExpands says whether clicking a workspace row folds it; nil = on. The disclosure
     /// triangle and the row icon fold regardless.
     public var workspaceRowClickExpands: Bool?
+    /// foldInactiveWorkspaces folds an open workspace without sessions after `InactiveWorkspaceFold.delay`; nil = off.
+    public var foldInactiveWorkspaces: Bool?
     /// Which directory a new (⌘T) session opens in, a `NewSessionDirectory` raw value; nil = `home`. Read
     /// by `AppActions.newSession()` through `resolveNewSessionCwd`.
     public var newSessionDirectory: String?
@@ -561,8 +555,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sessionInfoDisplay: String?
     /// sidebarDensity is the raw `SidebarDensity`; nil = default. Resolved by `effectiveSidebarDensity`.
     public var sidebarDensity: String?
-    /// sidebarLayout is the raw `SidebarLayout`; nil = open. Resolved by `effectiveSidebarLayout`.
-    public var sidebarLayout: String?
     /// Raw `LinkOpenMode`; nil = browser. Resolved by `effectiveLinkOpenMode`.
     public var linkOpenMode: String?
     /// terminalInputSource is the keyboard input source id selected while an agterm window has the keyboard;
@@ -601,7 +593,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 dockBounce: String? = nil, notificationSoundName: String? = nil,
                 blockedStatusSoundName: String? = nil, statusReset: String? = nil, badgeReset: String? = nil,
                 rightClickPaste: Bool? = nil,
-                workspaceRowClickExpands: Bool? = nil,
+                workspaceRowClickExpands: Bool? = nil, foldInactiveWorkspaces: Bool? = nil,
                 newSessionDirectory: String? = nil, newSessionCustomDirectory: String? = nil,
                 newSessionPlacement: String? = nil,
                 confirmCloseSession: Bool? = nil, confirmQuit: Bool? = nil, closeGraceUndoEnabled: Bool? = nil,
@@ -614,8 +606,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 linkOpenMode: String? = nil, terminalInputSource: String? = nil,
                 htmlOverlayZoom: Double? = nil, welcomeShown: Bool? = nil, sessionInfoDisplay: String? = nil,
                 sidebarDensity: String? = nil, inputSourceMode: String? = nil, macIdleMinutes: Int? = nil,
-                sidebarLayout: String? = nil, pairingSshd: PairingSshd? = nil) {
-        self.sidebarLayout = sidebarLayout
+                pairingSshd: PairingSshd? = nil) {
         self.macIdleMinutes = macIdleMinutes
         self.pairingSshd = pairingSshd
         self.inputSourceMode = inputSourceMode
@@ -656,6 +647,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.badgeReset = badgeReset
         self.rightClickPaste = rightClickPaste
         self.workspaceRowClickExpands = workspaceRowClickExpands
+        self.foldInactiveWorkspaces = foldInactiveWorkspaces
         self.newSessionDirectory = newSessionDirectory
         self.newSessionCustomDirectory = newSessionCustomDirectory
         self.newSessionPlacement = newSessionPlacement
@@ -721,11 +713,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The resolved flagged-view layout: the explicit `flaggedViewLayout` when a KNOWN raw value, else `flat`.
     public var effectiveFlaggedViewLayout: FlaggedViewLayout {
         flaggedViewLayout.flatMap(FlaggedViewLayout.init(rawValue:)) ?? .flat
-    }
-
-    /// effectiveSidebarLayout is the explicit `sidebarLayout` when a KNOWN raw value, else `open`.
-    public var effectiveSidebarLayout: SidebarLayout {
-        sidebarLayout.flatMap(SidebarLayout.init(rawValue:)) ?? .open
     }
 
     /// The resolved keyboard layout lock mode: the explicit `inputSourceMode` when a KNOWN raw value, else `lock`.

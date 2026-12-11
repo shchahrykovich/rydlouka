@@ -25,7 +25,7 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     func childNodes(of workspace: Workspace, sessions: [Session]) -> [SidebarNode] {
-        guard mergedFolder(of: workspace) == nil else { return [] }
+        guard mergedFolder(of: workspace) == nil else { return sessionNodes(for: sessions) }
         let channels = channelRows(of: workspace).map { node(for: $0, kind: .channel) }
         let folders = folders(of: workspace).map { node(for: $0.id, kind: .folder) }
         folders.forEach { $0.children = [] }
@@ -35,6 +35,10 @@ extension WorkspaceSidebar.Coordinator {
             if let holder = folders.first(where: { $0.id == folder?.id }) { holder.children.append(row) } else { loose.append(row) }
         }
         return channels + folders + loose
+    }
+
+    func unreadInChannels(of workspace: Workspace) -> Int {
+        channels(of: workspace).reduce(0) { $0 + (actions.chats?.unread[$1.number] ?? 0) }
     }
 
     func placeContents(of workspace: Workspace) -> [(UUID, RowContent)] {
@@ -55,7 +59,7 @@ extension WorkspaceSidebar.Coordinator {
 
     func place(of node: SidebarNode) -> Workspace? {
         switch node.kind {
-        case .workspace, .session, .section: nil
+        case .workspace, .session: nil
         case .folder: store.folder(withID: node.id)?.workspace
         case .channel:
             store.workspaces.first { $0.id == actions.chats?.channel(withID: node.id)?.workspace }
@@ -64,7 +68,7 @@ extension WorkspaceSidebar.Coordinator {
 
     // a folded folder shows what it hides, as a folded parent does
     private func hiddenSessions(inFolder id: UUID) -> [Session] {
-        guard !listsOpenSessions, !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
+        guard !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
         let top = workspace.sessions(inFolder: id)
         return top + top.flatMap { store.companions(of: $0.id) }
     }
@@ -106,6 +110,7 @@ extension WorkspaceSidebar.Coordinator {
 
     func openPlace(_ node: SidebarNode) {
         store.noteUserActivity()
+        place(of: node).map { inactiveFold.restart($0.id) }
         if let folder = mergedFolder(ofRow: node)?.id ?? (node.kind == .folder ? node.id : nil) {
             store.showFolder(folder)
         } else if let channel = actions.chats?.channel(withID: node.id) {
@@ -236,7 +241,7 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     @objc private func menuNewFolderSession(_ sender: NSMenuItem) {
-        (sender.representedObject as? SidebarNode).map { addSession(inFolder: mergedFolder(ofRow: $0)?.id ?? $0.id) }
+        (sender.representedObject as? SidebarNode).map { addSession(inFolder: $0.id) }
     }
 
     @objc func menuRevealFolder(_ sender: NSMenuItem) {

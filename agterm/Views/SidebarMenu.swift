@@ -84,10 +84,10 @@ private struct UnreadMark: View {
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
             .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(nsColor: MarkColor.count))
             .padding(.horizontal, 5)
             .frame(minWidth: 16, minHeight: 16)
-            .background(Capsule().fill(Color.accentColor))
+            .background(Capsule().fill(Color(nsColor: MarkColor.messages)))
     }
 }
 

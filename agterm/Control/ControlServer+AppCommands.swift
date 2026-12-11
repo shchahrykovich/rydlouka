@@ -76,18 +76,6 @@ extension ControlServer {
         return ControlResponse(ok: true, result: ControlResult(text: want.rawValue))
     }
 
-    /// Set where every window's ordinary sidebar lists sessions. App-wide like `setSidebarDensity`.
-    func setSidebarLayout(_ mode: ControlSidebarLayoutMode) -> ControlResponse {
-        let want: SidebarLayout
-        switch mode {
-        case .open: want = .open
-        case .nested: want = .nested
-        case .toggle: want = settingsModel.sidebarLayout == .open ? .nested : .open
-        }
-        settingsModel.setSidebarLayout(want)
-        return ControlResponse(ok: true, result: ControlResult(text: want.rawValue))
-    }
-
     /// Expand every workspace in a window's sidebar tree; `--window` picks the OPEN target, default frontmost.
     /// Idempotent, and a graceful no-op under the flat flagged list (no workspace rows); a closed or absent
     /// window errors.

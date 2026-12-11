@@ -119,6 +119,8 @@ class SidebarCellView: NSTableCellView {
         didSet { imageView?.setAccessibilityValue(tint.map { "\($0.color.rawValue) tint" }) }
     }
     private var hoverTrackingArea: NSTrackingArea?
+    /// The one row in the app with the pointer on it. AppKit can drop an exit, so the next row's enter clears the last one.
+    private static weak var hovered: SidebarCellView?
 
     /// Reveals or collapses the inline "+": the Finder/Xcode hover convention, so an idle row shows no button
     /// and the roll-up badge keeps its slot. Driven by `mouseEntered`/`mouseExited`, reset hidden when a reused
@@ -163,8 +165,8 @@ class SidebarCellView: NSTableCellView {
     // hover tracking for the "+" reveal, workspace cells only (session cells have no button to show)
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let hoverTrackingArea { removeTrackingArea(hoverTrackingArea); self.hoverTrackingArea = nil }
-        guard addButton != nil else { return }
+        // AppKit keeps an `.inVisibleRect` area in step, and a new one would forget that the pointer is inside
+        guard addButton != nil, hoverTrackingArea == nil else { return }
         let area = NSTrackingArea(
             rect: bounds,
             options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
@@ -176,6 +178,8 @@ class SidebarCellView: NSTableCellView {
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
+        if Self.hovered !== self { Self.hovered?.hideHoverButtons() }
+        Self.hovered = self
         channelButton?.setVisible(takesChannels)
         folderButton?.setVisible(takesFolders)
         // the "+" is a toggleable Interface element, gated at hover time only: a live Settings flip takes
@@ -247,8 +251,8 @@ final class BadgeView: NSView {
         }
     }
 
-    /// Red counts notifications, the accent color the new messages of a channel.
-    var color = NSColor.systemRed {
+    /// `MarkColor.notifications`, or `.messages` for the new messages of a channel.
+    var color = MarkColor.notifications {
         didSet { if color != oldValue { needsDisplay = true } }
     }
 
@@ -267,7 +271,7 @@ final class BadgeView: NSView {
     // leading-edge gap so the capsule keeps air from the status glyph to its left; a count-0 badge collapses
     // fully and lets that glyph sit flush.
     private static let leadingGap: CGFloat = 4
-    private var textAttributes: [NSAttributedString.Key: Any] { [.font: Self.font, .foregroundColor: NSColor.white] }
+    private var textAttributes: [NSAttributedString.Key: Any] { [.font: Self.font, .foregroundColor: MarkColor.count] }
     private var label: String { count > 99 ? "99+" : String(count) }
 
     override var intrinsicContentSize: NSSize {
@@ -282,8 +286,6 @@ final class BadgeView: NSView {
     override func draw(_: NSRect) {
         let capsule = NSRect(x: Self.leadingGap, y: 0, width: bounds.width - Self.leadingGap, height: bounds.height)
         let radius = capsule.height / 2
-        // systemRed (the conventional unread color) reads on dark rows and on the accent-colored selected row,
-        // where an accent capsule would blend in.
         color.setFill()
         NSBezierPath(roundedRect: capsule, xRadius: radius, yRadius: radius).fill()
         let text = label as NSString
@@ -310,10 +312,12 @@ final class StatusIconView: NSImageView {
     /// full-width); `glyphWidth` when a glyph shows. Activated in init, toggled in `apply`.
     private lazy var widthConstraint = widthAnchor.constraint(equalToConstant: 0)
 
+    private(set) var status = AgentStatus.idle
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        imageScaling = .scaleProportionallyUpOrDown
+        imageScaling = .scaleProportionallyDown
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityIdentifier("agent-status")
@@ -324,9 +328,10 @@ final class StatusIconView: NSImageView {
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// apply renders the indicator's tinted glyph and updates tooltip + accessibility value to the state name;
-    /// `.idle` hides the view and stops the blink.
-    /// `quiet` is the Open list: work in progress is a small still ring, and only a session that waits draws the eye.
-    func apply(_ indicator: AgentIndicator, quiet: Bool = false) {
+    /// `.idle` hides the view and stops the blink. Work in progress is a small still ring, so that only a session that
+    /// waits draws the eye.
+    func apply(_ indicator: AgentIndicator) {
+        status = indicator.status
         toolTip = indicator.status.tooltipText
         guard indicator.status != .idle else {
             isHidden = true
@@ -337,12 +342,10 @@ final class StatusIconView: NSImageView {
             return
         }
         isHidden = false
-        let calm = quiet && indicator.status == .active
-        imageScaling = quiet ? .scaleProportionallyDown : .scaleProportionallyUpOrDown
-        image = quiet ? Self.quietIcon(for: indicator) : Self.icon(for: indicator.status, override: indicator.color, shape: indicator.shape)
+        image = Self.quietIcon(for: indicator)
         widthConstraint.constant = Self.glyphWidth
         setAccessibilityValue(indicator.status.rawValue)
-        let shouldBlink = indicator.blink && !calm && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let shouldBlink = indicator.blink && indicator.status != .active && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if shouldBlink { startBlink() } else { stopBlink() }
     }
 
@@ -526,15 +529,13 @@ final class SidebarRowView: NSTableRowView {
 final class SidebarNode {
     enum Kind {
         case workspace, session, channel, folder
-        /// A header of the Open layout.
-        case section
 
         /// nil for the rows whose icon is the only thing that tells what they are, so it cannot be hidden.
         var iconElement: InterfaceElement? {
             switch self {
             case .workspace: .workspaceIcons
             case .session: .sessionIcons
-            case .channel, .folder, .section: nil
+            case .channel, .folder: nil
             }
         }
 
@@ -544,7 +545,6 @@ final class SidebarNode {
             case .session: "session-row"
             case .channel: "channel-row"
             case .folder: "folder-row"
-            case .section: "sidebar-section"
             }
         }
     }
@@ -557,11 +557,6 @@ final class SidebarNode {
     init(kind: Kind, id: UUID) {
         self.kind = kind
         self.id = id
-    }
-
-    func collectIDs(into ids: inout Set<UUID>) {
-        ids.insert(id)
-        children.forEach { $0.collectIDs(into: &ids) }
     }
 }
 

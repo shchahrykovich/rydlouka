@@ -23,6 +23,8 @@ extension WorkspaceSidebar.Coordinator {
         var hasSplit = false
         var splitAxis = SplitAxis.leftRight
         let unseen: Int
+        /// Whether a workspace's badge counts notifications, which makes it red.
+        var notifies = false
         var indicator = AgentIndicator()
         /// Whether the session is flagged (tree-mode filled-icon variant). A change re-badges just this
         /// row via `reloadItem`. Always false for workspace rows.
@@ -43,6 +45,8 @@ extension WorkspaceSidebar.Coordinator {
         var info: [SessionInfoSpan]?
         /// The folder a workspace row stands for.
         var path: String?
+        /// Whether a workspace has sessions, which its brightness shows.
+        var active = false
 
         func differsOnlyInLabel(from other: RowContent) -> Bool {
             var relabeled = self
@@ -76,11 +80,12 @@ extension WorkspaceSidebar.Coordinator {
 
     /// The visible content of a workspace row.
     func rowContent(forWorkspace workspace: Workspace) -> RowContent {
-        RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
-                   unseen: workspaceUnseen(workspace),
-                   indicator: AgentIndicator(), flagged: false,
-                   focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
-                   path: mergedFolder(of: workspace)?.path)
+        let badge = workspaceBadge(workspace)
+        return RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
+                          unseen: badge.count, notifies: badge.notifies,
+                          indicator: foldedIndicator(of: workspace), flagged: false,
+                          focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
+                          path: mergedFolder(of: workspace)?.path, active: !workspace.sessions.isEmpty)
     }
 
     /// The visible content of a session row.  Both callers pass the owning
@@ -90,7 +95,7 @@ extension WorkspaceSidebar.Coordinator {
                    splitAxis: session.splitAxis,
                    unseen: effectiveUnseen(session.unseenCount),
                    indicator: session.agentIndicator, flagged: session.flagged,
-                   focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: shownIcon(of: session),
+                   focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
                    foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
                    info: sessionInfo(for: session))
     }

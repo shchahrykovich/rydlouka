@@ -30,4 +30,11 @@ extension WorkspaceSidebar.Coordinator {
         guard flaggedLayout == .tree else { return workspace.unseenCount }
         return workspace.sessions.reduce(0) { $1.flagged ? $0 + $1.unseenCount : $0 }
     }
+
+    /// A workspace row's badge: the notifications of its sessions and the new messages of its channels, red while it has
+    /// a notification.
+    func workspaceBadge(_ workspace: Workspace) -> (count: Int, notifies: Bool) {
+        let notifications = effectiveUnseen(displayedUnseen(for: workspace))
+        return (notifications + unreadInChannels(of: workspace), notifications > 0)
+    }
 }

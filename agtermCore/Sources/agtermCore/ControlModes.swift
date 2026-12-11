@@ -91,22 +91,6 @@ public enum ControlSidebarDensityMode: Equatable, Sendable {
     }
 }
 
-/// Parsed layout for `sidebar.layout`.
-public enum ControlSidebarLayoutMode: Equatable, Sendable {
-    case open
-    case nested
-    case toggle
-
-    public static func parse(_ mode: String?) -> ControlSidebarLayoutMode? {
-        switch mode ?? "toggle" {
-        case SidebarLayout.open.rawValue: return .open
-        case SidebarLayout.nested.rawValue: return .nested
-        case "toggle": return .toggle
-        default: return nil
-        }
-    }
-}
-
 /// Parsed layout for `sidebar.flagged-layout`.
 public enum ControlFlaggedLayoutMode: Equatable, Sendable {
     case flat

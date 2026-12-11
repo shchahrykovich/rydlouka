@@ -99,7 +99,6 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sidebarMode = "sidebar.mode"
     case sidebarFlaggedLayout = "sidebar.flagged-layout"
     case sidebarDensity = "sidebar.density"
-    case sidebarLayout = "sidebar.layout"
     case sidebarExpand = "sidebar.expand"
     case sidebarCollapse = "sidebar.collapse"
     case sidebarWidth = "sidebar.width"
