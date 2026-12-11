@@ -147,7 +147,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// reveal so unrelated updates (cwd/title/badge) to the already-selected session don't re-expand a
         /// collapsed workspace or yank the scroll position back.
         private var lastRevealedSelection: UUID?
-        // a moved companion keeps its id, so only its parent tells the reveal it now sits under another row
+        // a moved companion keeps its id, so only its parent tells the reveal it now sits under another row; a folder is one too
         private var lastRevealedParent: UUID?
         /// Last-seen `TreeShape`; a change is structural and forces a full rebuild.
         private var lastShape: [TreeShape] = []
@@ -714,7 +714,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             }
             // the intrusive reveal (expanding a collapsed owner, scrolling into view) fires only when the selection
             // or its parent changes, so cwd/title/badge updates leave a user-collapsed workspace and scroll alone.
-            let parentID = store.session(withID: selectedID)?.parentID
+            let parentID = store.session(withID: selectedID).flatMap { $0.parentID ?? $0.folderID }
             let selectionChanged = selectedID != lastRevealedSelection || parentID != lastRevealedParent
             // a session selected by keyboard nav may live in a collapsed workspace, whose row is -1 until
             // expanded; expand its owner first so the row resolves. A VIEW action, so suppress the persist:

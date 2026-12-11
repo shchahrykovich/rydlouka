@@ -1526,7 +1526,7 @@
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 Three mutually-exclusive placement intents, exactly one required. A positional
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">&lt;workspace&gt;</span> relocates the session there
-                (appending), <span style="font-family: &quot;Fragment Mono&quot;, monospace">root</span> among the top-level sessions. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--to</span> reorders it within its own
+                (appending), <span style="font-family: &quot;Fragment Mono&quot;, monospace">root</span> among the top-level sessions. A session listed under a folder leaves it, also when the workspace is its own. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--to</span> reorders it within its own
                 workspace. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--after</span> /
                 <span style="font-family: &quot;Fragment Mono&quot;, monospace">--before</span> place it directly after or before an
                 anchor session — the anchor carries its own workspace, so cross-workspace placement falls out for free. Repeat
@@ -4960,6 +4960,16 @@
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.session</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
                 Open a shell in the folder, listed under it, and print the id of the session. It is not selected.
+              </p>
+            </div>
+
+            <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
+                agtermctl folder take FOLDER [--target T ...] [--workspace W] [--window W]
+              </div>
+              <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">folder.take</div>
+              <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
+                List open sessions of the folder's window under it, last, from any workspace. They go on in their own directories, with their companions; a companion alone is refused. Repeat <span style="font-family: &quot;Fragment Mono&quot;, monospace">--target</span> for several. Read back from <span style="font-family: &quot;Fragment Mono&quot;, monospace">sessions</span> of the folder, and take a session out again with <span style="font-family: &quot;Fragment Mono&quot;, monospace">session move</span>.
               </p>
             </div>
 

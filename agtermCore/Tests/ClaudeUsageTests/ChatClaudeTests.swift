@@ -60,7 +60,7 @@ struct ChatClaudeTests {
     @Test func claudeArrangesTheSidebarButClosesAndRunsNothing() {
         let allowed = ChatClaude.tools(cli: "cli")
         for command in ["workspace new", "workspace rename", "workspace move", "workspace select", "session rename", "session move", "session select", "chat rename",
-                        "folder move", "folder session", "workspace icon", "session icon", "workspace tint", "session tint",
+                        "folder move", "folder session", "folder take", "workspace icon", "session icon", "workspace tint", "session tint",
                         "session flag", "workspace collapse", "workspace expand", "theme list", "theme set", "help"] {
             #expect(allowed.contains("Bash(cli \(command):*)"))
             #expect(place(workspace: nil).answering.contains("\(cli) \(command)"))
@@ -182,6 +182,7 @@ struct ChatClaudeTests {
         #expect(activity("folder session app") == "Opens a terminal")
         #expect(activity("workspace icon set a.png --target W") == "Changes an icon")
         #expect(activity("folder move app --to top") == "Changes the sidebar")
+        #expect(activity("folder take app --target S") == "Changes the sidebar")
         #expect(ChatClaude.summary(["Changes an icon", "Opens a terminal"]) == "Changed an icon · Opened a terminal")
     }
 

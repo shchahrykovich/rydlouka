@@ -81,6 +81,7 @@ public struct ChatPlace: Equatable, Sendable {
         - \(cli) folder remove NAME --workspace \(id): take it out; its files stay on disk
         - \(cli) folder move NAME --to up|down|top|bottom --workspace \(id): its place among the folders
         - \(cli) folder session NAME --workspace \(id): open a terminal in a folder; it prints the id of the session
+        - \(cli) folder take NAME --target ID --workspace \(id): list an open session under a folder; it goes on in its own directory
         - \(cli) workspace icon set FILE --target ID, \(cli) session icon set FILE --target ID: a logo, from an SVG or PNG file. Find one in the \
         project yourself, such as its app icon or favicon; a large PNG is scaled down. "clear" in place of "set FILE" takes it away
         - \(cli) chat new NAME --workspace \(id): a new channel; \(cli) chat rename NUMBER NAME: another name for it
@@ -181,7 +182,7 @@ public struct ChatClaude: Sendable {
         ["Read", "Grep", "Glob", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
             // nothing here is lost for good: a removed folder stays on disk, and `chat remove` is left out
             + ["chat list", "chat read", "chat send", "chat new", "chat rename",
-               "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session",
+               "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session", "folder take",
                "workspace new", "workspace rename", "workspace move", "workspace select", "workspace icon",
                "workspace tint", "workspace collapse", "workspace expand",
                "session rename", "session move", "session select", "session icon", "session tint", "session flag",
@@ -304,7 +305,7 @@ public struct ChatClaude: Sendable {
             if command.contains("chat new") { return "Adds a channel" }
             if command.contains("workspace new") { return "Adds a workspace" }
             if command.contains("session text") { return "Reads a session" }
-            if command.contains(/(workspace|session|chat|folder) (rename|move|select|tint|flag|collapse|expand)/) { return "Changes the sidebar" }
+            if command.contains(/(workspace|session|chat|folder) (rename|move|take|select|tint|flag|collapse|expand)/) { return "Changes the sidebar" }
             return command.contains("chat read") || command.contains("chat list") ? "Reads the chats" : "Reads the sessions and folders"
         default: return tool.name.map { "Uses \($0)" }
         }

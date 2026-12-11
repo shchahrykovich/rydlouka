@@ -183,7 +183,7 @@ extension WorkspaceSidebar.Coordinator {
                     item.isEnabled = !serverBlocked
                     menu.addItem(item)
                 }
-            } else if !targets.isEmpty || ownerLacksRoot {
+            } else if !targets.isEmpty || ownerLacksRoot || store.workspaces.contains(where: { !$0.folders.isEmpty }) {
                 let moveTo = NSMenuItem(title: "Move to", action: nil, keyEquivalent: "")
                 let submenu = NSMenu()
                 submenu.autoenablesItems = false
@@ -192,11 +192,15 @@ extension WorkspaceSidebar.Coordinator {
                     unavailable.isEnabled = false
                     submenu.addItem(unavailable)
                 }
-                for target in targets {
-                    let item = NSMenuItem(title: target.label, action: #selector(menuMove(_:)), keyEquivalent: "")
+                for workspace in store.displayWorkspaces {
+                    let isTarget = targets.contains { $0.id == workspace.id }
+                    guard isTarget || !workspace.folders.isEmpty else { continue }
+                    let item = NSMenuItem(title: workspace.label, action: #selector(menuMove(_:)), keyEquivalent: "")
                     item.target = self
-                    item.representedObject = SessionBatchRequest(sessionIDs: sessionTargets, targetID: target.id)
+                    item.representedObject = SessionBatchRequest(sessionIDs: sessionTargets, targetID: workspace.id)
+                    item.isEnabled = isTarget || workspace.sessions.contains { sessionTargets.contains($0.id) && workspace.folder(of: $0) != nil }
                     submenu.addItem(item)
+                    folderItems(of: workspace, moving: sessionTargets).forEach(submenu.addItem)
                 }
                 moveTo.submenu = submenu
                 moveTo.isEnabled = !serverBlocked
@@ -351,7 +355,23 @@ extension WorkspaceSidebar.Coordinator {
             actions.performRemote(operation, in: store)
             return
         }
-        store.moveSessions(request.sessionIDs, toWorkspace: targetID)
+        store.moveSessions(request.sessionIDs, outOfFoldersTo: targetID)
+    }
+
+    private func folderItems(of workspace: Workspace, moving ids: [UUID]) -> [NSMenuItem] {
+        workspace.folders.map { folder in
+            let item = NSMenuItem(title: folder.name, action: #selector(menuMoveToFolder(_:)), keyEquivalent: "")
+            item.target = self
+            item.indentationLevel = 1
+            item.representedObject = SessionBatchRequest(sessionIDs: ids, targetID: folder.id)
+            item.isEnabled = store.canMoveSessions(ids, toFolder: folder.id) && !ids.allSatisfy { store.folder(ofSession: $0)?.id == folder.id }
+            return item
+        }
+    }
+
+    @objc private func menuMoveToFolder(_ sender: NSMenuItem) {
+        guard let request = sender.representedObject as? SessionBatchRequest, let folder = request.targetID else { return }
+        store.moveSessions(request.sessionIDs, toFolder: folder)
     }
 
     private func companionPromotionMenu(for id: UUID) -> NSMenu? {

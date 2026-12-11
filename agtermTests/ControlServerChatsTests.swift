@@ -65,6 +65,23 @@ final class ControlServerChatsTests: ChatTestCase {
         XCTAssertEqual(store.folder(withID: docs.id)?.folder.isExpanded, true)
     }
 
+    func testAFolderTakesOpenSessionsAndSessionMoveTakesThemOut() async throws {
+        let first = try XCTUnwrap(store.addSession(toWorkspace: work, cwd: "/tmp", select: false))
+        let second = try XCTUnwrap(store.addSession(toWorkspace: store.addWorkspace(name: "other").id, cwd: "/tmp", select: false))
+        let taken = await send(.folderTake, "docs") { $0.targets = [first.id.uuidString, second.id.uuidString] }
+        XCTAssertEqual(taken.result?.folders?.first?.sessions, [first.id.uuidString, second.id.uuidString], taken.error ?? "")
+
+        let companion = try store.addCompanion(to: first.id).get()
+        let refused = await send(.folderTake, "app") { $0.targets = [companion.id.uuidString] }
+        XCTAssertEqual(refused.error, "a companion moves into a folder only with its parent")
+        let unknown = await send(.folderTake, "app") { $0.targets = [UUID().uuidString] }
+        XCTAssertFalse(unknown.ok)
+
+        let out = await server.dispatch(ControlRequest(cmd: .sessionMove, target: first.id.uuidString, args: ControlArgs(workspace: work.uuidString)))
+        XCTAssertTrue(out.ok, out.error ?? "")
+        XCTAssertNil(store.folder(ofSession: first.id))
+    }
+
     func testTheSameFolderInTwoWorkspacesIsNamedWithItsWorkspace() async throws {
         let other = store.addWorkspace(name: "other").id
         let added = await send(.folderAdd) { $0.path = self.docs.path; $0.workspace = other.uuidString }

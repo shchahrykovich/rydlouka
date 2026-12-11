@@ -149,6 +149,35 @@ struct WorkspaceFolderTests {
         #expect(Set(current.sessions.map(\.id)) == [inside.id, other.id])
     }
 
+    @Test func aFolderTakesSessionsFromAnywhereWithTheirCompanions() throws {
+        let app = try add("app")
+        let first = try session(in: app), loose = try session()
+        let companion = try store.addCompanion(to: loose.id).get()
+        let other = try #require(store.workspaces.first { $0.name == "other" })
+        let elsewhere = try #require(store.addSession(toWorkspace: other.id, cwd: "/usr"))
+
+        #expect(!store.moveSessions([companion.id], toFolder: app.id), "its parent stays")
+        #expect(!store.moveSessions([loose.id, UUID()], toFolder: app.id))
+        #expect(!store.moveSessions([loose.id], toFolder: UUID()))
+        #expect(loose.folderID == nil)
+        #expect(store.moveSessions([loose.id, companion.id, elsewhere.id], toFolder: app.id))
+        #expect(current.sessions(inFolder: app.id).map(\.id) == [first.id, elsewhere.id, loose.id], "in the order of the sidebar")
+        #expect(store.companions(of: loose.id).map(\.id) == [companion.id])
+        #expect(companion.folderID == nil && elsewhere.initialCwd == "/usr")
+    }
+
+    @Test func aMoveToTheWorkspaceItselfTakesSessionsOutOfTheirFolder() throws {
+        let app = try add("app")
+        let inside = try session(in: app), second = try session(in: app), loose = try session()
+        #expect(store.moveSessions([inside.id], outOfFoldersTo: work.id) == 1)
+        #expect(current.looseSessions.map(\.id) == [loose.id, inside.id])
+        let other = try #require(store.workspaces.first { $0.name == "other" })
+        let elsewhere = try #require(store.addSession(toWorkspace: other.id, cwd: "/tmp"))
+        #expect(store.moveSessions([second.id, elsewhere.id], outOfFoldersTo: work.id) == 2)
+        #expect(current.sessions(inFolder: app.id).isEmpty)
+        #expect(store.moveSessions([second.id], outOfFoldersTo: UUID()) == 0)
+    }
+
     @Test func movingUpAndDownStaysInsideTheFolder() throws {
         let app = try add("app")
         let first = try session(in: app), loose = try session(), second = try session(in: app)

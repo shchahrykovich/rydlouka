@@ -146,20 +146,95 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(coordinator.foldedAttention(forFolder: docs.id).map(\.indicator.status), [.blocked])
     }
 
-    func testDropsKeepASessionInItsFolderOrTakeItOut() throws {
+    func testDropsMoveASessionInsideItsFolderAndOutOfIt() throws {
         _ = try channel()
-        let first = try session(in: docs), second = try session(in: docs), loose = try session()
+        let first = try session(in: docs), second = try session(in: docs)
         buildSidebar()
 
-        XCTAssertFalse(try drop(loose.id, onto: docs.id), "a folder takes no session of another place")
-        XCTAssertFalse(try drop(loose.id, onto: docs.id, childIndex: 0))
         XCTAssertTrue(try drop(second.id, onto: docs.id, childIndex: 0))
-        XCTAssertEqual(store.folder(withID: docs.id)?.workspace.sessions(inFolder: docs.id).map(\.id), [second.id, first.id])
+        XCTAssertEqual(sessions(in: docs), [second.id, first.id])
 
         coordinator.rebuildAndReload()
         XCTAssertTrue(try drop(first.id, onto: work, childIndex: 0))
         XCTAssertNil(store.folder(ofSession: first.id))
         XCTAssertEqual(store.workspace(forSession: first.id)?.id, work)
+    }
+
+    func testAFolderTakesASessionDroppedOnItOrBetweenItsSessions() throws {
+        _ = try channel()
+        let first = try session(in: docs), loose = try session(), other = try session(in: app)
+        let companion = try store.addCompanion(to: loose.id).get()
+        let elsewhere = try XCTUnwrap(store.addSession(toWorkspace: store.addWorkspace(name: "other").id, cwd: "/tmp", select: false))
+        buildSidebar()
+
+        XCTAssertFalse(try drop(companion.id, onto: docs.id), "a companion stays with its session")
+        XCTAssertTrue(try drop(loose.id, onto: docs.id))
+        XCTAssertEqual((outline.dropItem as? SidebarNode)?.id, docs.id)
+        XCTAssertEqual(outline.dropChildIndex, SidebarDrop.onItemIndex)
+        XCTAssertEqual(sessions(in: docs), [first.id, loose.id])
+        XCTAssertEqual(store.companions(of: loose.id).map(\.id), [companion.id])
+        XCTAssertEqual(loose.initialCwd, "/tmp", "it works where it did")
+
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(other.id, onto: docs.id, childIndex: 1))
+        XCTAssertEqual(sessions(in: docs), [first.id, other.id, loose.id])
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(elsewhere.id, onto: docs.id, childIndex: 0))
+        XCTAssertEqual(sessions(in: docs), [elsewhere.id, first.id, other.id, loose.id])
+        coordinator.rebuildAndReload()
+        XCTAssertTrue(try drop(elsewhere.id, onto: app.id, childIndex: 0), "an empty folder")
+        XCTAssertEqual(sessions(in: app), [elsewhere.id])
+        coordinator.rebuildAndReload()
+        XCTAssertEqual(try node(docs.id).children.map(\.id), [first.id, other.id, loose.id])
+    }
+
+    func testSeveralSessionsMoveIntoAFolderTogether() throws {
+        let inside = try session(in: docs), last = try session(in: docs), first = try session(), second = try session()
+        buildSidebar()
+        XCTAssertTrue(try drop([first.id, second.id], onto: inside.id))
+        XCTAssertEqual(sessions(in: docs), [inside.id, first.id, second.id, last.id])
+    }
+
+    func testTheOpenSessionStaysInViewWhenAFoldedFolderTakesIt() throws {
+        _ = try session(in: docs)
+        let loose = try session()
+        store.selectSession(loose.id)
+        buildSidebar()
+        coordinator.syncSelection()
+        outline.collapseItem(try node(docs.id))
+        XCTAssertTrue(try drop(loose.id, onto: docs.id))
+        coordinator.reconcile()
+        coordinator.syncSelection()
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(loose.id)])
+    }
+
+    func testMoveToOffersTheFoldersOfEveryWorkspace() throws {
+        let other = store.addWorkspace(name: "other").id
+        let there = try store.addFolder(app.path, toWorkspace: other).get()
+        let loose = try session(), inside = try session(in: docs)
+        buildSidebar()
+
+        func menu(_ id: UUID) throws -> [NSMenuItem] {
+            let items = try XCTUnwrap(coordinator.menu(forRow: try row(id))?.items.first { $0.title == "Move to" }?.submenu?.items)
+            return items.filter { $0.title != ControlWorkspaceNode.rootLabel }
+        }
+        func shown(_ items: [NSMenuItem]) -> [String] {
+            items.map { String(repeating: "  ", count: $0.indentationLevel) + $0.title + ($0.isEnabled ? "" : " (off)") }
+        }
+        XCTAssertEqual(shown(try menu(loose.id)).suffix(5), ["work (off)", "  app", "  docs", "other", "  app"])
+        XCTAssertEqual(shown(try menu(inside.id)).suffix(5), ["work", "  app", "  docs (off)", "other", "  app"])
+
+        let toOther = try XCTUnwrap(try menu(loose.id).last)
+        coordinator.perform(toOther.action, with: toOther)
+        XCTAssertEqual(store.folder(ofSession: loose.id)?.id, there.id)
+        let out = try XCTUnwrap(try menu(inside.id).first { $0.title == "work" })
+        coordinator.perform(out.action, with: out)
+        XCTAssertNil(store.folder(ofSession: inside.id))
+        XCTAssertEqual(store.workspace(forSession: inside.id)?.id, work)
+    }
+
+    private func sessions(in folder: WorkspaceFolder) -> [UUID] {
+        store.folder(withID: folder.id)?.workspace.sessions(inFolder: folder.id).map(\.id) ?? []
     }
 
     func testAFolderIsDraggedToAnotherPlaceAmongTheFolders() throws {
@@ -236,10 +311,14 @@ final class SidebarPlacesTests: ChatTestCase {
     }
 
     private func drop(_ id: UUID, onto target: UUID, childIndex: Int = SidebarDrop.onItemIndex) throws -> Bool {
+        try drop([id], onto: target, childIndex: childIndex)
+    }
+
+    private func drop(_ ids: [UUID], onto target: UUID, childIndex: Int = SidebarDrop.onItemIndex) throws -> Bool {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("agterm-places-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
-        pasteboard.setString(id.uuidString, forType: sessionPasteboardType)
+        pasteboard.setString(ids.map(\.uuidString).joined(separator: "\n"), forType: sessionPasteboardType)
         let info = SidebarDrag(pasteboard, over: outline)
         guard coordinator.outlineView(outline, validateDrop: info, proposedItem: try node(target), proposedChildIndex: childIndex) == .move
         else { return false }

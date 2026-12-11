@@ -691,6 +691,7 @@ extension ControlServer: ControlActions {
             // both must live in the same store: resolve the session first (fixing it), then the workspace.
             return resolver.resolveSession(target, window: window) { store, sessionID in
                 resolver.resolveWorkspace(workspace, in: store) { workspaceID in
+                    store.takeOutOfFolder([sessionID])
                     guard store.moveSession(sessionID, toWorkspace: workspaceID) else {
                         return ControlResponse(ok: false, error: Self.companionMoveError)
                     }
@@ -709,7 +710,7 @@ extension ControlServer: ControlActions {
         case .workspace(let workspace):
             return resolveBatchSessions(targets, window: window) { store, ids in
                 resolver.resolveWorkspace(workspace, in: store) { workspaceID in
-                    let affected = store.moveSessions(ids, toWorkspace: workspaceID)
+                    let affected = store.moveSessions(ids, outOfFoldersTo: workspaceID)
                     if affected == 0, refusesCompanionMove(ids, in: store) {
                         return ControlResponse(ok: false, error: Self.companionMoveError)
                     }

@@ -755,7 +755,7 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   Nth session of that set in sidebar order, 1-based, sessions in a collapsed workspace included; past the end it
   errors `no session at position N: M navigable` and leaves the selection alone. Returns the newly selected id.
 - `session move <workspace> [--target] [--window W]` — relocate the session to another workspace
-  (appends), `root` among the top-level sessions. OR `session move --to up|down|top|bottom [--target]` — reorder within its workspace. OR
+  (appends), `root` among the top-level sessions; a session listed under a folder leaves it, also for its own workspace. OR `session move --to up|down|top|bottom [--target]` — reorder within its workspace. OR
   `session move --after SID | --before SID [--target]` — place the session directly after / before an
   anchor session (id / unique prefix / `active`). The anchor CARRIES ITS OWN WORKSPACE (resolved across
   all workspaces), so it relocates + positions in one shot, wherever the anchor lives — cross-workspace
@@ -2642,6 +2642,9 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
   Claude Code with the normal permissions of the user. The agent may read every folder of the workspace. Without `--chat`
   it answers in the caller's own chat, else in the first channel of the workspace, else in chat 1.
 - `agtermctl folder session FOLDER [--workspace W]` - open a shell in the folder, listed under it and not selected, and print its id.
+- `agtermctl folder take FOLDER [--target T ...] [--workspace W]` - list open sessions of the folder's window under it, last, from any
+  workspace. They go on in their own directories, with their companions; a companion alone is refused. Read back from the folder's
+  `sessions`; `session move <workspace>` takes a session out again.
 - `agtermctl folder move FOLDER --to up|down|top|bottom [--workspace W]` - its place among the folders of its workspace, read back
   from the order of `folder list` and of the tree's `folders`.
 - `agtermctl folder remove FOLDER [--workspace W]` - take it out of the workspace. Its files and its sessions stay.

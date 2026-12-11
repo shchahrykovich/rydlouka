@@ -156,8 +156,12 @@ extension WorkspaceSidebar.Coordinator {
                                                               destination: move.destination)
                 actions.performRemote(.moveSession(id, to: placement), in: store)
             } else {
-                if move.leavesFolder { store.takeOutOfFolder(move.sessionIDs) }
-                store.moveSessions(move.sessionIDs, toWorkspace: move.workspace, at: move.destination)
+                if let folder = move.folder {
+                    store.moveSessions(move.sessionIDs, toFolder: folder, at: move.destination)
+                } else {
+                    if move.leavesFolder { store.takeOutOfFolder(move.sessionIDs) }
+                    store.moveSessions(move.sessionIDs, toWorkspace: move.workspace, at: move.destination)
+                }
             }
             dropSucceeded = true
             return true
@@ -210,6 +214,8 @@ extension WorkspaceSidebar.Coordinator {
         var dropParent: SidebarNode?
         /// Dropped among the workspace's other sessions, so a session of a folder is listed there from now on.
         var leavesFolder = false
+        /// The folder that lists the sessions from now on.
+        var folder: UUID?
     }
 
     /// Resolves a proposed session drop into the move it would perform, nil when the drop is invalid or a
@@ -225,6 +231,7 @@ extension WorkspaceSidebar.Coordinator {
         var childIndex = index
         var highlight: Int?
         var dropParent: SidebarNode?
+        var folder: UUID?
         var leavesFolder = !flaggedTree && sessionIDs.contains { id in
             store.session(withID: id)?.parentID == nil && store.folder(ofSession: id) != nil
         }
@@ -247,18 +254,18 @@ extension WorkspaceSidebar.Coordinator {
                 childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: max(0, index - places))
                 highlight = max(index, places)
             }
-        case .folder where index != SidebarDrop.onItemIndex:
-            // a gap among a folder's sessions takes only that folder's own
-            guard let workspace = store.folder(withID: rowID)?.workspace,
-                  sessionIDs.allSatisfy({ store.session(withID: $0)?.parentID == nil && store.folder(ofSession: $0)?.id == rowID })
-            else { return nil }
+        case .folder:
+            guard let workspace = store.folder(withID: rowID)?.workspace, store.canMoveSessions(sessionIDs, toFolder: rowID) else { return nil }
             target = .workspaceRow(id: workspace.id, sessionCount: workspace.sessions.count)
-            let visible = workspace.sessions.indices.filter { workspace.folder(of: workspace.sessions[$0])?.id == rowID }
-            childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: index)
-            highlight = index
+            if index != SidebarDrop.onItemIndex {
+                let visible = workspace.sessions.indices.filter { workspace.folder(of: workspace.sessions[$0])?.id == rowID }
+                childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: index)
+                highlight = index
+            }
             dropParent = item as? SidebarNode
+            folder = rowID
             leavesFolder = false
-        case .channel, .folder:
+        case .channel:
             return nil
         case .session where index != SidebarDrop.onItemIndex:
             // a gap among a parent's companions takes only that parent's own companions
@@ -269,8 +276,11 @@ extension WorkspaceSidebar.Coordinator {
             highlight = index
             dropParent = item as? SidebarNode
         case .session:
-            guard let drop = store.sessionLocation(ofSession: rowID),
-                  flaggedTree || store.folder(ofSession: rowID) == nil || store.session(withID: rowID)?.parentID != nil else { return nil }
+            if !flaggedTree, store.session(withID: rowID)?.parentID == nil, let (folder, workspace) = store.folder(ofSession: rowID)
+                .flatMap({ store.folder(withID: $0.id) }), let row = workspace.sessions(inFolder: folder.id).firstIndex(where: { $0.id == rowID }) {
+                return resolveSessionMove(from: info, item: node(for: folder.id, kind: .folder), childIndex: row + 1)
+            }
+            guard let drop = store.sessionLocation(ofSession: rowID) else { return nil }
             target = .sessionRow(workspace: drop.workspace, sessionIndex: drop.index, sessionCount: drop.count)
         }
 
@@ -280,7 +290,7 @@ extension WorkspaceSidebar.Coordinator {
         }
         guard sources.count == sessionIDs.count,
               let move = SidebarDrop.resolveSessions(sources: sources, target: target, childIndex: childIndex,
-                                                     changesGroup: leavesFolder)
+                                                     changesGroup: leavesFolder || joinsFolder(folder, sessionIDs))
         else { return nil }
         if flaggedTree, !flaggedTreeView().changesView(moving: sessionIDs, to: move) { return nil }
         guard store.canMoveSessions(sessionIDs, toWorkspace: move.workspace, at: move.destination) else { return nil }
@@ -297,7 +307,11 @@ extension WorkspaceSidebar.Coordinator {
         return SessionMove(sessionIDs: sessionIDs, workspace: move.workspace,
                            dropChildIndex: highlight ?? move.dropChildIndex, destination: move.destination,
                            onFlaggedTreeRow: flaggedTree && rowKind == .session ? item as? SidebarNode : nil,
-                           dropParent: dropParent, leavesFolder: leavesFolder)
+                           dropParent: dropParent, leavesFolder: leavesFolder, folder: folder)
+    }
+
+    private func joinsFolder(_ folder: UUID?, _ ids: [UUID]) -> Bool {
+        folder != nil && ids.contains { store.folder(ofSession: $0)?.id != folder }
     }
 
     /// dropRow names the row a drop targets: the proposed node, or the root for a gap among the outline's

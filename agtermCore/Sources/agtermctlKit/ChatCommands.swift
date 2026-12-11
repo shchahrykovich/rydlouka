@@ -50,7 +50,7 @@ struct FolderCommands: ParsableCommand {
         abstract: "Folders of a workspace: show what they hold, and give their agents work.",
         discussion: "A folder is an agent: a task opens a session in it and starts Claude Code there. FOLDER is the name "
             + "from the sidebar or an id. The workspace of the calling session comes first, then every open window.",
-        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Move.self, Remove.self]
+        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Take.self, Move.self, Remove.self]
     )
 
     struct Add: RequestCommand {
@@ -123,6 +123,23 @@ struct FolderCommands: ParsableCommand {
 
         func makeRequest() throws -> ControlRequest {
             ControlRequest(cmd: .folderSession, target: folder, args: arguments(options, workspace: workspace))
+        }
+    }
+
+    struct Take: RequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "List open sessions under a folder.",
+            discussion: "folder take app --target 3f2a --target 91bc\n\nThe sessions come from any workspace of the folder's window and go on "
+                + "in their own directories. `session move WORKSPACE` takes them out again.")
+        @Argument(help: "The folder.") var folder: String
+        @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
+        @OptionGroup var target: BatchTargetOptions
+        @OptionGroup var options: ClientOptions
+
+        func makeRequest() throws -> ControlRequest {
+            var args = arguments(options, workspace: workspace)
+            args.targets = target.targets.isEmpty ? ["active"] : target.targets
+            return ControlRequest(cmd: .folderTake, target: folder, args: args)
         }
     }
 

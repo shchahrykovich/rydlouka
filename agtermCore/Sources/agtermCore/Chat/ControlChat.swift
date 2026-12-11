@@ -99,6 +99,8 @@ public enum FolderCommand: Equatable, Sendable {
     case move(String, ReorderDirection)
     /// Opens a shell in the folder.
     case session(String)
+    /// Lists open sessions of its window under the folder.
+    case take(String, sessions: [String])
 }
 
 public enum ChatCommand: Equatable, Sendable {
@@ -136,6 +138,7 @@ extension ControlDispatcher {
             case .folderRemove: command = .remove(target)
             case .folderShow: command = .show(target, file: args?.path?.trimmedOrNil)
             case .folderSession: command = .session(target)
+            case .folderTake: command = .take(target, sessions: args?.targets ?? ["active"])
             case .folderMove:
                 guard let direction = args?.to.flatMap(ReorderDirection.init(rawValue:)) else {
                     return ControlResponse(ok: false, error: "folder.move --to must be up|down|top|bottom")

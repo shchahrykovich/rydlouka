@@ -27,6 +27,16 @@ final class ChatAgentsTests: ChatTestCase {
         XCTAssertEqual(store.folder(withID: app.id)?.workspace.sessions(inFolder: app.id).count, 1)
     }
 
+    func testAnAgentMovedIntoAnotherFolderGetsNoTaskOfThatFolder() async throws {
+        let number = try channel()
+        let moved = try await idleAgent(in: number)
+        store.moveSessions([moved.id], toFolder: docs.id)
+        XCTAssertEqual(store.folder(ofSession: moved.id)?.id, docs.id)
+        try await center.say("@docs write", in: number)
+        XCTAssertEqual(typed, [], "its Claude Code works in the folder app")
+        XCTAssertEqual(store.folder(withID: docs.id)?.workspace.sessions(inFolder: docs.id).count, 2)
+    }
+
     func testABusyAgentGetsTheTaskWhenItIsFree() async throws {
         let number = try channel()
         let session = try await idleAgent(in: number)

@@ -63,6 +63,15 @@ extension ControlServer {
                 else { throw ChatStoreError(message: "a session could not be opened in \(folder.name)") }
                 store.setFolderExpanded(folder.id, expanded: true)
                 return ControlResponse(ok: true, result: ControlResult(id: session.id.uuidString))
+            case .take(let name, let sessions):
+                let (store, folder) = try folder(name, in: scope)
+                let window = library.windowID(for: store)?.uuidString
+                return resolveBatchSessions(sessions, window: window) { owner, ids in
+                    guard owner === store, store.moveSessions(ids, toFolder: folder.id) else {
+                        return ControlResponse(ok: false, error: "a companion moves into a folder only with its parent")
+                    }
+                    do { return try answer(folder.id, in: store) } catch { return Self.failure(error) }
+                }
             }
         } catch {
             return Self.failure(error)

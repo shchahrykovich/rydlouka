@@ -22,11 +22,13 @@ struct ControlDispatcherChatTests {
         _ = await dispatch(.folderTask, " app ") { $0.text = " add a page "; $0.chat = 3 }
         _ = await dispatch(.folderMove, "app") { $0.to = "top" }
         _ = await dispatch(.folderSession, "app")
+        _ = await dispatch(.folderTake, "app")
+        _ = await dispatch(.folderTake, "app") { $0.targets = ["s2", "s3"] }
         _ = await dispatch(.folderRemove, "app")
         #expect(actions.calls == [
             .folder(.add(path: "/work/app"), scope), .folder(.list, scope), .folder(.show("app", file: "README.md"), scope),
             .folder(.task("app", text: "add a page", chat: 3), scope), .folder(.move("app", .top), scope), .folder(.session("app"), scope),
-            .folder(.remove("app"), scope)
+            .folder(.take("app", sessions: ["active"]), scope), .folder(.take("app", sessions: ["s2", "s3"]), scope), .folder(.remove("app"), scope)
         ])
     }
 

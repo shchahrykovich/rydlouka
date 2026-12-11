@@ -202,8 +202,8 @@ paths:
 - A new channel past the first is a row without a channel (`unnamedChannel`) whose name is edited at once; the channel is
   made only when the edit is saved.
 - A session belongs to a folder through `Session.folderID` (`AppStore+WindowView`, `WorkspaceFolder.swift`), and its
-  place in `Workspace.sessions` stays flat. Drops reorder a folder's sessions inside it or take them out of it; a folder
-  takes no session from elsewhere, because the folder is where its agent works.
+  place in `Workspace.sessions` stays flat. Drops and Move to put any top-level session into a folder (`moveSessions(_:toFolder:at:)`),
+  reorder it there or take it out; its directory stays its own. A companion alone is refused.
 - A folded folder shows what it hides with the marker of a folded parent.
 - A folder row drags among the folders of its own workspace (`resolveFolderMove`); the slot comes from the cursor, as for a workspace.
   Dropped on another workspace it is added there, last, and stays in its own (`resolveFolderCopy`, a `.copy` drop).

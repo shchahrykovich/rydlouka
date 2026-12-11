@@ -92,7 +92,13 @@ final class ChatAgents {
 
     /// The session of the folder whose Claude takes the next task; nil when a new one has to be opened.
     func session(of folder: WorkspaceFolder, in workspace: Workspace) -> Session? {
-        workspace.sessions(inFolder: folder.id).last { chats.chat(ofAgent: $0.id) != nil && isAlive($0) }
+        workspace.sessions(inFolder: folder.id).last { chats.chat(ofAgent: $0.id) != nil && works($0, in: folder) && isAlive($0) }
+    }
+
+    /// False for an agent of another folder that the user moved into this one.
+    private func works(_ session: Session, in folder: WorkspaceFolder) -> Bool {
+        func resolved(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        return resolved(session.initialCwd) == resolved(folder.path)
     }
 
     private func isAlive(_ session: Session) -> Bool {

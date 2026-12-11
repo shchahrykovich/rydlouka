@@ -156,6 +156,31 @@ extension AppStore {
         scheduleTreeChanged()
     }
 
+    /// A companion goes into a folder only with its parent.
+    public func canMoveSessions(_ ids: [UUID], toFolder folderID: UUID) -> Bool {
+        guard folder(withID: folderID) != nil, !ids.isEmpty else { return false }
+        return ids.allSatisfy { id in session(withID: id).map { $0.parentID.map(ids.contains) ?? true } ?? false }
+    }
+
+    /// Lists the sessions under a folder, last without an index into its workspace's sessions. They go on in their own directories.
+    @discardableResult
+    public func moveSessions(_ ids: [UUID], toFolder folderID: UUID, at index: Int? = nil) -> Bool {
+        guard canMoveSessions(ids, toFolder: folderID), let workspace = folder(withID: folderID)?.workspace else { return false }
+        for moving in ids.compactMap({ session(withID: $0) }) where moving.parentID == nil { moving.folderID = folderID }
+        moveSessions(ids, toWorkspace: workspace.id, at: index ?? workspace.sessions.count)
+        scheduleTreeChanged() // the order can stay the same
+        return true
+    }
+
+    /// Moves the sessions to the workspace's other sessions, also those that a folder of that workspace lists now.
+    @discardableResult
+    public func moveSessions(_ ids: [UUID], outOfFoldersTo workspaceID: UUID) -> Int {
+        guard let workspace = workspaces.first(where: { $0.id == workspaceID }) else { return 0 }
+        let leaving = workspace.sessions.filter { ids.contains($0.id) && workspace.folder(of: $0) != nil }
+        takeOutOfFolder(ids)
+        return moveSessions(ids, toWorkspace: workspaceID) + (ids.count > 1 ? leaving.count : 0)
+    }
+
     public func setFolderExpanded(_ id: UUID, expanded: Bool) {
         guard let index = workspaces.firstIndex(where: { $0.folders.contains { $0.id == id } }),
               let position = workspaces[index].folders.firstIndex(where: { $0.id == id }),

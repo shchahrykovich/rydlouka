@@ -31,6 +31,9 @@ struct ChatCommandsTests {
         #expect(try request("folder", "move", "app", "--to", "top", "--workspace", "w1")
             == ControlRequest(cmd: .folderMove, target: "app", args: args { $0.to = "top"; $0.workspace = "w1" }))
         #expect(try request("folder", "session", "app") == ControlRequest(cmd: .folderSession, target: "app", args: ControlArgs()))
+        #expect(try request("folder", "take", "app") == ControlRequest(cmd: .folderTake, target: "app", args: args { $0.targets = ["active"] }))
+        #expect(try request("folder", "take", "app", "--target", "s1", "--target", "s2", "--workspace", "w1")
+            == ControlRequest(cmd: .folderTake, target: "app", args: args { $0.targets = ["s1", "s2"]; $0.workspace = "w1" }))
         #expect(try request("folder", "remove", "app") == ControlRequest(cmd: .folderRemove, target: "app", args: ControlArgs()))
     }
 

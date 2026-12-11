@@ -268,7 +268,7 @@ renumbering. Do not reintroduce a count anywhere.
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
-- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`
+- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`, `folder.take`
 - `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
   command with no public surface
 - `automation.list`, `automation.get`, `automation.add`, `automation.remove`, `automation.enable`, `automation.run`,
@@ -384,6 +384,7 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   typed in the app, does.
 - `ChatAgents` types a task only into a session that a task opened, and only while Claude Code there is idle: the Return
   that sends a task would also accept an open permission prompt. Anything else is held and tried again.
+  An agent that was moved into another folder gets no task of that folder: it works in its own directory.
 - A Claude Code it starts gets one extra hook, `chat waits --hook` on `PermissionRequest`, through `--settings`, so the user's own files are
   not changed. The card in the chat shows the command and the answer is given in the terminal, never in the chat.
 - An automation named with `@` answers in the chat that names it, in every chat. A folder of the workspace wins over a job of the same name.
