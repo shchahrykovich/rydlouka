@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.5.0 - 2026-12-11
+
+### New Features
+
+- **Open sessions on top of the sidebar.** The sidebar has two blocks. **Open** lists every session with its project and its state in words. **Projects** lists the workspaces in dimmer text. To bring the old tree back, choose **Under their workspace** in Settings ▸ General ▸ **Sessions in the sidebar**, or run `rydloukactl sidebar layout nested`
+- **Videos and other files in the folder view.** Videos and sounds have a player. Many files that were shown only as "too large" have a Quick Look preview. Drag the line next to the file list to change its width
+- **Menu for files in the folder view.** Right-click a file to open it in its default app, show it in Finder or move it to the Trash
+- **Sessions in folders.** Drag an open session onto a folder, or use **Move to** in its menu. `rydloukactl folder take` does the same
+- **Line number in open rules.** A rule that opens clicked files in your editor can use `$AGT_LINE`, so a click on `app.go:42` opens line 42
+- **Phones through another ssh server.** Settings ▸ Phones has fields for an ssh server other than the one in macOS, such as the one from Homebrew. `rydloukactl phone pair` takes `--sshd` and `--sshd-config`
+
+### Improved
+
+- pages at `http://NAME.localhost` load in an overlay. A click on such a link opens the overlay on macOS 26 and later only; on macOS 14 and 15 it opens your browser
+
+### Bug Fixes
+
+- a chat with lists scrolls to its last message
+- a `settings.json` that can't be read no longer ends the shells that Live mode keeps
+- installing the agent hooks leaves a shell config file alone when it can't be read. Before, its text was replaced
+
 ## v1.4.0 - 2026-12-10
 
 ### New Features
