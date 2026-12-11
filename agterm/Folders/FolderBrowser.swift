@@ -60,6 +60,29 @@ final class FolderBrowser {
         Task { await refresh() }
     }
 
+    /// Moves a file or a folder to the Trash. When it held the shown file, the next file of the same folder is shown.
+    func trash(_ path: String, with move: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
+        try move(URL(fileURLWithPath: path))
+        let goes = { (other: String) in other == path || other.hasPrefix(path + "/") }
+        let next = neighbor(of: path)
+        listed = listed.filter { !goes($0.key) }
+        expanded = expanded.filter { !goes($0) }
+        let directory = (path as NSString).deletingLastPathComponent
+        listed[directory]?.removeAll { $0.path == path }
+        if let selected, goes(selected) {
+            self.selected = next
+            if let next { stamps[next] = Self.stamp(next) }
+        }
+        arrange()
+        Task { await refresh() }
+    }
+
+    private func neighbor(of path: String) -> String? {
+        let files = (listed[(path as NSString).deletingLastPathComponent] ?? []).filter { !$0.isDirectory || $0.path == path }
+        guard let index = files.firstIndex(where: { $0.path == path }) else { return nil }
+        return (files.dropFirst(index + 1).first ?? files.prefix(index).last).map(\.path)
+    }
+
     /// Reads what changed, once a second, until the view goes away.
     func watch() async {
         while !Task.isCancelled {

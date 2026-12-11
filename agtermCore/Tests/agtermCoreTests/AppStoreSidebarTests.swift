@@ -53,6 +53,20 @@ struct AppStoreSidebarTests {
         #expect(store.sidebarWidth == AppStore.sidebarWidthMax)
     }
 
+    @Test func theFileListKeepsItsWidthPerWindowAndIsClamped() {
+        let store = makeStore()
+        #expect(store.folderListWidth == AppStore.folderListWidthDefault)
+        #expect(store.snapshot().folderListWidth == nil)
+
+        store.folderListWidth = 400
+        let restored = makeStore()
+        restored.restore(from: store.snapshot())
+        #expect(restored.folderListWidth == 400)
+
+        restored.restore(from: Snapshot(workspaces: [], folderListWidth: 9000))
+        #expect(restored.folderListWidth == AppStore.sidebarWidthMax)
+    }
+
     @Test func controlTreeReportsSidebarWidth() {
         let store = makeStore()
 

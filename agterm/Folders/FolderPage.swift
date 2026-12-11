@@ -1,18 +1,25 @@
 import agtermCore
 import SwiftUI
 
-/// A folder of a workspace: its files on the left, one of them on the right. It only shows them; the window's title
+/// A folder of a workspace: its files on the left, one of them on the right. The window's title
 /// names the folder and the tree marks the file.
 struct FolderPage: View {
     let browser: FolderBrowser
+    let store: AppStore
     let chromeText: Color
     let onClose: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             FolderTree(browser: browser, chromeText: chromeText)
-                .frame(width: 248)
-            Rectangle().fill(chromeText.opacity(0.1)).frame(width: 1)
+                .frame(width: store.folderListWidth)
+            ColumnDivider(color: chromeText.opacity(0.1), space: .named(Self.space)) {
+                store.folderListWidth = AppStore.clampSidebarWidth(Double($0))
+            } onEnd: {
+                store.save()
+            }
+            // the divider's handle reaches over the file
+            .zIndex(1)
             Group {
                 if let file = browser.selected {
                     FolderFileView(file: file, root: browser.root, revision: browser.revision,
@@ -25,8 +32,11 @@ struct FolderPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .font(.system(size: 13))
+        .coordinateSpace(.named(Self.space))
         .task(id: browser.root) { await browser.watch() }
     }
+
+    private static let space = "folder-page"
 
     private var hint: String {
         guard browser.isRead else { return "" }
@@ -48,6 +58,7 @@ private struct FolderTree: View {
                                       chromeText: chromeText) {
                             if row.entry.isDirectory { browser.toggle(row.id) } else { browser.show(row.id) }
                         }
+                        .contextMenu { menu(for: row.entry) }
                     }
                 }
                 .padding(8)
@@ -57,6 +68,25 @@ private struct FolderTree: View {
             }
         }
         .accessibilityIdentifier("folder-tree")
+    }
+
+    @ViewBuilder private func menu(for entry: FolderEntry) -> some View {
+        let file = URL(fileURLWithPath: entry.path, isDirectory: entry.isDirectory)
+        if !entry.isDirectory {
+            Button("Open in Default App") { if !NSWorkspace.shared.open(file) { NSSound.beep() } }
+        }
+        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        Divider()
+        Button("Move to Trash", role: .destructive) { trash(entry) }
+    }
+
+    private func trash(_ entry: FolderEntry) {
+        do {
+            try browser.trash(entry.path)
+        } catch {
+            let alert = NSAlert(error: error)
+            if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
+        }
     }
 }
 

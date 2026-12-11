@@ -1,4 +1,6 @@
 import agtermCore
+import AVKit
+import QuickLookUI
 import SwiftUI
 import WebKit
 
@@ -9,6 +11,10 @@ enum FolderDocument: Equatable, Sendable {
     /// An HTML file with the styles and pictures beside it.
     case file
     case pdf(Data)
+    /// A video or a sound that macOS can play.
+    case media
+    /// Any other file that is not text: what Quick Look shows for it.
+    case preview
     /// A pipe whose program has not written yet.
     case waiting
     case failure(String)
@@ -18,7 +24,10 @@ enum FolderDocument: Equatable, Sendable {
     static func load(_ path: String) async -> FolderDocument {
         let assets = MarkdownAssets.shared
         guard PipeFile.isPipe(path) else {
-            return await Task.detached(priority: .userInitiated) { read(path, assets: assets) }.value
+            let document = await Task.detached(priority: .userInitiated) { read(path, assets: assets) }.value
+            guard document == .preview, FolderListing.isMedia(path) else { return document }
+            let isPlayable = try? await AVURLAsset(url: URL(fileURLWithPath: path)).load(.isPlayable)
+            return isPlayable == true ? .media : .preview
         }
         switch await PipeFile.load(path: path, maxBytes: TextPage.maxBytes) {
         case .failure(let failure): return .failure(failure.description)
@@ -48,14 +57,20 @@ enum FolderDocument: Equatable, Sendable {
         case .picture:
             return ImageProbe.load(path: path).page { image in
                 .page(html: ImagePage.html(data: image.1, mimeType: image.0.mimeType), script: .none)
-            }
+            }.orPreview(of: path)
         case .drawing:
             return TextProbe.load(path: path).page { .page(html: ImagePage.html(data: Data($0.utf8), mimeType: "image/svg+xml"), script: .none) }
         case .pdf:
-            return PdfPage.read(path: path).page { .pdf($0) }
+            return PdfPage.read(path: path).page { .pdf($0) }.orPreview(of: path)
         case .text:
-            return TextProbe.load(path: path).page { text($0, of: path, assets) }
+            return TextProbe.load(path: path).page { text($0, of: path, assets) }.orPreview(of: path)
         }
+    }
+
+    // a file nobody can read has nothing to preview, so its message stays
+    private func orPreview(of path: String) -> FolderDocument {
+        guard case .failure = self, FileManager.default.isReadableFile(atPath: path) else { return self }
+        return .preview
     }
 }
 
@@ -96,6 +111,8 @@ struct FolderFileView: View {
                     note("Waiting for the program behind this pipe. It may ask you first.\n\(shown.file)")
                 case .failure(let message):
                     note(message)
+                case .media, .preview:
+                    FolderPreview(shown: shown, onClose: onClose)
                 case .page, .file, .pdf:
                     FolderWebView(shown: shown, root: root, theme: theme, onShow: onShow, onClose: onClose)
                 }
@@ -188,7 +205,7 @@ private struct FolderWebView: NSViewRepresentable {
             view.appearance = NSAppearance(named: theme.dark ? .darkAqua : .aqua)
             view.underPageBackgroundColor = NSColor(agtermHex: theme.background)
             switch shown.document {
-            case .waiting, .failure:
+            case .waiting, .failure, .media, .preview:
                 break
             case .page(let html, let script):
                 add(theme.script(themed: true), .atDocumentStart)
@@ -222,5 +239,66 @@ private struct FolderWebView: NSViewRepresentable {
             if let path = FolderListing.path(of: url.path, in: root) { onShow(path) }
             return .cancel
         }
+    }
+}
+
+/// A player for a video or a sound, and Quick Look for a document of another app.
+private struct FolderPreview: NSViewRepresentable {
+    let shown: FolderFileView.Shown
+    let onClose: () -> Void
+
+    func makeNSView(context _: Context) -> FolderPreviewView { FolderPreviewView() }
+
+    func updateNSView(_ view: FolderPreviewView, context _: Context) {
+        view.onClose = onClose
+        view.show(shown.document, of: shown.file, revision: shown.revision)
+    }
+
+    static func dismantleNSView(_ view: FolderPreviewView, coordinator _: ()) { view.clear() }
+}
+
+final class FolderPreviewView: NSView {
+    var onClose: () -> Void = {}
+    private(set) var player: AVPlayerView?
+    private(set) var quickLook: QLPreviewView?
+    private var shown: (document: FolderDocument, file: String, revision: Int)?
+
+    func show(_ document: FolderDocument, of file: String, revision: Int) {
+        if let shown, shown == (document, file, revision) { return }
+        clear()
+        shown = (document, file, revision)
+        let url = URL(fileURLWithPath: file)
+        if document == .media {
+            let view = AVPlayerView(frame: bounds)
+            view.controlsStyle = .inline
+            view.player = AVPlayer(url: url)
+            player = view
+            fill(with: view)
+        } else if let view = QLPreviewView(frame: bounds, style: .normal) {
+            quickLook = view
+            fill(with: view)
+            view.previewItem = url as NSURL
+        }
+    }
+
+    /// Stops the sound too, which goes on without the view.
+    func clear() {
+        player?.player?.pause()
+        player?.player = nil
+        player?.removeFromSuperview()
+        // never close(): it aborts the app when Quick Look has not activated the view yet
+        quickLook?.previewItem = nil
+        quickLook?.removeFromSuperview()
+        (player, quickLook, shown) = (nil, nil, nil)
+    }
+
+    private func fill(with view: NSView) {
+        view.autoresizingMask = [.width, .height]
+        view.setAccessibilityIdentifier("folder-file-preview")
+        addSubview(view)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { onClose() } else { super.keyDown(with: event) }
     }
 }

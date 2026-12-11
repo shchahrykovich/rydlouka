@@ -391,6 +391,11 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - An automation named with `@` answers in the chat that names it, in every chat. A folder of the workspace wins over a job of the same name.
 - The folder view reads a named pipe (`PipeFile`) only when the user chooses it: each read can make 1Password ask, and a write changes
   the pipe's mtime, so `FolderBrowser` gives it a constant stamp. `BoundedFile`, behind clicked links, still refuses pipes.
+- `FolderPreviewView` shows what no page can: `AVPlayerView` for a playable video or sound, `QLPreviewView` for the rest.
+  Never call `QLPreviewView.close()`: it aborts the whole app on a view Quick Look has not activated. Quick Look also drew an mp4 as
+  an empty view there, which is why media has its own player.
+- The file list's width (`AppStore.folderListWidth`) is per window and has no control form, and neither has its file menu:
+  a script has `open` and the shell.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows
   messages, folders and waits only.
 

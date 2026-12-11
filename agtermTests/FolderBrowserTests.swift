@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import WebKit
 import XCTest
@@ -70,10 +71,115 @@ final class FolderBrowserTests: XCTestCase {
         guard case .page(_, .text) = table else { return XCTFail("\(table)") }
         let page = await FolderDocument.load(path("a.html"))
         XCTAssertEqual(page, .file)
-        for name in ["a.bin", "gone.txt"] {
-            let failed = await FolderDocument.load(path(name))
-            guard case .failure = failed else { return XCTFail("\(name): \(failed)") }
+        let binary = await FolderDocument.load(path("a.bin"))
+        XCTAssertEqual(binary, .preview)
+        let failed = await FolderDocument.load(path("gone.txt"))
+        guard case .failure = failed else { return XCTFail("\(failed)") }
+    }
+
+    func testAFileTooLargeForTextAndABrokenPictureGoToQuickLook() async throws {
+        try Data(count: TextPage.maxBytes + 1).write(to: root.appendingPathComponent("big.log"))
+        try write("not a picture", to: "a.png")
+        for name in ["big.log", "a.png"] {
+            let document = await FolderDocument.load(path(name))
+            XCTAssertEqual(document, .preview, name)
         }
+    }
+
+    func testASoundGetsThePlayerAndABrokenVideoQuickLook() async throws {
+        try makeSound("a.wav")
+        try Data([0, 255, 0, 255]).write(to: root.appendingPathComponent("a.mp4"))
+        let sound = await FolderDocument.load(path("a.wav"))
+        XCTAssertEqual(sound, .media)
+        let broken = await FolderDocument.load(path("a.mp4"))
+        XCTAssertEqual(broken, .preview)
+    }
+
+    func testThePlayerStopsWhenAnotherFileIsShown() throws {
+        try makeSound("a.wav")
+        let view = FolderPreviewView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        view.show(.media, of: path("a.wav"), revision: 0)
+        let player = try XCTUnwrap(view.player?.player)
+        XCTAssertEqual(player.rate, 0, "a file is not played before the user asks")
+        view.show(.media, of: path("a.wav"), revision: 0)
+        XCTAssertIdentical(view.player?.player, player)
+        player.play()
+        view.show(.preview, of: path("README.md"), revision: 0)
+        XCTAssertEqual(player.rate, 0)
+        XCTAssertNil(view.player)
+        XCTAssertNotNil(view.quickLook)
+        view.clear()
+        XCTAssertTrue(view.subviews.isEmpty)
+    }
+
+    func testQuickLookIsTakenAwayInAndOutsideAWindow() async throws {
+        try makeSound("a.wav")
+        for isInWindow in [false, true] {
+            for pause in [0, 300] {
+                weak var gone: NSView?
+                let view = FolderPreviewView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+                if isInWindow {
+                    let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                    window.isReleasedWhenClosed = false
+                    window.contentView = view
+                    window.orderFront(nil)
+                    self.window = window
+                }
+                for name in ["README.md", "a.wav"] {
+                    view.show(.preview, of: path(name), revision: 0)
+                    gone = view.quickLook
+                    XCTAssertNotNil(gone)
+                    try await Task.sleep(for: .milliseconds(pause))
+                }
+                view.removeFromSuperview()
+                view.clear()
+                XCTAssertTrue(view.subviews.isEmpty)
+                window?.close()
+                window = nil
+                let deadline = Date().addingTimeInterval(30)
+                while gone != nil, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+                XCTAssertNil(gone, "window: \(isInWindow), pause: \(pause)")
+            }
+        }
+    }
+
+    private func makeSound(_ name: String) throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8000))
+        buffer.frameLength = 8000
+        try AVAudioFile(forWriting: root.appendingPathComponent(name), settings: format.settings).write(from: buffer)
+    }
+
+    func testAFileMovedToTheTrashLeavesItsPlaceToTheNextOne() async throws {
+        for name in ["a/1.txt", "a/2.txt"] { try write(name, to: name) }
+        let browser = FolderBrowser(root: root.path)
+        browser.show(path("a/1.txt"))
+        await browser.refresh()
+        let remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+
+        try browser.trash(path("a/1.txt"), with: remove)
+        XCTAssertEqual(browser.selected, path("a/2.txt"))
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "b", "2.txt", "README.md"])
+        try browser.trash(path("a/2.txt"), with: remove)
+        XCTAssertNil(browser.selected)
+    }
+
+    func testAFolderMovedToTheTrashTakesTheShownFileWithIt() async throws {
+        let browser = FolderBrowser(root: root.path)
+        browser.show(path("a/b/c.txt"))
+        await browser.refresh()
+        try browser.trash(path("a"), with: { try FileManager.default.removeItem(at: $0) })
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["README.md"])
+        XCTAssertEqual(browser.selected, path("README.md"))
+        XCTAssertTrue(browser.expanded.isEmpty)
+    }
+
+    func testAFileThatCannotBeMovedStaysInTheList() async throws {
+        let browser = FolderBrowser(root: root.path)
+        await browser.refresh()
+        XCTAssertThrowsError(try browser.trash(path("README.md"), with: { _ in throw CocoaError(.fileWriteNoPermission) }))
+        XCTAssertEqual(browser.selected, path("README.md"))
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "README.md"])
     }
 
     /// A pipe like the `.env` of 1Password: each reader gets the contents from the program behind it.

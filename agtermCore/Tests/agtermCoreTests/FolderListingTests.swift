@@ -32,6 +32,11 @@ struct FolderListingTests {
         #expect(FolderListing.kind(ofFile: "/w/" + name) == kind)
     }
 
+    @Test(arguments: [("clip.mp4", true), ("a.MOV", true), ("a.wav", true), ("index.ts", false), ("a.png", false), ("mp4", false)])
+    func videosAndSoundsAreKnownByName(name: String, isMedia: Bool) {
+        #expect(FolderListing.isMedia("/w/" + name) == isMedia)
+    }
+
     @Test func onlyFilesInsideTheFolderAreFound() {
         #expect(FolderListing.path(of: "A/deep/page.html", in: root) == root + "/A/deep/page.html")
         #expect(FolderListing.path(of: root + "/File2.txt", in: root) == root + "/File2.txt")

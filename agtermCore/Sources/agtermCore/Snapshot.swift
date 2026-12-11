@@ -16,6 +16,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var workspaces: [WorkspaceSnapshot]
     /// The window's sidebar width in points; nil = the default.
     public var sidebarWidth: Double?
+    /// The width of the file list in the folder view; nil = the default.
+    public var folderListWidth: Double?
     /// Whether the window's sidebar is shown; nil = the default (shown).
     public var sidebarVisible: Bool?
     /// Which view the sidebar renders (the workspace tree or the flagged view); nil = `.tree`.
@@ -36,8 +38,9 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public init(version: Int = Snapshot.currentVersion, selectedSessionID: UUID? = nil,
                 workspaces: [WorkspaceSnapshot] = [], sidebarWidth: Double? = nil, sidebarVisible: Bool? = nil,
                 sidebarMode: SidebarMode? = nil, focusedWorkspaceIDs: [UUID]? = nil, focusEnabled: Bool? = nil,
-                sessionRecency: [UUID]? = nil, flaggedOrder: [UUID]? = nil) {
+                sessionRecency: [UUID]? = nil, flaggedOrder: [UUID]? = nil, folderListWidth: Double? = nil) {
         self.version = version
+        self.folderListWidth = folderListWidth
         self.selectedSessionID = selectedSessionID
         self.workspaces = workspaces
         self.sidebarWidth = sidebarWidth
@@ -51,7 +54,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case version, selectedSessionID, workspaces, sidebarWidth, sidebarVisible, sidebarMode
-        case focusedWorkspaceIDs, focusEnabled, sessionRecency, flaggedOrder, catalogOperations
+        case focusedWorkspaceIDs, focusEnabled, sessionRecency, flaggedOrder, catalogOperations, folderListWidth
     }
 
     /// The legacy single-workspace focus key from before the focus SET existed. Its own key type with no
@@ -87,6 +90,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
         selectedSessionID = (try? c.decodeIfPresent(UUID.self, forKey: .selectedSessionID)) ?? nil
         workspaces = try c.decode([WorkspaceSnapshot].self, forKey: .workspaces)
         sidebarWidth = (try? c.decodeIfPresent(Double.self, forKey: .sidebarWidth)) ?? nil
+        folderListWidth = (try? c.decodeIfPresent(Double.self, forKey: .folderListWidth)) ?? nil
         sidebarVisible = (try? c.decodeIfPresent(Bool.self, forKey: .sidebarVisible)) ?? nil
         sidebarMode = (try? c.decodeIfPresent(SidebarMode.self, forKey: .sidebarMode)) ?? nil
         let legacyContainer = try decoder.container(keyedBy: LegacyCodingKeys.self)

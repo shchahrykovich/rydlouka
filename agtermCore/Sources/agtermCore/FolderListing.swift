@@ -52,6 +52,15 @@ public enum FolderListing {
         return type == "svg" ? .drawing : .text
     }
 
+    private static let media: Set<String> = [
+        "mp4", "m4v", "mov", "qt", "avi", "mkv", "webm", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "aif", "aiff", "caf", "flac", "ogg", "opus"
+    ]
+
+    /// Whether the name is of a video or a sound. `ts` is left out: in a project it is TypeScript.
+    public static func isMedia(_ path: String) -> Bool {
+        media.contains((path as NSString).pathExtension.lowercased())
+    }
+
     /// The file or folder `name` inside `root`; nil when it is not there or lies outside.
     public static func path(of name: String, in root: String) -> String? {
         guard let path = MarkdownPage.lexicalPath(name, folder: root), FileManager.default.fileExists(atPath: path) else { return nil }
