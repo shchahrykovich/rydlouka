@@ -54,10 +54,14 @@ private struct ChatBlock: View {
         case .table(let table):
             ChatTable(table: table, chromeText: chromeText)
         case .list(let items):
-            Grid(alignment: .topLeading, horizontalSpacing: 7, verticalSpacing: 4) {
+            // not a `Grid`: it reports too small a height for wrapped items, and the end of the chat is then out of reach
+            let widest = items.map(\.marker).max { $0.count < $1.count } ?? ""
+            VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    GridRow {
-                        Text(item.marker).monospacedDigit().opacity(0.75).gridColumnAlignment(.trailing)
+                    HStack(alignment: .top, spacing: 7) {
+                        Text(widest).hidden()
+                            .overlay(alignment: .trailing) { Text(item.marker).fixedSize() }
+                            .monospacedDigit().opacity(0.75)
                         ChatBlocks(blocks: item.blocks, chromeText: chromeText, spacing: 4)
                     }
                 }
