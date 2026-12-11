@@ -28,9 +28,16 @@ public enum OpenSessionRow {
 
     /// Where the session is: its workspace, then its folder when that adds a name, or the directory of a top-level session.
     public static func place(of session: Session, in workspace: Workspace) -> String {
-        guard !workspace.isRoot else { return (session.focusedCwd as NSString).abbreviatingWithTildeInPath }
+        guard !workspace.isRoot else { return withTilde(session.focusedCwd) }
         guard let folder = workspace.folder(of: session), !folder.isNamed(workspace.name) else { return workspace.name }
         return "\(workspace.name) / \(folder.name)"
+    }
+
+    // Foundation on Linux has no abbreviatingWithTildeInPath
+    private static func withTilde(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        guard path == home || path.hasPrefix(home + "/") else { return path }
+        return "~" + path.dropFirst(home.count)
     }
 }
 

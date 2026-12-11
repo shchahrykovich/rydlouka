@@ -37,8 +37,11 @@ struct OpenSessionRowTests {
         let store = makeStore()
         store.ensureRoot()
         let root = try #require(store.rootWorkspace)
-        let session = try #require(store.addSession(toWorkspace: root.id, cwd: NSHomeDirectory() + "/notes", select: false))
-        #expect(OpenSessionRow.place(of: session, in: try #require(store.rootWorkspace)) == "~/notes")
+        let home = NSHomeDirectory()
+        for (cwd, text) in [(home + "/notes", "~/notes"), (home, "~"), (home + "2/notes", home + "2/notes")] {
+            let session = try #require(store.addSession(toWorkspace: root.id, cwd: cwd, select: false))
+            #expect(OpenSessionRow.place(of: session, in: try #require(store.rootWorkspace)) == text)
+        }
     }
 
     @Test func oneRowStandsForAWorkspaceAndItsOnlyFolderOfTheSameName() throws {
