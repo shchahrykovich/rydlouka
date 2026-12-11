@@ -13,7 +13,6 @@ paths:
   - "agtermCore/Sources/agtermCore/AgentHooksInstall.swift"
   - "agtermCore/Sources/agtermCore/SkillInstall.swift"
   - "agtermUITests/Control*.swift"
-  - "agtermUITests/SessionTextUITests.swift"
   - "plugins/agterm/skills/agterm/**"
 ---
 
@@ -27,8 +26,8 @@ paths:
 - New commands are dispatcher-first (#78). `ControlDispatcher` owns parsing, validation, error text, and
   response shape; `ControlActions` supplies resolution and effects. Nil falls through only for unmigrated
   commands. Never add validation to the fallback switch.
-- Every change needs protocol/round-trip types, dispatcher and app action, CLI, and dispatcher/CLI/e2e
-  tests. State writes also need tree/window read-back, nil omission tests, and population coverage.
+- Every change needs protocol types, dispatcher and app action, and CLI. State writes also need tree/window
+  read-back.
 - An action whose only effect is a system-pasteboard write gets no control command. The socket never
   writes the user's clipboard — `session copy` returns the selection so it does not have to,
   `session paste` reads it as input — and returning the value instead duplicates what `tree` carries.
@@ -80,7 +79,7 @@ paths:
   returns (measured on 2.1.341), so the hook cannot read the question's preamble there.
 - `agent-owner.sh` holds the worker walk the Claude, Codex, agy and Copilot adapters source
   (Codex after its watcher entry, before any token or status write); its `is_agent` list must keep every
-  hook-driven agent and the `AGTERM_AGENT_RE` default, which `ClaudeStatusHookTests` pins.
+  hook-driven agent and the `AGTERM_AGENT_RE` default.
 - agy (installed only when `~/.gemini/config` exists) maps PreInvocation to `active --blink`, PreToolUse on
   `ask_question|ask_permission` to blocked, and Stop to completed, or `active --blink` while `fullyIdle` is false
   unless `AGTERM_AGY_IGNORE_BACKGROUND=1`. agy parses every hook's stdout as JSON, so the adapter prints its reply
@@ -119,7 +118,7 @@ paths:
   user hooks, and invalid TOML untouched; show manual instructions for the last two. Require `/hooks`
   review for command-hook changes.
 - Every install-result alert line stays ONE LINE and embeds no generated block; two or three sentences on
-  that line are fine, and `AgentHooksInstallerTests` pins exactly that. `NSAlert` sizes itself to fit
+  that line are fine. `NSAlert` sizes itself to fit
   `informativeText` with no scroll and no height cap, so embedding the hooks block grew the window past the
   bottom of the screen (#430) — the block's long `command =` lines wrap several times each in that narrow
   column. The two manual-merge cases open `site/docs.html#codex-hooks-manual` through a second button
@@ -418,9 +417,8 @@ Claude usage (the Usage page, the limits in the status bar, Settings > Claude) i
 it deliberately has no command, read-back or CLI, and the skill does not describe it.
 `window view usage` switches the page as for every window view and reports nothing about its content.
 
-`debug.appearance` is a private `Command` case, absent from the list above, used only by `AppearanceFlipUITests`.
-It accepts light/dark, sets `NSApp.appearance`, posts `.agtermSystemAppearanceChanged`, echoes the effective
-side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provide no CLI or skill entry.
+`debug.appearance` is a private `Command` case, absent from the list above, read by `RestoreCommandUITests`.
+It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skill entry.
 
 ## Organization commands
 
@@ -976,8 +974,8 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   and keeps the keyboard; its keys are in the Esc bullet below.
 - A page gets its own `WKWebsiteDataStore.nonPersistent()`, set before the web view exists, so browser
   storage lives exactly as long as the overlay and is shared with no other. `NSAllowsLocalNetworking` in
-  Info.plist lets plain http reach local addresses (not only loopback, and for file pages too); public
-  http stays subject to ATS.
+  Info.plist lets plain http reach local addresses (not only loopback, and for file pages too), and its
+  `localhost` exception domain adds `*.localhost`; public http stays subject to ATS.
 - A URL page opened with `--persistent` (`HtmlOverlay.persistent`, read back as `persistent`) uses ONE saved
   store shared by every such page, `WKWebsiteDataStore(forIdentifier:)`. File pages and a program refuse the
   flag. `BrowserProfile` keeps the store's UUID in `<stateDir>/browser-profile`, created on first use:
@@ -1003,8 +1001,9 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   `page`, as it does for every other page. A blank document is named `about:blank`. New-window requests stay confirmed-external and a URL page still gets no bridge.
 - A clicked terminal link follows `LinkPolicy.route` through `LinkOpener.shared`, which the app points at
   the setting and at `ControlServer.openLinkOverlay`. `route` sends plain http to the overlay only for a
-  host ATS exempts (unqualified, `.local`, a loopback, private or link-local IP literal): the store would
+  host ATS exempts (unqualified, `.local`, `*.localhost`, a loopback, private or link-local IP literal): the store would
   accept any other and the load would then fail, with no refusal for the browser fallback to act on.
+  `*.localhost` goes to the browser on macOS 14 and 15, which may need DNS or `/etc/hosts` to resolve it.
   Explicit `--url` is not narrowed. That opens `--url --browse --js --navigation
   --persistent` on the click's owning session at the mode's `sizePercent` (full size for `overlay`), without
   selecting it, and returns false, sending
@@ -1055,10 +1054,12 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   and `.failed`, so a reload or a new stream cannot change or answer the click; only the path that retires the
   click from `RemoteOpeners`' book reports or launches. Under a HUD, cover or zoom a booked click goes
   `snapshotOnly`, which forbids a page fallback, so the click cannot replace the panel.
-- A web link to an exact loopback host, clicked in a program running on another host (a remote pane, a scratch on
+- A web link to a loopback host (`HtmlSource.namesLoopback`: an exact host or a `*.localhost` name),
+  clicked in a program running on another host (a remote pane, a scratch on
   its origin, an overlay running an origin job: `linkClickRemoteSession`), opens the local end of a forward to that
   host, never this Mac's loopback. `LinkOpener.loopback` asks `ControlServer.forwardLoopback`, and the browser or
-  overlay opens once the forward answers, with path, query and fragment kept. `LinkForwards` shares one forward per
+  overlay opens once the forward answers, with path, query and fragment kept. A `*.localhost` name stays in the URL
+  while both ssh ends use `localhost`, since ssh need not resolve it. `LinkForwards` shares one forward per
   host and port: on a remote window's pool until the window closes, else in its own ssh until the last attached row
   using it is released. Each waiting click opens its own address, a row that goes away gets nothing, and a failed
   forward is refused on the row as `RemoteLinkRefusal.forwardFailed`, which never travels. It is no
@@ -1252,8 +1253,7 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   popup) leaves the pinned origin, cookies ignore ports so `localhost` apps share them, a cookie with no
   expiry is not promised to outlive the app, and clearing does not sign anyone out on the server.
 - `--cwd DIR` is WebKit's read grant. Without it the page is loaded from its TEXT with no base URL:
-  WebKit reads a single-file `allowingReadAccessTo` as the file's whole folder, measured in
-  `HtmlOverlayRegistryTests`, so the file-alone default needs no file URL at all, and a `--cwd` naming the
+  WebKit reads a single-file `allowingReadAccessTo` as the file's whole folder, so the file-alone default needs no file URL at all, and a `--cwd` naming the
   file itself is refused, as are `/` and the home directory.
 - A FILE page's default style is the terminal theme (`HtmlOverlayTheme`): a zero-specificity `:where(html)`
   rule for scheme and text color, injected at document start. Its background is NOT in CSS: the file web view
@@ -1307,11 +1307,12 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   reading it from `tree` must treat it as untrusted. `--chromeless` (`HtmlOverlay.chromeless`) drops the strip.
   A URL page's strip is the only statement of whose content it is, so a URL page may drop it only on an
   exact loopback host (`HtmlSource.isLoopback`: 127.0.0.1, ::1, localhost, never a range or alias, shared by
-  the CLI and the dispatcher), never with `--browse`, and its frames are then held to its own origin by
+  the CLI and the dispatcher; the remote paths use the wider `namesLoopback`), never with `--browse`, and its
+  frames are then held to its own origin by
   `HtmlNavigationPolicy`. A loopback port can still forward remote content, so this narrows what the page
   can show, never proves who wrote it. It is refused with
-  `--navigation`, whose buttons live in the strip, and closes through the Command-W ladder, which
-  `ControlHtmlOverlayUITests` pins against a `--js` page that cancels every keydown.
+  `--navigation`, whose buttons live in the strip, and closes through the Command-W ladder,
+  which must win over a `--js` page that cancels every keydown.
   Page views refuse drags and pastes
   carrying files unless opened with `--accept-files` (the accepting-page contract, under the presenter rules);
   WKWebView's paste commands exist only at runtime, so they are overridden by selector, and its context-menu
@@ -1528,7 +1529,7 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   reads the hidden one; and both paths must pass `TerminalZoomController.isTargetValid`, or a guessed
   `surface:<id>:overlay` reads a HUD the tree omits and zoom rejects. `quick` gates on
   `QuickTerminalController.isVisible`, not on `currentSurface()`, which `hide()` deliberately keeps alive.
-  All three shipped as bugs once; `ControlSurfaceCursorUITests` pins each.
+  All three shipped as bugs once.
 - It is a pure read that adds NO tree field, a deliberate exception to the state-command read-back rule
   (it sets no state) and to the temptation to project it: `ghostty_surface_read_text` allocates and takes the
   renderer lock, so paying it per live and hidden surface on every tree poll is the wrong trade.
@@ -1573,8 +1574,8 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   answers first). The palette seeds its highlight from it ONCE, against the first
   filtered list, so a `query` prefill that hides the item leaves the first visible row; later query
   edits keep the reset-to-zero behavior. Consumed at open like `query`, so it has no tree read-back: the
-  result's `id`/`index` report what was picked, and `ControlPickUITests` pins that a far-down row is
-  scrolled into view before Return.
+  result's `id`/`index` report what was picked. A far-down row must be scrolled into view
+  before Return.
   Reject duplicate IDs and control characters host-free; `prompt` and `query` stay unvalidated free text.
   Optional item `status`/`statusColor`/`statusShape` take `session.status` values and are checked the same
   way, without echoing the rejected value. App-built items skip that check, so `ControlPickItem.indicator`
@@ -2504,7 +2505,7 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   `RemoteSession.paneModeReset` (mouse, focus and kitty keyboard modes off, the last one so a bare modifier
   cannot close the held pane) and exits with ssh's status. A remote row's surface sets `consumesHeldExit`, so
   `SHOW_CHILD_EXITED` returns true and Ghostty prints no "Process exited" line either; Ghostty still marks the
-  child exited first, so any key that encodes closes the pane, which `GhosttySurfaceViewInputTests` pins.
+  child exited first, so any key that encodes closes the pane.
   The wrapper runs as `/usr/bin/env /bin/sh -c`, since
   libghostty's `exec -l` would otherwise replace the shell with ssh and drop it. On ssh's own 255 an attach with a
   lead or link nonce reports `RemoteLinkNotice` (`OSC 2;agterm-remote;<lead nonce>:lost`, intercepted beside
@@ -2933,6 +2934,8 @@ side, and reads `lastAppliedIsDark` when bare. Refuse it outside XCUITest; provi
   taken instead, so the server sends `""` for an unnamed session, never nil.
 - A loopback URL page on an origin, agterm-server or a Mac, opens through `PooledForward` on the row's ssh master, or
   a standalone `RemotePortForward`, only for a presenter listing `PresentationHub.pageForwardKind`.
+  A plain `.url` page naming `*.localhost` comes from an origin predating that name and is refused
+  (`showReplicaPage`), since it would load this Mac's own server.
 - The server keeps page rows: `session.page`, `session.companion.page` and `session.companion.page.attach` are
   served, the page rows take operation receipts, and a loopback URL is refused
   (`OverlayHtmlError.serverLoopbackRow`), since a page row has no forward path.

@@ -1330,8 +1330,10 @@ error keeps those names for compatibility.
   server must be reachable from the agterm the command reaches, where `localhost` points: this Mac from a local
   session, the host from a session agterm-server or another Mac runs, whose page the Mac showing it reaches through
   an ssh forward (a page session or page companion on a loopback URL is still refused there). Plain http works for
-  local addresses (localhost, `.local`, private and link-local IP addresses); use https for public hosts and IP
-  addresses outside those ranges, including Tailscale's 100.x addresses. Pass `--js` for web
+  local addresses (localhost, `*.localhost`, `.local`, loopback, private and link-local IP addresses); use https for public
+  hosts and IP addresses outside those ranges, including Tailscale's 100.x addresses. A `*.localhost` name such as
+  `http://app.localhost:3000/` resolves by itself on macOS 26 and later; macOS 14 and 15 need DNS or `/etc/hosts`
+  to know it. Pass `--js` for web
   apps that require client-side JavaScript; without it only the static markup renders. The page is pinned to
   its origin: same-origin navigations and redirects load in place; a clicked link elsewhere, or a clicked
   link's redirect elsewhere, goes through the confirmation above and leaves the page loaded; a redirect to another
@@ -2386,7 +2388,8 @@ Key Mapping). Four verbs, line-based; blank lines and `#` comments ignored:
   a file is ⌘-clicked. Selectors are comma-separated, no spaces: `*.ext` (any case) or an exact file name; a
   file name beats an extension, and a selector named again on a later line moves there with a diagnostic.
   No chord, no `--repeat`, and no `{AGT_…}` token: the shell text runs verbatim under `/bin/sh -c` from
-  HOME, the file in `$AGT_PATH` and the clicked pane's context in the other `$AGT_*` variables.
+  HOME, the file in `$AGT_PATH`, the line a clicked `path:line` names in `$AGT_LINE` (empty when it names none) and
+  the clicked pane's context in the other `$AGT_*` variables.
 
   ```text
   open *.md,*.markdown --error-hud glow-page.sh "$AGT_PATH"
@@ -2543,9 +2546,9 @@ click opened (`clicked` in `htmlOverlays`) that was hidden on this Mac with ⇧�
 replaces it and shows the new page, and a clicked picture, markdown, HTML or text file does the same. A page that is only out
 of sight under a newer pane overlay, or one the presenting Mac shows, is not replaced.
 A plain `http` link uses the overlay
-only for a host the page could load: an unqualified name such as `localhost`, a `.local` name, or an IP
-address; `http` to any other host name opens in the browser. `mailto`, `ftp` and `file` links are
-unaffected. The setting is the one in Settings > General > Open links in. App-global; refuses a target or
+only for a host the page could load: an unqualified name such as `localhost`, a `*.localhost` name on macOS 26
+and later, a `.local` name, or a loopback, private or link-local IP address; `http` to any other host opens in
+the browser. `mailto`, `ftp` and `file` links are unaffected. The setting is the one in Settings > General > Open links in. App-global; refuses a target or
 `--window`. Read back `linkOpenMode` at the top of `tree --json`. No event reports a change.
 
 ## router
@@ -3223,7 +3226,7 @@ same four ssh options, the same installer-owned execution settings and the same 
 own `~/.ssh/authorized_keys` and the state directory's `phone-push.json`, never opens the socket and needs no running agterm; it works on a Mac and on an
 agterm-server host. A Mac's Settings ▸ Phones does the same.
 
-- `phone pair [--address HOST] [--port PORT] [--show-code]` prints a QR pairing code, waits until the iPhone app scans
+- `phone pair [--address HOST] [--port PORT] [--sshd PATH] [--sshd-config FILE] [--show-code]` prints a QR pairing code, waits until the iPhone app scans
   it, asks on the terminal to confirm the phone, which shows the same six digits, and prints `added NAME` on `y`; any
   other answer, two minutes without one, or Ctrl-C leaves the phone out. It needs a terminal on stdin. The address
   defaults to the Tailscale name, else the host name, and the port to the one sshd reports, else 22; `--show-code`
@@ -3234,7 +3237,11 @@ agterm-server host. A Mac's Settings ▸ Phones does the same.
   printed, only the reason, when no ssh server answers with this host's ed25519 or ECDSA keys, sshd is older than
   OpenSSH 9.3, or it runs a `ForceCommand`, allows tunnel forwarding or reads another `AuthorizedKeysFile` for this
   account. Only the sshd on the code's port is checked, so any other sshd reading the same keys file must also honor
-  the code's command and refuse it tunnels. A phone that already lists the host leaves the code unused; one that
+  the code's command and refuse it tunnels. For an ssh server other than the system one (Homebrew's OpenSSH, Remote
+  Login off), `--sshd` names its program by absolute path and `--sshd-config` the config it runs with, by default that
+  server's own; every check reads that config, so it must be the one the server runs, with no `-o` overriding it, and `--port` is needed when the
+  port comes from `-p` or a `ListenAddress`. Settings ▸ Phones keeps its own choice (Use a non-standard ssh server), which the command does
+  not read. A phone that already lists the host leaves the code unused; one that
   removed the host while this host kept its key pairs again with the same entry, and the code ends.
 - `phone list [--json]` lists the entries agterm wrote: name, paired date, id; `--json` adds `push`, true while the
   phone has given this host a registration for alerts.
