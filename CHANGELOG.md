@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.5.1 - 2026-12-11
+
+### New Features
+
+- **Rydlouka Graphite theme.** Dark grey with softer text and colors, for long work. Choose it in View ▸ Select Theme…
+- **Collapse inactive workspaces.** Settings ▸ General can collapse a workspace with no sessions and nothing unread after 5 minutes. It is off by default
+
+### Improved
+
+- sessions are under their workspaces again. The separate **Open** list of 1.5.0 is removed, with its setting and the `rydloukactl sidebar layout` command
+- a workspace with open sessions is at full brightness, and one without sessions is dimmer
+- the numbers of unread messages, the status icons and the workspace images have calmer colors
+
+### Bug Fixes
+
+- the buttons that appear under the pointer in the sidebar no longer stay on other workspaces
+
 ## v1.5.0 - 2026-12-11
 
 ### New Features
