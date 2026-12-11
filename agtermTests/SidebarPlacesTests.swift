@@ -122,6 +122,11 @@ final class SidebarPlacesTests: ChatTestCase {
         coordinator.folderButtonClicked(folder)
         XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.map(\.name), ["app", "docs", "news"])
         XCTAssertEqual(store.shownFolderID.flatMap { store.folder(withID: $0)?.folder.path }, news)
+        XCTAssertNil(window.attachedSheet)
+
+        coordinator.folderButtonClicked(folder)
+        XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.count, 3)
+        window.endSheet(try XCTUnwrap(window.attachedSheet, "nothing says that the folder is already there"))
     }
 
     func testTheHoverButtonsStayOnlyOnTheRowUnderThePointer() throws {

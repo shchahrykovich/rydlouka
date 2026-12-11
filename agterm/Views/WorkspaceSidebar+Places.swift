@@ -200,9 +200,20 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     func addFolder(_ path: String, toWorkspace workspaceID: UUID) {
+        let before = store.workspaces.first { $0.id == workspaceID }?.folders ?? []
         guard case .success(let folder) = store.addFolder(path, toWorkspace: workspaceID) else { return NSSound.beep() }
         store.noteUserActivity()
         store.showFolder(folder.id)
+        if before.contains(where: { $0.id == folder.id }) { showAlreadyAdded(folder) }
+    }
+
+    private func showAlreadyAdded(_ folder: WorkspaceFolder) {
+        guard let window = outlineView?.window, let workspace = store.folder(withID: folder.id)?.workspace else { return }
+        let alert = NSAlert()
+        alert.messageText = "“\((folder.path as NSString).lastPathComponent)” is already in this workspace"
+        alert.informativeText = mergedFolder(of: workspace) == nil ? "Click its row in the sidebar to see the files."
+            : "The folder has the same name as the workspace, so they share one row in the sidebar. Click that row to see the files."
+        alert.beginSheetModal(for: window)
     }
 
     func addSession(inFolder id: UUID) {
