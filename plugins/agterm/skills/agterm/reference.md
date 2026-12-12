@@ -2679,8 +2679,9 @@ The common chat and the channels of workspaces. A chat is addressed by its numbe
 the chat is removed. Chat 1 is the common one: it always exists and has no workspace.
 
 - `agtermctl chat list [--window W]` - every chat with its number, its workspace and the count of unread messages.
-- `agtermctl chat send NUMBER TEXT` - write a message. `-` reads it from the standard input. Its Markdown is drawn: headings,
-  lists, tables, quotes, code and links. It appears under the name of the calling session's folder, or of the session, inside a
+- `agtermctl chat send NUMBER [TEXT] [--file PATH]...` - write a message. `-` reads it from the standard input. Its Markdown is
+  drawn: headings, lists, tables, quotes, code and links. `--file` attaches a file, repeated for more; the text may then be left
+  out. The chat keeps its own copy, up to 100 MB a file; a folder is refused. A picture is shown, any other file as a card. It appears under the name of the calling session's folder, or of the session, inside a
   run of an automation under the automation's name, or as `Script` outside agterm. Rydlouka, the assistant of the chats, does not
   answer it.
 - `agtermctl chat read NUMBER [--limit N] [--after ID]` - the newest messages, oldest first, 50 without `--limit` and
@@ -2693,7 +2694,7 @@ the chat is removed. Chat 1 is the common one: it always exists and has no works
 
 JSON: `result.chats` holds `number`, `name`, and when set `workspace`, `workspaceName`, `window` and `unread`.
 `result.chatMessages` holds `id`, `at` (Unix time), `author` (`user`, `assistant`, `agent`, or `app` for a notice of the app), `name`, `text`, and when set
-`session` and `note`. New messages are [`chat` events](#events).
+`session`, `note` and `files`, the paths of the chat's copies. Read an attached file there. New messages are [`chat` events](#events).
 
 Both families work on this Mac only. A window of another Mac or of an agterm-server host has no folders and channels,
 and agterm-server refuses the commands.

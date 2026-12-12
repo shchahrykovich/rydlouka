@@ -32,6 +32,8 @@ struct ChatPage: View {
     let keyboardFree: Bool
     let onClose: () -> Void
 
+    @State private var isDropTarget = false
+
     private var chats: Chats { center.chats }
     private var number: Int { channel.number }
 
@@ -55,6 +57,18 @@ struct ChatPage: View {
                 .padding(.bottom, 14)
         }
         .font(.system(size: 13))
+        .overlay {
+            ChatFileCatcher(onFiles: { center.attach($0, to: number) }, onTargeted: { isDropTarget = $0 })
+        }
+        .overlay {
+            if isDropTarget {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(ChatColor.mention, lineWidth: 2)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(ChatColor.mention.opacity(0.08)))
+                    .overlay { Text("Drop to attach to the message").font(.system(size: 15, weight: .medium)) }
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
+        }
         .onAppear(perform: open)
         .onChange(of: chats.unread[number]) { if NSApp.isActive { open() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in open() }
@@ -242,9 +256,13 @@ private struct ChatMessageRow: View {
 
     var body: some View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
-                isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon, copyText: message.text) {
+                isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon,
+                copyText: message.text.isEmpty ? nil : message.text) {
             if message.author != .user { note }
-            if message.author == .user { ChatText(text: typed, color: chromeText) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
+            if !message.text.isEmpty {
+                if message.author == .user { ChatText(text: typed, color: chromeText) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
+            }
+            if !message.files.isEmpty { ChatFileList(files: message.files, chromeText: chromeText) }
             if message.author == .user { note }
         }
         .accessibilityIdentifier("chat-message-\(message.id)")
@@ -500,6 +518,8 @@ private struct ChatField: View {
         Binding { center.drafts[channel.number] ?? "" } set: { center.drafts[channel.number] = $0 }
     }
 
+    private var files: [URL] { center.attachments[channel.number] ?? [] }
+
     private var choices: [ChatChoice]? {
         listIsClosed ? nil : ChatMention.choices(for: draft.wrappedValue, among: workspace?.folders ?? [],
                                                  automations: center.automations(of: channel), canAddFolder: workspace != nil)
@@ -509,44 +529,58 @@ private struct ChatField: View {
         let choices = choices
         VStack(alignment: .leading, spacing: 8) {
             if let choices { list(choices) }
-            HStack(alignment: .bottom, spacing: 4) {
-                Button(action: startName) {
-                    Image(systemName: "at").font(.system(size: 14, weight: .medium)).frame(width: 30, height: 30).contentShape(Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                if !files.isEmpty {
+                    ChatPendingFiles(files: files, chromeText: chromeText) { url in center.attachments[channel.number]?.removeAll { $0 == url } }
+                        .padding(.top, 4)
                 }
-                .buttonStyle(.plain)
-                .opacity(0.75)
-                .toolTip("Who the message is for")
-                .accessibilityLabel("Who the message is for")
-                .accessibilityIdentifier("chat-name")
-                TextField(prompt, text: draft, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: ChatLayout.text))
-                    .lineLimit(1...8)
-                    .padding(.vertical, 6)
-                    .focused($focused)
-                    .onSubmit { submit(choices) }
-                    .onKeyPress(keys: [.return]) { press in
-                        guard press.modifiers.contains(.shift) else { return .ignored }
-                        return NSApp.sendAction(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil) ? .handled : .ignored
+                HStack(alignment: .bottom, spacing: 4) {
+                    Button(action: startName) {
+                        Image(systemName: "at").font(.system(size: 14, weight: .medium)).frame(width: 30, height: 30).contentShape(Circle())
                     }
-                    .onKeyPress(.upArrow) { step(-1, choices) }
-                    .onKeyPress(.downArrow) { step(1, choices) }
-                    .onKeyPress(.tab) { pick(choices) }
-                    .onKeyPress(.escape) {
-                        if choices == nil { onClose() } else { listIsClosed = true }
-                        return .handled
+                    .buttonStyle(.plain)
+                    .opacity(0.75)
+                    .toolTip("Who the message is for")
+                    .accessibilityLabel("Who the message is for")
+                    .accessibilityIdentifier("chat-name")
+                    Button(action: chooseFiles) {
+                        Image(systemName: "paperclip").font(.system(size: 14, weight: .medium)).frame(width: 26, height: 30).contentShape(Rectangle())
                     }
-                    .accessibilityIdentifier("chat-field")
-                Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(ChatColor.mention))
+                    .buttonStyle(.plain)
+                    .opacity(0.75)
+                    .toolTip("Attach files; you can also drop or paste them")
+                    .accessibilityLabel("Attach files")
+                    .accessibilityIdentifier("chat-attach")
+                    TextField(prompt, text: draft, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: ChatLayout.text))
+                        .lineLimit(1...8)
+                        .padding(.vertical, 6)
+                        .focused($focused)
+                        .onSubmit { submit(choices) }
+                        .onKeyPress(keys: [.return]) { press in
+                            guard press.modifiers.contains(.shift) else { return .ignored }
+                            return NSApp.sendAction(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil) ? .handled : .ignored
+                        }
+                        .onKeyPress(.upArrow) { step(-1, choices) }
+                        .onKeyPress(.downArrow) { step(1, choices) }
+                        .onKeyPress(.tab) { pick(choices) }
+                        .onKeyPress(.escape) {
+                            if choices == nil { onClose() } else { listIsClosed = true }
+                            return .handled
+                        }
+                        .accessibilityIdentifier("chat-field")
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(ChatColor.mention))
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(canSend ? 1 : 0.5)
+                    .disabled(!canSend)
+                    .accessibilityLabel("Send")
+                    .accessibilityIdentifier("chat-send")
                 }
-                .buttonStyle(.plain)
-                .opacity(isEmpty ? 0.5 : 1)
-                .disabled(isEmpty)
-                .accessibilityLabel("Send")
-                .accessibilityIdentifier("chat-send")
             }
             .padding(5)
             .background(RoundedRectangle(cornerRadius: 20).fill(chromeText.opacity(0.05)))
@@ -590,6 +624,14 @@ private struct ChatField: View {
     }
 
     private var isEmpty: Bool { draft.wrappedValue.allSatisfy(\.isWhitespace) }
+    private var canSend: Bool { !isEmpty || !files.isEmpty }
+
+    private func chooseFiles() {
+        ChatFiles.choose(in: NSApp.keyWindow) { urls in
+            center.attach(urls, to: channel.number)
+            focused = true
+        }
+    }
 
     private func list(_ choices: [ChatChoice]) -> some View {
         VStack(spacing: 0) {
@@ -712,11 +754,19 @@ private struct ChatField: View {
     }
 
     private func send() {
-        guard !isEmpty else { return }
-        let text = draft.wrappedValue
+        guard canSend else { return }
+        let (text, files) = (draft.wrappedValue, files)
         draft.wrappedValue = ""
+        center.attachments[channel.number] = nil
         Task {
-            do { try await center.say(text, in: channel.number) } catch { onFailure(error) }
+            do {
+                try await center.say(text, files: files, in: channel.number)
+            } catch {
+                // nothing was sent: the message comes back to be fixed
+                if draft.wrappedValue.isEmpty { draft.wrappedValue = text }
+                if center.attachments[channel.number] == nil { center.attachments[channel.number] = files }
+                onFailure(error)
+            }
         }
     }
 }

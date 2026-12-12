@@ -5047,11 +5047,11 @@
 
             <div style="background: #212d44; border: 1px solid rgba(218, 229, 249, 0.08); border-radius: 8px; padding: 18px 20px; margin-bottom: 12px">
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 13.5px; color: #b4cdf2; line-height: 1.6; word-break: break-word">
-                agtermctl chat send NUMBER TEXT
+                agtermctl chat send NUMBER [TEXT] [--file PATH]...
               </div>
               <div style="font-family: &quot;Fragment Mono&quot;, monospace; font-size: 11.5px; color: #949dac; margin-top: 6px">chat.send</div>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
-                Write a message. <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> reads it from the standard input. It appears under the name of the calling session's folder, or of the session, or as <span style="font-family: &quot;Fragment Mono&quot;, monospace">Script</span> outside agterm. Rydlouka, the assistant of the chats, does not answer it. Prints the message id.
+                Write a message. <span style="font-family: &quot;Fragment Mono&quot;, monospace">-</span> reads it from the standard input. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--file</span> attaches a file, repeated for more, and the text may then be left out; the chat keeps its own copy, up to 100 MB a file. It appears under the name of the calling session's folder, or of the session, or as <span style="font-family: &quot;Fragment Mono&quot;, monospace">Script</span> outside agterm. Rydlouka, the assistant of the chats, does not answer it. Prints the message id.
               </p>
             </div>
 
@@ -5064,7 +5064,7 @@
                 Print the newest messages, oldest first: 50 without <span style="font-family: &quot;Fragment Mono&quot;, monospace">--limit</span>, 500 at most. <span style="font-family: &quot;Fragment Mono&quot;, monospace">--after</span> gives only those after a message id.
               </p>
               <p style="font-size: 15px; line-height: 1.65; color: #c8ccd4; margin: 10px 0 0">
-                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.chatMessages</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">at</span> (Unix time), <span style="font-family: &quot;Fragment Mono&quot;, monospace">author</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">user</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">assistant</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">agent</span>, or <span style="font-family: &quot;Fragment Mono&quot;, monospace">app</span> for a notice of the app), <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">text</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">note</span>.
+                <strong style="color: #b5bbc6">Returns</strong> <span style="font-family: &quot;Fragment Mono&quot;, monospace">result.chatMessages</span> with <span style="font-family: &quot;Fragment Mono&quot;, monospace">id</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">at</span> (Unix time), <span style="font-family: &quot;Fragment Mono&quot;, monospace">author</span> (<span style="font-family: &quot;Fragment Mono&quot;, monospace">user</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">assistant</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">agent</span>, or <span style="font-family: &quot;Fragment Mono&quot;, monospace">app</span> for a notice of the app), <span style="font-family: &quot;Fragment Mono&quot;, monospace">name</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">text</span>, and when set <span style="font-family: &quot;Fragment Mono&quot;, monospace">session</span>, <span style="font-family: &quot;Fragment Mono&quot;, monospace">note</span> and <span style="font-family: &quot;Fragment Mono&quot;, monospace">files</span>, the paths of the chat's copies of attached files.
               </p>
             </div>
 

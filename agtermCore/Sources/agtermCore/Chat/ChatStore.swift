@@ -13,10 +13,14 @@ public struct ChatStoreError: LocalizedError, Equatable {
 /// A channel of a closed workspace stays in the file, so it is there again when the workspace is reopened.
 public final class ChatStore {
     private var database: OpaquePointer?
+    /// The copies of the files sent with messages, one folder per message.
+    private let files: URL
 
     public static func file(in state: URL) -> URL { state.appendingPathComponent("chats.sqlite") }
+    public static let largestFile = 100 * 1024 * 1024
 
     public init(_ file: URL) throws {
+        files = file.deletingLastPathComponent().appendingPathComponent("chats/files", isDirectory: true)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard sqlite3_open_v2(file.path, &database, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK else {
             throw ChatStoreError(message: "cannot open \(file.path): \(problem)")
@@ -25,6 +29,16 @@ public final class ChatStore {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         try execute("PRAGMA foreign_keys = ON")
         try migrate()
+        // without a new user_version, so that a build from before files still opens the chats
+        try execute("""
+            CREATE TABLE IF NOT EXISTS attachment (
+                message INTEGER NOT NULL REFERENCES message (id),
+                position INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                PRIMARY KEY (message, position)
+            )
+            """)
     }
 
     deinit { sqlite3_close_v2(database) }
@@ -101,12 +115,60 @@ public final class ChatStore {
 
     // MARK: - Messages
 
+    /// Copies `files` into the chat with the message; a file that cannot be sent leaves no message.
     public func add(to chat: Int, author: ChatMessage.Author, name: String, session: UUID? = nil, text: String, note: String? = nil,
-                    at date: Date = Date()) throws -> ChatMessage {
-        try execute("INSERT INTO message (chat, at, author, name, session, text, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    chat, date.timeIntervalSince1970, author.rawValue, name, session, text, note)
-        return ChatMessage(id: Int(sqlite3_last_insert_rowid(database)), chat: chat, at: date, author: author, name: name, session: session,
-                           text: text, note: note)
+                    files sent: [URL] = [], largest: Int = largestFile, at date: Date = Date()) throws -> ChatMessage {
+        let sizes = try sent.map { try Self.size(of: $0, largest: largest) }
+        try execute("BEGIN IMMEDIATE")
+        var folder: URL?
+        do {
+            try execute("INSERT INTO message (chat, at, author, name, session, text, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        chat, date.timeIntervalSince1970, author.rawValue, name, session, text, note)
+            let id = Int(sqlite3_last_insert_rowid(database))
+            var copies: [ChatFile] = []
+            if !sent.isEmpty {
+                let place = files.appendingPathComponent(String(id), isDirectory: true)
+                folder = place
+                // an id given again after a rollback may find the copies of the message that failed
+                try? FileManager.default.removeItem(at: place)
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                for (position, (url, size)) in zip(sent, sizes).enumerated() {
+                    let copy = place.appendingPathComponent(Self.name(of: url, besides: copies.map(\.name)))
+                    try FileManager.default.copyItem(at: url.resolvingSymlinksInPath(), to: copy)
+                    try execute("INSERT INTO attachment (message, position, name, size) VALUES (?, ?, ?, ?)", id, position, copy.lastPathComponent, size)
+                    copies.append(ChatFile(name: copy.lastPathComponent, size: size, url: copy))
+                }
+            }
+            try execute("COMMIT")
+            return ChatMessage(id: id, chat: chat, at: date, author: author, name: name, session: session, text: text, note: note, files: copies)
+        } catch {
+            try? execute("ROLLBACK")
+            folder.map { try? FileManager.default.removeItem(at: $0) }
+            throw error
+        }
+    }
+
+    private static func size(of url: URL, largest: Int) throws -> Int {
+        let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .fileSizeKey])
+        guard let values, values.isRegularFile == true || values.isDirectory == true else {
+            throw ChatStoreError(message: "cannot read \(url.path)")
+        }
+        guard values.isRegularFile == true else { throw ChatStoreError(message: "\(url.lastPathComponent) is a folder: only files can be sent") }
+        let size = values.fileSize ?? 0
+        guard size <= largest else {
+            throw ChatStoreError(message: "\(url.lastPathComponent) is larger than \(ByteCountFormatter.string(fromByteCount: Int64(largest), countStyle: .file))")
+        }
+        return size
+    }
+
+    /// The file's own name, numbered like Finder's copies when another file of the message has it.
+    static func name(of url: URL, besides taken: [String]) -> String {
+        let own = url.lastPathComponent
+        let name = own.isEmpty || own == "." || own == ".." || own == "/" ? "file" : own
+        guard taken.contains(name) else { return name }
+        let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+        let numbered = (2...).lazy.map { ext.isEmpty ? "\(base) \($0)" : "\(base) \($0).\(ext)" }
+        return numbered.first { !taken.contains($0) } ?? name
     }
 
     public func setNote(_ note: String?, ofMessage id: Int) throws {
@@ -115,7 +177,7 @@ public final class ChatStore {
 
     /// The newest `limit` messages between `after` and `before`, both left out, oldest first.
     public func messages(in chat: Int, after: Int = 0, before: Int = .max, limit: Int) throws -> [ChatMessage] {
-        try rows("""
+        let found: [ChatMessage] = try rows("""
             SELECT id, chat, at, author, name, session, text, note FROM message
             WHERE chat = ? AND id > ? AND id < ? ORDER BY id DESC LIMIT ?
             """, chat, after, before, limit) { row in
@@ -124,6 +186,23 @@ public final class ChatStore {
                         author: Self.text(row, 3).flatMap(ChatMessage.Author.init(rawValue:)) ?? .agent, name: Self.text(row, 4) ?? "",
                         session: Self.uuid(row, 5), text: Self.text(row, 6) ?? "", note: Self.text(row, 7))
         }.reversed()
+        return try withFiles(found)
+    }
+
+    private func withFiles(_ messages: [ChatMessage]) throws -> [ChatMessage] {
+        guard let first = messages.first?.id, let last = messages.last?.id else { return messages }
+        let rows = try rows("SELECT message, name, size FROM attachment WHERE message BETWEEN ? AND ? ORDER BY message, position", first, last) {
+            (Int(sqlite3_column_int64($0, 0)), Self.text($0, 1) ?? "", Int(sqlite3_column_int64($0, 2)))
+        }
+        guard !rows.isEmpty else { return messages }
+        let byMessage = Dictionary(grouping: rows, by: \.0)
+        return messages.map { message in
+            var message = message
+            message.files = (byMessage[message.id] ?? []).map {
+                ChatFile(name: $0.1, size: $0.2, url: files.appendingPathComponent(String(message.id)).appendingPathComponent($0.1))
+            }
+            return message
+        }
     }
 
     /// How many messages of others came to each chat since the user looked at it; a chat with none is left out.

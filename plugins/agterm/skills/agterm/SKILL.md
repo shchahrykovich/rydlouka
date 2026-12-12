@@ -760,7 +760,7 @@ Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width`
 [Naming a dev server or hosting a folder](#naming-a-dev-server-or-hosting-a-folder).
 
 **folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F]` · `folder task FOLDER TEXT [--chat N]` (its
-agent does the task) · `folder session FOLDER` (a shell in it) · `folder take FOLDER --target SID` (list an open session under it) · `folder move FOLDER --to up|down|top|bottom` · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT` · `chat read N [--after ID] [--limit N]` ·
+agent does the task) · `folder session FOLDER` (a shell in it) · `folder take FOLDER --target SID` (list an open session under it) · `folder move FOLDER --to up|down|top|bottom` · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT [--file PATH]` · `chat read N [--after ID] [--limit N]` ·
 `chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
 [Chats and folder agents](#chats-and-folder-agents).
 
@@ -1195,6 +1195,7 @@ that folder. `general` in the sidebar menu is the common chat of all workspaces,
 ```bash
 agtermctl chat list                                             # the numbers; a number never changes
 agtermctl chat send 3 "The new build is on the test server."    # the user sees it in the channel
+agtermctl chat send 3 "Today's chart" --file chart.png          # attach a file; the chat keeps a copy
 agtermctl chat read 3 --limit 20                                # what was said, oldest first
 agtermctl folder list                                           # the folders of every workspace
 agtermctl folder task slideshows "add three slideshows" --chat 3   # prints the id of the session that got it
@@ -1202,6 +1203,8 @@ agtermctl folder task slideshows "add three slideshows" --chat 3   # prints the 
 
 - When a task names a chat, write the result there with `chat send NUMBER`, in one or two sentences. Write also when
   you cannot do the task and say why. Do not report every step.
+- Attach what the user should look at (a screenshot, a report, a log) with `--file` rather than pasting it as text.
+  A message the user wrote can carry files too: `chat read` lists their paths, which you can read.
 - Your message appears under the name of your folder, or of your session when it is in no folder. Rydlouka, the
   assistant of the chats, does not answer messages sent with `chat send`; only the user's own messages get an answer.
 - `folder task` returns at once. A folder has one agent: a second task waits until the first is done. It needs

@@ -54,8 +54,11 @@ public struct ChatMessage: Equatable, Identifiable, Sendable {
     public let text: String
     /// What was done for the message, one short line: `Sent to prompts`.
     public var note: String?
+    /// Copies the chat keeps, so a file moved or deleted later still opens here.
+    public var files: [ChatFile]
 
-    public init(id: Int, chat: Int, at: Date, author: Author, name: String, session: UUID? = nil, text: String, note: String? = nil) {
+    public init(id: Int, chat: Int, at: Date, author: Author, name: String, session: UUID? = nil, text: String, note: String? = nil,
+                files: [ChatFile] = []) {
         self.id = id
         self.chat = chat
         self.at = at
@@ -64,7 +67,23 @@ public struct ChatMessage: Equatable, Identifiable, Sendable {
         self.session = session
         self.text = text
         self.note = note
+        self.files = files
     }
+}
+
+public struct ChatFile: Equatable, Sendable {
+    public let name: String
+    public let size: Int
+    public let url: URL
+
+    public init(name: String, size: Int, url: URL) {
+        self.name = name
+        self.size = size
+        self.url = url
+    }
+
+    public static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "bmp"]
+    public var isImage: Bool { Self.imageExtensions.contains(url.pathExtension.lowercased()) }
 }
 
 /// A line of the list above a chat's field while the user types a name.

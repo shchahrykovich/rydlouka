@@ -110,9 +110,9 @@ public final class Chats {
 
     @discardableResult
     public func post(_ text: String, to number: Int, author: ChatMessage.Author, name: String, session: UUID? = nil,
-                     note: String? = nil) throws -> ChatMessage {
+                     note: String? = nil, files: [URL] = []) throws -> ChatMessage {
         let channel = try existing(number)
-        let message = try store.add(to: number, author: author, name: name, session: session, text: text, note: note)
+        let message = try store.add(to: number, author: author, name: name, session: session, text: text, note: note, files: files)
         loaded[number]?.append(message)
         if author != .user {
             if isOnScreen(number) { try store.markRead(number) } else { unread[number, default: 0] += 1 }

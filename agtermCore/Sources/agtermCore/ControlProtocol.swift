@@ -305,6 +305,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// Text to inject for `session.type` / `quick.type`; the search needle for `session.search`; the value
     /// for `session.context` mode `set`.
     public var text: String?
+    /// For `chat.send`: absolute paths of the files the message carries, copied into the chat.
+    public var files: [String]?
     /// Whether `session.type` may select the session first when its surface is not ready (main pane only).
     /// Realization itself no longer depends on it: the main pane polls with or without `select`.
     public var select: Bool?

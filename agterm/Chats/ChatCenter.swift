@@ -13,6 +13,8 @@ final class ChatCenter {
     let agents: ChatAgents
     /// What the user has typed and not sent, by chat.
     var drafts: [Int: String] = [:]
+    /// The files picked for the next message, by chat.
+    var attachments: [Int: [URL]] = [:]
     @ObservationIgnored var chooseFolder: @MainActor (AppStore) -> String? = WorkspaceSidebar.Coordinator.folderFromPanel
     /// What the background program of the automations said last; they answer in every chat.
     @ObservationIgnored var automations: @MainActor () -> AutomationSnapshot? = { nil }
@@ -105,24 +107,30 @@ final class ChatCenter {
         message.author == .agent && message.session == nil && automation(message.name) != nil
     }
 
+    func attach(_ urls: [URL], to number: Int) {
+        let present = attachments[number] ?? []
+        attachments[number] = present + urls.filter { !present.contains($0) }
+    }
+
     /// Posts what the user wrote. The folders it names get it as a task, and the automations it names answer it; without one, or when it
     /// names her, Rydlouka answers.
-    func say(_ text: String, in number: Int) async throws {
-        guard let channel = chats.channel(number), case let text = text.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-        let message = try chats.post(text, to: number, author: .user, name: "You")
+    func say(_ text: String, files: [URL] = [], in number: Int) async throws {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let channel = chats.channel(number), !text.isEmpty || !files.isEmpty else { return }
+        let message = try chats.post(text, to: number, author: .user, name: "You", files: files)
         let folders = folders(of: channel), jobs = automations(of: channel).map(\.id)
         guard let mention = ChatMention.parse(text, folders: folders.map(\.name) + jobs + [ChatMention.assistant]),
               !mention.folders.contains(ChatMention.assistant) else {
             wanted.insert(number)
             return answer(in: number)
         }
-        guard !mention.task.isEmpty else { return report("Write the \(mention.folders.allSatisfy(jobs.contains) ? "question" : "task") after the name.", in: number) }
+        guard !mention.task.isEmpty || !files.isEmpty else { return report("Write the \(mention.folders.allSatisfy(jobs.contains) ? "question" : "task") after the name.", in: number) }
         questions += mention.folders.filter(jobs.contains).map { ($0, message) }
         answer(in: number)
         var done: [String] = []
         for folder in folders where mention.folders.contains(folder.name) {
             do {
-                switch try await give(mention.task, to: folder, chat: number) {
+                switch try await give(Self.withFiles(mention.task, message.files), to: folder, chat: number) {
                 case .opened: done.append("Opened a session in \(folder.name)")
                 case .sent: done.append("Sent to \(folder.name)")
                 case .held: done.append("\(folder.name) gets it when it is free")
@@ -231,7 +239,12 @@ final class ChatCenter {
     }
 
     private static func line(_ message: ChatMessage) -> ChatClaude.Line {
-        .init(name: message.author == .app ? ChatClaude.appName : message.name, text: message.text)
+        .init(name: message.author == .app ? ChatClaude.appName : message.name, text: withFiles(message.text, message.files))
+    }
+
+    /// An agent reads a sent file at the chat's copy.
+    private static func withFiles(_ text: String, _ files: [ChatFile]) -> String {
+        files.isEmpty ? text : ([text] + files.map { "Attached file: \($0.url.path)" }).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private func ask(_ claude: ChatClaude, _ prompt: String, run: ChatProcess,

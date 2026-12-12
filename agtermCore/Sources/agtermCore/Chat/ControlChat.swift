@@ -59,6 +59,8 @@ public struct ControlChatMessage: Codable, Sendable, Equatable {
     public var session: String?
     public var text: String
     public var note: String?
+    /// The paths of the chat's copies of the files the message carries.
+    public var files: [String]?
 
     public init(_ message: ChatMessage) {
         id = message.id
@@ -68,6 +70,7 @@ public struct ControlChatMessage: Codable, Sendable, Equatable {
         session = message.session?.uuidString
         text = message.text
         note = message.note
+        files = message.files.isEmpty ? nil : message.files.map(\.url.path)
     }
 }
 
@@ -107,7 +110,7 @@ public enum ChatCommand: Equatable, Sendable {
     case list
     /// Without a name: `general` when the workspace has no channel yet.
     case new(name: String?)
-    case send(Int, text: String)
+    case send(Int, text: String, files: [String])
     case read(Int, after: Int, limit: Int)
     case show(Int)
     case rename(Int, name: String)
@@ -167,8 +170,11 @@ extension ControlDispatcher {
         let command: ChatCommand
         switch request.cmd {
         case .chatSend:
-            guard let text = args?.text?.trimmedOrNil else { return ControlResponse(ok: false, error: "chat.send requires a text") }
-            command = .send(number, text: text)
+            let files = args?.files ?? []
+            guard files.allSatisfy({ $0.hasPrefix("/") }) else { return ControlResponse(ok: false, error: "chat.send --file takes absolute paths") }
+            let text = args?.text?.trimmedOrNil
+            guard text != nil || !files.isEmpty else { return ControlResponse(ok: false, error: "chat.send requires a text or a file") }
+            command = .send(number, text: text ?? "", files: files)
         case .chatRead:
             let after = args?.after.map { Int($0) } ?? 0
             guard let after, after >= 0 else { return ControlResponse(ok: false, error: "chat.read --after takes a message id") }

@@ -116,9 +116,10 @@ extension ControlServer {
                 return ControlResponse(ok: true, result: result)
             case .new(let name):
                 return answer(try chats.create(name, in: try workspace(of: scope).workspace.id))
-            case .send(let number, let text):
+            case .send(let number, let text, let files):
                 let (name, session) = author(scope)
-                let message = try chats.post(text, to: number, author: .agent, name: name, session: session)
+                let message = try chats.post(text, to: number, author: .agent, name: name, session: session,
+                                             files: files.map { URL(fileURLWithPath: $0) })
                 session.map(center.agents.didWrite)
                 var result = ControlResult(id: String(message.id))
                 result.chatMessages = [ControlChatMessage(message)]

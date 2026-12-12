@@ -196,14 +196,30 @@ struct ChatCommands: ParsableCommand {
     struct Send: RequestCommand {
         static let configuration = CommandConfiguration(
             abstract: "Write a message in a chat.",
-            discussion: "chat send 3 \"The new build is ready.\"\n\nRydlouka, the assistant of the chats, does not answer a message sent this way.")
+            discussion: """
+                chat send 3 "The new build is ready."
+                chat send 3 "The chart of today" --file chart.png
+
+                The chat keeps a copy of each file, up to 100 MB each. Rydlouka, the assistant of the chats, does not answer a message \
+                sent this way.
+                """)
         @Argument(help: "The number of the chat.") var number: Int
-        @Argument(help: "The message; '-' reads it from the standard input.") var message: [String]
+        @Argument(help: "The message; '-' reads it from the standard input.") var message: [String] = []
+        @Option(name: .long, help: "A file the message carries; give it again for more.") var file: [String] = []
         @OptionGroup var options: ClientOptions
 
+        func validate() throws {
+            guard !message.isEmpty || !file.isEmpty else { throw ValidationError("Give a message, a --file, or both.") }
+        }
+
         func makeRequest() throws -> ControlRequest {
-            let text = try text(message)
-            return request(.chatSend, number, options) { $0.text = text }
+            let text = message.isEmpty ? nil : try text(message)
+            let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+            let files = file.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, relativeTo: here).standardizedFileURL.path }
+            return request(.chatSend, number, options) {
+                $0.text = text
+                $0.files = files.isEmpty ? nil : files
+            }
         }
     }
 
@@ -316,6 +332,7 @@ extension SocketClient {
         return messages.map { message in
             "[\(message.id)] \(format.string(from: Date(timeIntervalSince1970: message.at))) \(message.name): "
                 + message.text.split(separator: "\n", omittingEmptySubsequences: false).map { TerminalText.sanitized(String($0)) }.joined(separator: "\n")
+                + (message.files ?? []).map { "\n  file: " + TerminalText.sanitized($0) }.joined()
         }.joined(separator: "\n")
     }
 }

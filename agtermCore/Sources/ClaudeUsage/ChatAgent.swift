@@ -43,6 +43,8 @@ public struct ChatAgent: Equatable, Sendable {
         let quoted = ClaudeConfiguration.quoted
         var options = ["--append-system-prompt", "\"$(cat rules.txt)\"", "--settings", quoted(directory.appendingPathComponent("settings.json").path),
                        "--allowedTools", quoted("Bash(\(cli) chat send:*)"), quoted("Bash(\(cli) chat read:*)")]
+        // no grant for the chat's copies of sent files: `chat send --file` copies any file there, and reading it back would skip the
+        // question Claude Code asks before it reads outside the folder
         if !others.isEmpty { options += ["--add-dir"] + others.map(quoted) }
         let arguments = configuration.arguments.trimmingCharacters(in: .whitespacesAndNewlines)
         if !arguments.isEmpty { options.insert(arguments, at: 0) }

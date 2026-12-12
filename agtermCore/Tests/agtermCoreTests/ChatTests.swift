@@ -150,6 +150,33 @@ struct ChatTests {
         #expect(mode == 0o600)
     }
 
+    @Test func aSentFileOutlivesItsOriginalAndABadOneLeavesNoMessage() throws {
+        let chats = try open()
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("chat-files-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let one = outside.appendingPathComponent("one/chart.png"), two = outside.appendingPathComponent("two/chart.png")
+        for (url, text) in [(one, "first"), (two, "second")] {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        try chats.post("", to: 1, author: .agent, name: "app", files: [one, two])
+        try FileManager.default.removeItem(at: outside.appendingPathComponent("one"))
+        #expect(failure { try chats.post("x", to: 1, author: .agent, name: "app", files: [two, outside]) } == "\(outside.lastPathComponent) is a folder: only files can be sent")
+        #expect(failure { try chats.post("x", to: 1, author: .agent, name: "app", files: [one]) } == "cannot read \(one.path)")
+        let kept = try open().read(1, after: 0, limit: 10)
+        #expect(kept.count == 1 && kept[0].files.map(\.name) == ["chart.png", "chart 2.png"])
+        #expect(try kept[0].files.map { try String(contentsOf: $0.url, encoding: .utf8) } == ["first", "second"])
+        // a build from before files opens only a user_version it knows
+        var database: OpaquePointer?
+        #expect(sqlite3_open(file.path, &database) == SQLITE_OK)
+        var statement: OpaquePointer?
+        sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nil)
+        sqlite3_step(statement)
+        #expect(sqlite3_column_int(statement, 0) == 1)
+        sqlite3_finalize(statement)
+        sqlite3_close(database)
+    }
+
     @Test func aFileOfANewerAppIsLeftAlone() throws {
         _ = try open()
         var database: OpaquePointer?

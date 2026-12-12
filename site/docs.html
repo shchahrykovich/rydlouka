@@ -2859,6 +2859,7 @@ timeout = 5</code></pre>
 <ul>
 <li>Write a message, and <strong>Rydlouka</strong> answers, the assistant of the app. She knows the folders and sessions of this workspace, can read them, and can give tasks to the folders. Ask her to arrange the sidebar, and she does: a new workspace with the folders she finds, a channel, a terminal in a folder, a logo or a color for a workspace, another name or place for a workspace or session, another theme. She remembers what was said in the channel; each channel has a memory of its own. She deletes and closes nothing, and she changes no files herself.</li>
 <li>Start a message with <code>@</code> and a folder to give that folder a task: <code>@site add a page about prices</code>. Rydlouka stays silent then, and the folder's agent answers. A message can name several folders. Name an <a href="#automations">automation</a> the same way to ask about that job or to change it; when a folder of the workspace has the same name, the folder gets the message. A message with <code>@rydlouka</code> goes to her alone, also when it names folders: she passes the work on. The <strong>@</strong> button at the left of the field types <code>@</code> for you. While you type a name, a list shows who has that part in the name: the arrow keys choose, Return or Tab takes one, Esc closes the list. In a workspace without folders the list offers <strong>Add Folder…</strong>.</li>
+<li>To send files with a message, click the paperclip at the left of the field, drop the files anywhere on the chat, or paste them with ⌘V; a picture copied to the clipboard is sent as a PNG file. Each file shows above the field until you send it; its × takes it off. A file can be up to 100 MB, and a folder cannot be sent. The chat keeps a copy of each file, so it stays even when the original is moved or deleted. A picture shows in the message, any other file as a card with its name and size. Click a file to see it in Quick Look; right-click it for <strong>Show in Finder</strong> and <strong>Copy</strong>. A file never opens in its app from the chat. Rydlouka and the folder agents get the paths of the files. A folder agent asks you in its terminal before it reads one, as it does for any file outside its folder.</li>
 <li>Return sends, Shift-Return starts a new line. While Rydlouka works, the chat shows that she is typing and what she does. <strong>Stop</strong> ends an answer that takes too long.</li>
 <li>Markdown in the messages of Rydlouka, agents, jobs and scripts is drawn: headings, lists, tables, quotes, code and links. Your own messages stay as you typed them.</li>
 <li>A channel with unread messages is bold and shows their number. The row of its workspace counts them too, folded or not. That number is blue for messages alone, and red when it includes notifications of sessions. Right-click a channel to rename or delete it; deleting also removes its messages.</li>
@@ -2882,9 +2883,10 @@ timeout = 5</code></pre>
 <h3 id="chats-agents-write">Let any agent write in a chat</h3>
 <p>Every chat has a number, shown under its name. An agent in any session can write there:</p>
 <pre><code>agtermctl chat send 3 "The build is green"   # write in chat 3
+agtermctl chat send 3 --file report.pdf      # send a file
 agtermctl chat read 3                        # read it
 agtermctl folder task site "deploy"          # give a folder a task</code></pre>
-<p>See <a href="/commands#chat">chat</a> and <a href="/commands#folder">folder</a> in the command reference. Messages are kept in <code>chats.sqlite</code> in agterm's state folder on this Mac.</p>
+<p>See <a href="/commands#chat">chat</a> and <a href="/commands#folder">folder</a> in the command reference. Messages are kept in <code>chats.sqlite</code> in agterm's state folder on this Mac, and the copies of sent files in <code>chats/files</code> beside it.</p>
 </section>
 
           <!-- AUTOMATIONS -->

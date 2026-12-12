@@ -37,6 +37,7 @@ struct ControlDispatcherChatTests {
         _ = await dispatch(.chatNew)
         _ = await dispatch(.chatNew) { $0.name = "deploys" }
         _ = await dispatch(.chatSend) { $0.chat = 3; $0.text = "done" }
+        _ = await dispatch(.chatSend) { $0.chat = 3; $0.files = ["/tmp/chart.png"] }
         _ = await dispatch(.chatRead) { $0.chat = 3 }
         _ = await dispatch(.chatRead) { $0.chat = 3; $0.after = "7"; $0.limit = 5 }
         _ = await dispatch(.chatShow) { $0.chat = 1 }
@@ -44,15 +45,15 @@ struct ControlDispatcherChatTests {
         _ = await dispatch(.chatRemove) { $0.chat = 3 }
         _ = await dispatch(.chatWaits) { $0.command = "git push" }
         #expect(actions.calls == [
-            .chat(.list, scope), .chat(.new(name: nil), scope), .chat(.new(name: "deploys"), scope), .chat(.send(3, text: "done"), scope),
-            .chat(.read(3, after: 0, limit: 50), scope), .chat(.read(3, after: 7, limit: 5), scope), .chat(.show(1), scope),
+            .chat(.list, scope), .chat(.new(name: nil), scope), .chat(.new(name: "deploys"), scope), .chat(.send(3, text: "done", files: []), scope),
+            .chat(.send(3, text: "", files: ["/tmp/chart.png"]), scope), .chat(.read(3, after: 0, limit: 50), scope), .chat(.read(3, after: 7, limit: 5), scope), .chat(.show(1), scope),
             .chat(.rename(3, name: "news"), scope), .chat(.remove(3), scope), .chat(.waits(command: "git push"), scope)
         ])
     }
 
     @Test func theJobOfARunReachesTheAction() async {
         _ = await dispatch(.chatSend) { $0.chat = 3; $0.text = "done"; $0.session = nil; $0.job = " nightly " }
-        #expect(actions.calls == [.chat(.send(3, text: "done"), ChatScope(workspace: "w", window: "win", job: "nightly"))])
+        #expect(actions.calls == [.chat(.send(3, text: "done", files: []), ChatScope(workspace: "w", window: "win", job: "nightly"))])
     }
 
     @Test func incompleteRequestsAreRefusedBeforeAnyAction() async {
@@ -63,7 +64,8 @@ struct ControlDispatcherChatTests {
         #expect(await dispatch(.folderMove, "app") { $0.to = "left" }?.error == "folder.move --to must be up|down|top|bottom")
         #expect(await dispatch(.folderSession)?.error == "folder.session requires a folder name or id")
         #expect(await dispatch(.chatSend) { $0.text = "x" }?.error == "chat.send requires a chat number, see chat.list")
-        #expect(await dispatch(.chatSend) { $0.chat = 1; $0.text = " \n" }?.error == "chat.send requires a text")
+        #expect(await dispatch(.chatSend) { $0.chat = 1; $0.text = " \n" }?.error == "chat.send requires a text or a file")
+        #expect(await dispatch(.chatSend) { $0.chat = 1; $0.files = ["chart.png"] }?.error == "chat.send --file takes absolute paths")
         #expect(await dispatch(.chatRead) { $0.chat = 1; $0.after = "x" }?.error == "chat.read --after takes a message id")
         #expect(await dispatch(.chatRead) { $0.chat = 1; $0.limit = 0 }?.error == "chat.read --limit takes 1 to 500")
         #expect(await dispatch(.chatRename) { $0.chat = 1 }?.error == "chat.rename requires a name")

@@ -117,7 +117,9 @@ public struct ChatPlace: Equatable, Sendable {
         TEXT is the finished message: run other commands before, never inside it with $(...) or backticks, because only a plain text is allowed \
         without a question to the user. \
         Write in the language of the user, short and in plain text: once when you understood the task, when you need something from the user, \
-        and when you are done, with the result. A later task can name another chat number; use that one for its answers.
+        and when you are done, with the result. A later task can name another chat number; use that one for its answers. \
+        To send a file with a message, add --file PATH, once for each file. A file the user attached to the task is named on an \
+        "Attached file:" line; read it there, which asks the user first.
         \(folders.count > 1 ? "You can read the other folders of the workspace:\n" + folders.filter { $0.name != folder }.map { "- \($0.name): \($0.path)" }.joined(separator: "\n") : "")
         """
     }
