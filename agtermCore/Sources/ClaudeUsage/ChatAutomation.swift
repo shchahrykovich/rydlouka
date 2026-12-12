@@ -35,6 +35,7 @@ public struct ChatAutomation: Equatable, Sendable {
         \(cli) help automation edit lists them
         - \(cli) automation run \(name), \(cli) automation enable \(name), \(cli) automation disable \(name)
         \(ChatPlace.longPrompt)
+        \(ChatPlace.refused)
         Do not change other files, and do not do the work of a run here: a run does it.
         """
     }
@@ -73,6 +74,9 @@ extension ChatPlace {
     /// Every command that `automationRules` names. The value of a secret is not among them.
     /// The one folder a chat's Claude may write: a long prompt makes a command too long for Claude Code to check.
     static let scratch = "Edit(./scratch/**)"
+
+    static let refused = "Never change a refused call so that it passes the check, for example by splitting or encoding a word, " +
+        "or by doing the same work with another command or tool: show it for Allow."
 
     static var longPrompt: String {
         """

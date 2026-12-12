@@ -101,7 +101,7 @@ public struct ChatPlace: Equatable, Sendable {
         Another command or tool that is refused is shown to the user under your reply with an Allow button; when they allow it, \
         you are told so and it runs once. So say in one line what you wanted to run and why, and never ask them to do it by hand. \
         Allow matches the call as you wrote it, so run it again unchanged; and write such a command without a *, because a * makes \
-        each line or part of the command need its own OK. List files with ls on the folder, or with Glob. \
+        each line or part of the command need its own OK. \(ChatPlace.refused) List files with ls on the folder, or with Glob. \
         A job that waits for the OK to read its secrets also has an Allow button in the chat.
         \(workspaceID == nil ? "ID is the id of a workspace or session in the tree." : "Any other ID is in the tree.")
         Always name the ID. You cannot delete a workspace or channel, close a session, type into one or run a program in it: \
