@@ -69,8 +69,13 @@ private struct AutomationJobDetails: View {
     let place: AutomationsPlace
     let deeds: AutomationDeeds
     let now: Date
+    /// The job whose whole prompt is shown; another job opens folded.
+    @State private var openWork: String?
+    @State private var shownHeight: CGFloat = 0
+    @State private var wholeHeight: CGFloat = 0
 
     private var job: AutomationJob { node.job }
+    private static let foldedLines = 12
 
     var body: some View {
         let runs = snapshot.runs.filter { $0.job == node.id }
@@ -190,15 +195,33 @@ private struct AutomationJobDetails: View {
     private var work: some View {
         VStack(alignment: .leading, spacing: 6) {
             AutomationHeading("What runs")
-            Text(job.command ?? job.prompt ?? "").font(.system(size: 12, design: .monospaced)).lineSpacing(3).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { RoundedRectangle(cornerRadius: 6).opacity(0.06) }
-                .accessibilityIdentifier("automations-work")
+            let isOpen = openWork == node.id
+            VStack(alignment: .leading, spacing: 6) {
+                workText.lineLimit(isOpen ? nil : Self.foldedLines)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    // the whole text, measured at the same width, tells whether the folded one hides lines
+                    .background(alignment: .topLeading) {
+                        workText.lineLimit(nil).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
+                    }
+                if isOpen || wholeHeight > shownHeight + 1 {
+                    Button(isOpen ? "Show less" : "Show more") { openWork = isOpen ? nil : node.id }
+                        .buttonStyle(.link)
+                        .font(.system(size: 12))
+                        .accessibilityIdentifier("automations-work-more")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { RoundedRectangle(cornerRadius: 6).opacity(0.06) }
+            .accessibilityIdentifier("automations-work")
             ForEach(facts, id: \.self) { Text($0).font(.system(size: 12)).opacity(0.75).textSelection(.enabled) }
         }
+    }
+
+    private var workText: some View {
+        Text(job.command ?? job.prompt ?? "").font(.system(size: 12, design: .monospaced)).lineSpacing(3).textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Everything that the permission to read secrets covers must be on the page.
