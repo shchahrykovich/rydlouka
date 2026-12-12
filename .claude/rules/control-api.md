@@ -274,6 +274,8 @@ renumbering. Do not reintroduce a count anywhere.
   `automation.cancel`, `automation.runs`, `automation.log`, `automation.preview`, `automation.status`, `automation.set`,
   `automation.secrets`, `automation.secret.set`, `automation.secret.remove`, `automation.message`, `automation.report`,
   `automation.session`
+- Allowing a call Rydlouka was refused and letting a job read its secrets have no command on purpose: an agent with
+  the CLI could then grant itself what only the user may.
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches
 - `zmx.list`, `zmx.screen`, `zmx.prune`, `zmx.kill`, `zmx.kill.pane`, `zmx.reset`, `zmx.tree`, `zmx.attach`, `zmx.attach.group`, `zmx.present`
 - `catalog.subscribe`, `catalog.op`: served by agterm-server, and by a Mac in Live sessions mode for the window the

@@ -27,6 +27,7 @@ class ChatTestCase: XCTestCase {
         var sessions: [String?] { lock.withLock { asked.map(\.claude.session) } }
         var places: [ChatPlace] { lock.withLock { asked.map(\.claude.place) } }
         var automations: [ChatAutomation?] { lock.withLock { asked.map(\.claude.automation) } }
+        var allowed: [[String]] { lock.withLock { asked.map { $0.claude.allowed.map(\.rule) } } }
 
         func reply(_ results: Result<ChatClaude.Reply, ChatClaude.Failure>...) { lock.withLock { replies += results } }
 

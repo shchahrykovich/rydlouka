@@ -51,6 +51,9 @@ struct ChatPage: View {
             .frame(height: 52)
             PageLine()
             ChatMessages(center: center, channel: channel, workspace: workspace, chromeText: chromeText, actions: actions)
+            ChatRequests(center: center, channel: channel, actions: actions, onFailure: fail)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
             ChatField(center: center, channel: channel, workspace: workspace, chromeText: chromeText, keyboardFree: keyboardFree,
                       onFailure: fail, onClose: onClose)
                 .padding(.horizontal, 24)

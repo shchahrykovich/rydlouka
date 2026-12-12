@@ -20,6 +20,15 @@ final class ChatCenter {
     @ObservationIgnored var automations: @MainActor () -> AutomationSnapshot? = { nil }
     /// The automation that answers now, by chat; none while Rydlouka does.
     private(set) var answering: [Int: String] = [:]
+    /// What Rydlouka's last answer was refused, by chat, until the user allows or denies it or a new answer starts.
+    private(set) var permissions: [Int: Permission] = [:]
+
+    struct Permission: Equatable {
+        let session: String
+        /// The last message the refused answer read.
+        let through: Int
+        let denials: [ChatDenial]
+    }
 
     @ObservationIgnored private let library: WindowLibrary
     @ObservationIgnored private let configurations: () -> ClaudeConfigurations
@@ -29,6 +38,8 @@ final class ChatCenter {
     @ObservationIgnored private var wanted: Set<Int> = []
     /// What the user asked automations, oldest first.
     @ObservationIgnored private var questions: [(job: String, message: ChatMessage)] = []
+    /// The refusals the user allowed, to run next in their chat.
+    @ObservationIgnored private var allowed: [Int: Permission] = [:]
 
     init(chats: Chats, library: WindowLibrary, state: URL, configurations: @escaping () -> ClaudeConfigurations, answerer: Answerer? = nil) {
         self.chats = chats
@@ -162,8 +173,19 @@ final class ChatCenter {
 
     // MARK: - Rydlouka
 
+    /// Runs what was refused, once, in the session that asked for it. Only the user does this: no control command does.
+    func allow(_ number: Int) {
+        guard let permission = permissions.removeValue(forKey: number) else { return }
+        allowed[number] = permission
+        answer(in: number)
+    }
+
+    func deny(_ number: Int) { permissions[number] = nil }
+
     func stop(_ number: Int) {
         wanted.remove(number)
+        allowed[number] = nil
+        permissions[number] = nil
         questions.removeAll { $0.message.chat == number }
         runs[number]?.stop()
     }
@@ -173,15 +195,24 @@ final class ChatCenter {
     /// One answer at a time: what is written meanwhile is read in the next one.
     private func answer(in number: Int) {
         guard runs[number] == nil else { return }
-        let isForHer = wanted.remove(number) != nil
-        let question = isForHer ? nil : questions.firstIndex { $0.message.chat == number }.map { questions.remove(at: $0) }
-        guard isForHer || question != nil else { return }
+        let grant = allowed.removeValue(forKey: number)
+        let isForHer = grant == nil && wanted.remove(number) != nil
+        let question = grant != nil || isForHer ? nil : questions.firstIndex { $0.message.chat == number }.map { questions.remove(at: $0) }
+        guard grant != nil || isForHer || question != nil else { return }
+        // what was refused belongs to the answer before; a new one asks again if it still needs it
+        permissions[number] = nil
         let run = ChatProcess()
         runs[number] = run
         answering[number] = question?.job
         chats.setActivity("", of: number)
         Task {
-            if let question { await reply(of: question.job, to: question.message, run: run) } else { await turn(in: number, run: run) }
+            if let grant {
+                await go(on: grant, in: number, run: run)
+            } else if let question {
+                await reply(of: question.job, to: question.message, run: run)
+            } else {
+                await turn(in: number, run: run)
+            }
             runs[number] = nil
             answering[number] = nil
             chats.setActivity(nil, of: number)
@@ -206,9 +237,32 @@ final class ChatCenter {
             }
             let (reply, steps) = try answer.get()
             try chats.setClaude(reply.session, through: last.id, of: number)
-            try post(reply, steps, in: number, author: .assistant, name: ForkBranding.assistantName)
+            try post(reply, steps, in: number, through: last.id)
         } catch {
             report(error.localizedDescription, in: number)
+        }
+    }
+
+    private func go(on grant: Permission, in number: Int, run: ChatProcess) async {
+        do {
+            guard let channel = chats.channel(number) else { return }
+            let claude = ChatClaude(configuration: configurations().forNewSession, place: place(of: channel), session: grant.session,
+                                    allowed: grant.denials)
+            let prompt = "The user allowed this once:\n" + grant.denials.map { "- \($0.shown)" }.joined(separator: "\n") + "\nRun it now, then go on."
+            let (reply, steps) = try await ask(claude, prompt, run: run, number: number).get()
+            try chats.setClaude(reply.session, through: grant.through, of: number)
+            // a call refused after it was allowed is refused for a reason Allow cannot change
+            let new = reply.denials.filter { !grant.denials.contains($0) }
+            try post(.init(text: reply.text, session: reply.session, denials: new), steps, in: number, through: grant.through)
+        } catch {
+            report(error.localizedDescription, in: number)
+        }
+    }
+
+    private func post(_ reply: ChatClaude.Reply, _ steps: [String], in number: Int, through: Int) throws {
+        try post(reply, steps, in: number, author: .assistant, name: ForkBranding.assistantName)
+        if let session = reply.session, !reply.denials.isEmpty {
+            permissions[number] = Permission(session: session, through: through, denials: reply.denials)
         }
     }
 
@@ -241,7 +295,7 @@ final class ChatCenter {
     private static func line(_ message: ChatMessage) -> ChatClaude.Line {
         // only the user's: an agent can attach any file, and Rydlouka, who reads every file, would show it to that agent
         .init(name: message.name, text: message.author == .user ? withFiles(message.text, message.files) : message.text,
-              role: message.author == .user ? .user : message.author == .app ? .app : .other)
+              role: message.author == .user ? .user : message.author == .app ? .app : message.author == .assistant ? .assistant : .other)
     }
 
     /// An agent reads a sent file at the chat's copy.

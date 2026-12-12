@@ -65,6 +65,27 @@ final class ChatCenterTests: ChatTestCase {
         XCTAssertEqual(try messages(number).suffix(3), ["Rydlouka: again", "You: three", "Rydlouka: Claude Code could not answer: limit reached"])
     }
 
+    func testACallRydloukaWasRefusedRunsOnlyWhenTheUserAllowsIt() async throws {
+        let number = try channel()
+        let refused = ChatDenial(shown: "tool disable x", rule: "Bash(tool disable x)")
+        stand.reply(.success(.init(text: "I may not.", session: "s1", denials: [refused])))
+        try await center.say("turn it off", in: number)
+        try await wait("the card") { center.permissions[number] != nil }
+        try await center.say("why?", in: number)
+        try await wait("the next answer") { stand.prompts.count == 2 && chats.activity[number] == nil }
+        XCTAssertNil(center.permissions[number], "a new answer replaces the card")
+        stand.reply(.success(.init(text: "Still no.", session: "s2", denials: [refused])))
+        try await center.say("again", in: number)
+        try await wait("the card") { center.permissions[number] != nil }
+        stand.reply(.success(.init(text: "Refused again.", session: "s2", denials: [refused])))
+        center.allow(number)
+        try await wait("the allowed run") { stand.prompts.count == 4 && chats.activity[number] == nil }
+        XCTAssertNil(center.permissions[number], "what Allow could not help is not offered again")
+        XCTAssertEqual(stand.allowed, [[], [], [], ["Bash(tool disable x)"]])
+        XCTAssertEqual(stand.sessions.last, "s2")
+        XCTAssertTrue(stand.prompts[3].contains("tool disable x"), stand.prompts[3])
+    }
+
     func testRydloukaReadsWhatTheAppWroteInHerName() async throws {
         let number = try channel()
         try await center.say("@docs", in: number)

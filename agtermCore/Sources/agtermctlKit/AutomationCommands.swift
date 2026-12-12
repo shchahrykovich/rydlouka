@@ -409,7 +409,7 @@ enum AutomationFormatter {
         guard let node = reply.jobs?.first else { return "ok" }
         var lines = ["\(node.id): \(node.words)" + (node.next.map { ", next \(AutomationText.when($0, now: now, in: zone))" } ?? "")]
         lines += (reply.missingSecrets ?? []).map { "the secret \($0) has no value yet, run: \(AutomationText.setCommand($0))" }
-        if node.waitsForPermission { lines.append("it may not read its secrets yet: the user has to click Allow in Automations") }
+        if node.waitsForPermission { lines.append("it may not read its secrets yet: the user has to click Allow, in the chat or in Automations") }
         return lines.joined(separator: "\n")
     }
 

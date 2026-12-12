@@ -112,7 +112,7 @@ extension AutomationEngine {
             if !job.secretEnv.isEmpty, !isAllowed(job), old.map({ $0.job.secretScope != job.secretScope }) ?? true {
                 let names = Set(job.secretEnv.values).sorted()
                 try? tell(job.id, "I need your permission to read \(names.count == 1 ? "the secret" : "the secrets") \(names.joined(separator: ", ")). "
-                    + "Click Allow in Automations, Jobs.")
+                    + "Click Allow below, or in Automations, Jobs.")
             }
             changed()
             var reply = AutomationReply(jobs: [node(try slot(job.id))])
