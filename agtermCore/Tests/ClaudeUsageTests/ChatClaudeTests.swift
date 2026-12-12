@@ -61,17 +61,17 @@ struct ChatClaudeTests {
         let line = """
         {"type":"result","session_id":"abc","permission_denials":[{"tool_name":"Bash","tool_input":{"command":"tool disable x"}},\
         {"tool_name":"Bash","tool_input":{"command":"tool disable x"}},{"tool_name":"Bash","tool_input":{"command":"mkdir '/w/new one' /w/b"}},\
-        {"tool_name":"Write","tool_input":{"file_path":"/a/b.txt","content":"hi"}},\
-        {"tool_name":"mcp__s__t","tool_input":{"id":"x"}}]}
+        {"tool_name":"Write","tool_input":{"file_path":"/a/b.txt","content":"hi"}},{"tool_name":"Bash","tool_input":{"command":"rm -rf *"}},\
+        {"tool_name":"Write","tool_input":{"file_path":"/a/x/../*.txt"}},{"tool_name":"mcp__s__t","tool_input":{"id":"x"}}]}
         """
         let denials = ChatDenial.denials(in: line)
-        #expect(denials.map(\.rule) == ["Bash(tool disable x)", "Bash(mkdir '/w/new one' /w/b)", "Edit(//a/b.txt)", "mcp__s__t"])
-        #expect(denials.map(\.shown) == ["tool disable x", "mkdir '/w/new one' /w/b", "Write /a/b.txt", #"mcp__s__t {"id":"x"}"#])
-        #expect(denials.map(\.folders) == [[], ["/w"], [], []])
-        #expect(denials.map(\.wider) == [nil, "reading in /w", nil, "mcp__s__t with any input"])
+        #expect(denials.map(\.rule) == ["Bash(tool disable x)", "Bash(mkdir '/w/new one' /w/b)", "Edit(//a/b.txt)", "Bash(rm -rf *)", "Edit(//a/*.txt)", "mcp__s__t"])
+        #expect(denials.map(\.shown) == ["tool disable x", "mkdir '/w/new one' /w/b", "Write /a/b.txt", "rm -rf *", "Write /a/*.txt", #"mcp__s__t {"id":"x"}"#])
+        #expect(denials.map(\.folders) == [[], ["/w"], [], [], [], []])
+        #expect(denials.map(\.wider) == [nil, "files in /w", nil, "any command like it, with any text at each *", "any file like /a/*.txt", "mcp__s__t with any input"])
         #expect(ChatClaude.reply([line])?.reply.denials == denials)
         let arguments = ChatClaude(configuration: try fake(""), place: place(), session: "abc", allowed: denials).arguments
-        #expect(arguments.contains("'Bash(tool disable x)' 'Bash(mkdir '\\''/w/new one'\\'' /w/b)' 'Edit(//a/b.txt)' mcp__s__t"))
+        #expect(arguments.contains("'Bash(tool disable x)' 'Bash(mkdir '\\''/w/new one'\\'' /w/b)' 'Edit(//a/b.txt)' 'Bash(rm -rf *)' 'Edit(//a/*.txt)' mcp__s__t"))
         #expect(arguments.contains("--add-dir '/work/my app' /w") && arguments.contains("--resume abc"))
     }
 

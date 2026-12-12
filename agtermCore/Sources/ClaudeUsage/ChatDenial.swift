@@ -23,11 +23,17 @@ public struct ChatDenial: Equatable, Sendable {
         case "Bash":
             guard let command = input["command"] as? String, !command.isEmpty else { return nil }
             folders = Self.folders(in: command)
-            (shown, rule, wider) = (command, "Bash(\(command))", folders.isEmpty ? nil : "reading in " + folders.joined(separator: ", "))
+            // `*` in a Bash rule matches any text, and the rule syntax has no escape for it
+            let more = [command.contains("*") ? "any command like it, with any text at each *" : nil,
+                        folders.isEmpty ? nil : "files in " + folders.joined(separator: ", ")].compactMap(\.self)
+            (shown, rule, wider) = (command, "Bash(\(command))", more.isEmpty ? nil : more.joined(separator: " and "))
         case "Edit", "Write", "MultiEdit", "NotebookEdit":
-            guard let path = input["file_path"] as? String ?? input["notebook_path"] as? String, path.hasPrefix("/") else { return nil }
+            guard let given = input["file_path"] as? String ?? input["notebook_path"] as? String, given.hasPrefix("/") else { return nil }
+            let path = URL(fileURLWithPath: given).standardizedFileURL.path
             // a rule's `//` starts a path at the root; a single `/` is the folder of the settings file
-            (shown, rule, wider, folders) = ("\(tool) \(path)", "Edit(/\(path))", nil, [])
+            // the rule is a gitignore pattern, so these characters match other files too
+            let pattern = path.contains { "*?[]{}\\!".contains($0) }
+            (shown, rule, wider, folders) = ("\(tool) \(path)", "Edit(/\(path))", pattern ? "any file like \(path)" : nil, [])
         case "WebFetch":
             guard let url = input["url"] as? String, let host = URL(string: url)?.host(), !host.isEmpty else { return nil }
             (shown, rule, wider, folders) = ("Fetch \(url)", "WebFetch(domain:\(host))", "any page of \(host)", [])

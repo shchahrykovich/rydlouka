@@ -248,7 +248,7 @@ final class ChatCenter {
             guard let channel = chats.channel(number) else { return }
             let claude = ChatClaude(configuration: configurations().forNewSession, place: place(of: channel), session: grant.session,
                                     allowed: grant.denials)
-            let prompt = "The user allowed this once:\n" + grant.denials.map { "- \($0.shown)" }.joined(separator: "\n") + "\nRun it now, then go on."
+            let prompt = "The user allowed this once:\n" + grant.denials.map { "- \($0.shown)" }.joined(separator: "\n") + "\nRun it again exactly as before, then go on."
             let (reply, steps) = try await ask(claude, prompt, run: run, number: number).get()
             try chats.setClaude(reply.session, through: grant.through, of: number)
             // a call refused after it was allowed is refused for a reason Allow cannot change

@@ -24,9 +24,18 @@ struct ChatRequests: View {
     private func refused(_ permission: ChatCenter.Permission) -> some View {
         card(icon: "lock.shield") {
             Text("\(ForkBranding.assistantName) was not allowed to run:")
-            ForEach(Array(permission.denials.enumerated()), id: \.offset) { _, denial in
-                Text(denial.shown).font(.system(size: 12, design: .monospaced)).lineLimit(6).textSelection(.enabled)
+            // the whole call, however long: what the user allows is never cut off
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(permission.denials.enumerated()), id: \.offset) { _, denial in
+                        Text(denial.shown).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxHeight: 180)
+            .fixedSize(horizontal: false, vertical: true)
             let wider = permission.denials.compactMap(\.wider)
             Text(wider.isEmpty ? "Allow runs exactly this, once, and she goes on."
                  : "Allow lets her use \(wider.joined(separator: " and ")) until her answer ends.")
