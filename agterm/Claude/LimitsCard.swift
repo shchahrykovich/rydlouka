@@ -2,31 +2,73 @@ import Charts
 import ClaudeUsage
 import SwiftUI
 
-/// What the pointer shows over a configuration in the status bar, as ccop's popover shows it: today and the week as
-/// two cards, then this week against the last one.
-struct ClaudeLimitsCard: View {
-    let configuration: ClaudeConfiguration
-    let numbers: ClaudeLimitNumbers
-    let week: WeekStatus?
-    let comparison: WeekComparison?
-    let resets: Date?
-    let failure: String?
-    let now: Date
+/// What the pointer shows over a Claude configuration or Codex in the status bar, as ccop's popover shows it: today
+/// and the week as two cards, then this week against the last one.
+struct LimitsCard: View {
+    var logo: AgentLogo
+    var name: String
+    var folder: String
+    var numbers: ClaudeLimitNumbers
+    var todayCaption: String?
+    /// When the week started again last; nil when unknown.
+    var weekStart: Date?
+    var fiveHours: (part: Double, resetsAt: Date)?
+    var comparison: WeekComparison?
+    /// Said under everything, in secondary text.
+    var note: String?
+    var failure: String?
+    var now: Date
+
+    static func claude(_ configuration: ClaudeConfiguration, model: ClaudeUsageModel, numbers: ClaudeLimitNumbers, now: Date) -> LimitsCard {
+        let week = model.weeks[configuration.id]
+        let snapshot = model.snapshots[configuration.id]
+        let reset = week?.end ?? snapshot?.plan?.limits.week?.resetsAt
+        return LimitsCard(logo: .claude, name: configuration.name, folder: configuration.folder, numbers: numbers,
+                          todayCaption: week.map { "\(UsageFormat.dollars($0.todayMicros)) of \(UsageFormat.dollars($0.todayLimitMicros)) for today" },
+                          weekStart: reset.map { $0.addingTimeInterval(-WeekStatus.length) }, comparison: snapshot?.comparison(now: now),
+                          failure: model.limitFailures[configuration.id], now: now)
+    }
+
+    static func codex(_ codex: CodexUsage, limits: CodexLimits?, numbers: ClaudeLimitNumbers, now: Date) -> LimitsCard {
+        LimitsCard(logo: .codex, name: "Codex", folder: Self.tilde(codex.home.path), numbers: numbers,
+                   todayCaption: limits.map { "\(UsageLimitsView.percent($0.usedToday)) of the week used today" },
+                   weekStart: limits.map { $0.weekResetsAt.addingTimeInterval(-WeekStatus.length) },
+                   fiveHours: limits.flatMap { limits in limits.fiveHoursResetsAt.map { (limits.fiveHours ?? 0, $0) } },
+                   comparison: limits?.comparison,
+                   note: limits.map { "Codex last wrote its limits: \(UsageTime.moment($0.readAt, now: now)). It writes them only while it works." },
+                   now: now)
+    }
+
+    private static func tilde(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(configuration.name).fontWeight(.bold)
-                Text(configuration.folder).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                logo.view(size: 14)
+                Text(name).fontWeight(.bold)
+                Text(folder).foregroundStyle(.secondary)
             }
             if numbers.week == nil, failure == nil { Text("The limits were not read yet.").foregroundStyle(.secondary) }
             if numbers.today != nil || numbers.week != nil {
                 HStack(alignment: .top, spacing: 8) {
-                    if let today = numbers.today { todayCard(today) }
+                    if let today = numbers.today { card("Today", today, caption: todayCaption) }
                     if let part = numbers.week { weekCard(part) }
                 }
             }
-            if let week, let comparison { WeekGraph(week: week, comparison: comparison).padding(10).limitsCardBox() }
+            if let fiveHours {
+                HStack(spacing: 10) {
+                    Text("5 hours").foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                    Meter(part: fiveHours.part, color: UsageColor.week(LimitTone(used: fiveHours.part, elapsed: nil)), days: nil).frame(width: 120)
+                    Text(UsageLimitsView.percent(fiveHours.part)).fontWeight(.semibold)
+                    Text("resets \(UsageTime.clock(fiveHours.resetsAt))").foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 2)
+            }
+            if let comparison { WeekGraph(comparison: comparison).padding(10).limitsCardBox() }
+            if let note { Text(note).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             if let failure { Text(failure).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
         }
         .font(.system(size: 12))
@@ -37,17 +79,12 @@ struct ClaudeLimitsCard: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
     }
 
-    private func todayCard(_ today: ClaudeLimitNumbers.Number) -> some View {
-        card("Today", today, caption: week.map { "\(UsageFormat.dollars($0.todayMicros)) of \(UsageFormat.dollars($0.todayLimitMicros)) for today" })
-    }
-
     private func weekCard(_ part: ClaudeLimitNumbers.Number) -> some View {
-        let reset = week?.end ?? resets
-        let start = reset?.addingTimeInterval(-WeekStatus.length)
-        let elapsed = start.map { min(1, max(0, now.timeIntervalSince($0) / WeekStatus.length)) }
-        let caption = [elapsed.map { "\(UsageLimitsView.percent($0)) of week passed" }, reset.map { "resets \(UsageTime.reset($0))" }]
+        let elapsed = weekStart.map { min(1, max(0, now.timeIntervalSince($0) / WeekStatus.length)) }
+        let caption = [elapsed.map { "\(UsageLimitsView.percent($0)) of week passed" },
+                       weekStart.map { "resets \(UsageTime.reset($0.addingTimeInterval(WeekStatus.length)))" }]
             .compactMap(\.self).joined(separator: " · ")
-        return card("Week", part, caption: caption.isEmpty ? nil : caption, days: week.map(DaysOnBar.init))
+        return card("Week", part, caption: caption.isEmpty ? nil : caption, days: weekStart.map { DaysOnBar(start: $0, now: now) })
     }
 
     private func card(_ title: String, _ number: ClaudeLimitNumbers.Number, caption: String?, days: DaysOnBar? = nil) -> some View {
@@ -69,13 +106,18 @@ struct ClaudeLimitsCard: View {
 
 /// Where the days of the week fall on the Week card's bar, as parts of its width.
 private struct DaysOnBar {
-    var starts: [Double]
+    var starts: [Double] = []
     var today: ClosedRange<Double>?
 
-    init(_ week: WeekStatus) {
-        func position(_ date: Date) -> Double { min(1, max(0, date.timeIntervalSince(week.start) / WeekStatus.length)) }
-        starts = week.days.dropFirst().map { position($0.start) }
-        today = week.days.first(where: \.isToday).map { position($0.start) ... position($0.end) }
+    init(start: Date, now: Date, calendar: Calendar = .current) {
+        let end = start.addingTimeInterval(WeekStatus.length)
+        func position(_ date: Date) -> Double { min(1, max(0, date.timeIntervalSince(start) / WeekStatus.length)) }
+        var day = calendar.startOfDay(for: start)
+        while let next = calendar.date(byAdding: .day, value: 1, to: day), day < end {
+            if day > start { starts.append(position(day)) }
+            if day <= now, now < next { today = position(max(day, start)) ... position(min(next, end)) }
+            day = next
+        }
     }
 }
 
@@ -109,8 +151,7 @@ private struct Meter: View {
 }
 
 /// This week against the last one, as running totals from each reset up to now, in parts of the weekly limit.
-private struct WeekGraph: View {
-    let week: WeekStatus
+struct WeekGraph: View {
     let comparison: WeekComparison
 
     private struct Mark: Identifiable {
@@ -121,24 +162,24 @@ private struct WeekGraph: View {
     }
 
     var body: some View {
-        let top = WeekComparison.axisTop(max(part(comparison.currentTotalMicros), part(comparison.previousByNowMicros)))
+        let top = WeekComparison.axisTop(max(comparison.currentTotal, comparison.previousByNow))
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                legend("This week", percent(comparison.currentTotalMicros), isDashed: false)
-                legend("Last week", "\(percent(comparison.previousByNowMicros)) by now · \(percent(comparison.previousTotalMicros)) in all", isDashed: true)
+                legend("This week", percent(comparison.currentTotal), isDashed: false)
+                if !comparison.previous.isEmpty {
+                    legend("Last week", "\(percent(comparison.previousByNow)) by now · \(percent(comparison.previousTotal)) in all", isDashed: true)
+                }
             }
             chart(top: top).frame(height: 70)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func part(_ micros: Int) -> Double { Double(micros) / Double(week.weekMicros) }
-
-    private func percent(_ micros: Int) -> String { UsageLimitsView.percent(part(micros)) }
+    private func percent(_ part: Double) -> String { UsageLimitsView.percent(part) }
 
     private var marks: [Mark] {
-        comparison.previous.map { Mark(isThisWeek: false, hour: $0.hour, part: part($0.micros)) }
-            + comparison.current.map { Mark(isThisWeek: true, hour: $0.hour, part: part($0.micros)) }
+        comparison.previous.map { Mark(isThisWeek: false, hour: $0.hour, part: $0.part) }
+            + comparison.current.map { Mark(isThisWeek: true, hour: $0.hour, part: $0.part) }
     }
 
     private func chart(top: Double) -> some View {
@@ -150,7 +191,7 @@ private struct WeekGraph: View {
                     .lineStyle(mark.isThisWeek ? StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round) : StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
             }
             if let now = comparison.current.last {
-                PointMark(x: .value("Hours", now.hour), y: .value("Used", part(now.micros))).foregroundStyle(UsageColor.bar).symbolSize(22)
+                PointMark(x: .value("Hours", now.hour), y: .value("Used", now.part)).foregroundStyle(UsageColor.bar).symbolSize(22)
             }
         }
         .chartLegend(.hidden)

@@ -1,26 +1,40 @@
 import ClaudeUsage
 import SwiftUI
 
-/// The limits in the status bar: for each configuration, how much of today and of the week is used. A click opens
-/// its limits in Usage.
+/// The limits in the status bar: for each Claude configuration and for Codex, its logo and how much of today and of
+/// the week is used. The name is in the hint. A click opens its limits in Usage.
 struct ClaudeLimitsBar: View {
     let model: ClaudeUsageModel
     /// False while something covers the window's chrome.
     let showsHints: Bool
-    let onOpen: (ClaudeConfiguration) -> Void
+    /// Takes a configuration's id, or `CodexUsage.configurationID`.
+    let onOpen: (String) -> Void
 
     var body: some View {
-        if !model.inStatusBar.isEmpty {
-            ForEach(model.inStatusBar) { item($0) }
+        if !model.inStatusBar.isEmpty || model.codex != nil {
+            ForEach(model.inStatusBar) { configuration in
+                let now = Date()
+                let numbers = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan, now: now)
+                item(configuration.id, .claude, name: configuration.name, numbers: numbers) {
+                    LimitsCard.claude(configuration, model: model, numbers: numbers, now: now)
+                }
+            }
+            if let codex = model.codex {
+                let now = Date()
+                let limits = codex.limits(now: now)
+                let numbers = ClaudeLimitNumbers(codex: limits, now: now)
+                item(CodexUsage.configurationID, .codex, name: "Codex", numbers: numbers) {
+                    LimitsCard.codex(codex, limits: limits, numbers: numbers, now: now)
+                }
+            }
             reload
         }
     }
 
-    private func item(_ configuration: ClaudeConfiguration) -> some View {
-        let numbers = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan, now: Date())
-        return Button { onOpen(configuration) } label: {
-            HStack(spacing: 6) {
-                Text(configuration.name).lineLimit(1)
+    private func item(_ id: String, _ logo: AgentLogo, name: String, numbers: ClaudeLimitNumbers, card: @escaping () -> LimitsCard) -> some View {
+        Button { onOpen(id) } label: {
+            HStack(spacing: 5) {
+                logo.view()
                 LimitBatteryView(today: numbers.today, week: numbers.week)
             }
             .fixedSize()
@@ -28,15 +42,10 @@ struct ClaudeLimitsBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .hoverCard(isShown: showsHints) {
-            let snapshot = model.snapshots[configuration.id]
-            ClaudeLimitsCard(configuration: configuration, numbers: numbers, week: model.weeks[configuration.id],
-                             comparison: snapshot?.comparison(), resets: snapshot?.plan?.limits.week?.resetsAt,
-                             failure: model.limitFailures[configuration.id], now: Date())
-        }
-        .accessibilityLabel(numbers.spoken(configuration.name))
+        .hoverCard(isShown: showsHints) { card() }
+        .accessibilityLabel(numbers.spoken(name))
         .accessibilityHint("Opens Usage")
-        .accessibilityIdentifier("status-bar-claude-\(configuration.id)")
+        .accessibilityIdentifier("status-bar-claude-\(id)")
     }
 
     private var reload: some View {
@@ -78,6 +87,12 @@ struct ClaudeLimitNumbers: Equatable {
             // the part of today needs the size of the week in dollars, which an unused week does not tell
             if limit.usedPercent == 0 { today = Number(part: 0, color: UsageColor.today(0)) }
         }
+    }
+
+    init(codex: CodexLimits?, now: Date) {
+        guard let codex else { return }
+        today = Number(part: codex.today, color: UsageColor.today(codex.today))
+        week = Number(part: codex.week, color: UsageColor.week(LimitTone(used: codex.week, resetsAt: codex.weekResetsAt, now: now)))
     }
 
     func spoken(_ name: String) -> String {

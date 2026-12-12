@@ -1,35 +1,42 @@
 import Foundation
 
-/// This week and the week before it as running totals from each week's reset, cut at the point of the week reached
-/// now: is this week ahead of the last one?
+/// This week and the week before it as running totals from each week's reset, in parts of the weekly limit, cut at
+/// the point of the week reached now: is this week ahead of the last one?
 public struct WeekComparison: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
         /// Hours since the week's reset.
         public var hour: Double
-        /// The cost from the reset to this point.
-        public var micros: Int
+        /// The part of the weekly limit used from the reset to this point.
+        public var part: Double
     }
 
     public var start: Date
     /// From the reset to now.
     public var current: [Point]
-    /// The week before, to the same hour.
+    /// The week before, to the same hour; empty when nothing tells it.
     public var previous: [Point]
-    /// The cost of the whole week before.
-    public var previousTotalMicros: Int
+    /// What the whole week before used.
+    public var previousTotal: Double
 
-    public var currentTotalMicros: Int { current.last?.micros ?? 0 }
-    public var previousByNowMicros: Int { previous.last?.micros ?? 0 }
+    public var currentTotal: Double { current.last?.part ?? 0 }
+    public var previousByNow: Double { previous.last?.part ?? 0 }
     public var hours: Double { max(1, current.last?.hour ?? 1) }
+
+    init(start: Date, current: [Point], previous: [Point], previousTotal: Double) {
+        self.start = start
+        self.current = current
+        self.previous = previous
+        self.previousTotal = previousTotal
+    }
 
     /// `costs` is by hour, Unix time / 3600, as `WeekStatus` takes them.
     init(week: WeekStatus, costs: [Int: Int], now: Date) {
         let now = min(now, week.end)
-        start = week.start
-        current = Self.points(costs, from: week.start, to: now)
+        let size = Double(max(1, week.weekMicros))
         let before = week.start.addingTimeInterval(-WeekStatus.length)
-        previous = Self.points(costs, from: before, to: before.addingTimeInterval(now.timeIntervalSince(week.start)))
-        previousTotalMicros = WeekStatus.cost(costs, before, week.start)
+        self.init(start: week.start, current: Self.points(costs, from: week.start, to: now, size: size),
+                  previous: Self.points(costs, from: before, to: before.addingTimeInterval(now.timeIntervalSince(week.start)), size: size),
+                  previousTotal: Double(WeekStatus.cost(costs, before, week.start)) / size)
     }
 
     /// The top of the y axis: the first round number at or above `value`, so its label reads well.
@@ -65,19 +72,19 @@ public struct WeekComparison: Equatable, Sendable {
         return (ticks, false)
     }
 
-    private static func points(_ costs: [Int: Int], from: Date, to: Date) -> [Point] {
+    private static func points(_ costs: [Int: Int], from: Date, to: Date, size: Double) -> [Point] {
         let first = Int((from.timeIntervalSince1970 / 3600).rounded(.down))
         let last = Int((to.timeIntervalSince1970 / 3600).rounded(.up))
         var total = 0
-        var points = [Point(hour: 0, micros: 0)]
+        var points = [Point(hour: 0, part: 0)]
         for hour in first ..< max(first, last) {
             guard let cost = costs[hour], cost > 0 else { continue }
             total += cost
             let end = min(to.timeIntervalSince1970, Double(hour + 1) * 3600)
-            points.append(Point(hour: max(0, (end - from.timeIntervalSince1970) / 3600), micros: total))
+            points.append(Point(hour: max(0, (end - from.timeIntervalSince1970) / 3600), part: Double(total) / size))
         }
         let span = to.timeIntervalSince(from) / 3600
-        if points.last?.hour != span { points.append(Point(hour: span, micros: total)) }
+        if points.last?.hour != span { points.append(Point(hour: span, part: Double(total) / size)) }
         return points
     }
 }

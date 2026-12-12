@@ -266,4 +266,44 @@ struct UsageArchiveTests {
         #expect(UsagePeriod.today.start(now: now, calendar: london) == date("2026-11-02T00:00:00Z"))
         #expect(UsagePeriod.week.start(now: now, calendar: london) == date("2026-10-27T00:00:00Z"))
     }
+
+    @Test func readsCodexSessionFilesAsCodexWritesThem() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("codex-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appendingPathComponent("sessions/2026/12/02")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let weekReset = Int(date("2026-12-05T00:00:00Z").timeIntervalSince1970)
+        let fiveReset = Int(date("2026-12-02T14:00:00Z").timeIntervalSince1970)
+        func tokens(_ at: String, week: Int, five: Int) -> String {
+            #"{"timestamp":"\#(at)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":600,"#
+                + #""output_tokens":50,"reasoning_output_tokens":10,"total_tokens":1050}},"rate_limits":{"limit_id":"codex","#
+                + #""primary":{"used_percent":\#(five).0,"window_minutes":300,"resets_at":\#(fiveReset)},"#
+                + #""secondary":{"used_percent":\#(week).0,"window_minutes":10080,"resets_at":\#(weekReset)}}}}"#
+        }
+        let lines = [
+            #"{"timestamp":"2026-12-01T19:59:00.000Z","type":"session_meta","payload":{"id":"s1","timestamp":"2026-12-01T19:59:00.000Z","cwd":"/work/app","#
+                + #""git":{"branch":"main"}}}"#,
+            #"{"timestamp":"2026-12-01T19:59:01.000Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            tokens("2026-12-01T20:00:00.000Z", week: 30, five: 10),
+            tokens("2026-12-02T10:00:00.000Z", week: 40, five: 50),
+        ]
+        try lines.joined(separator: "\n").write(to: folder.appendingPathComponent("rollout-2026-12-01T19-59-00-s1.jsonl"), atomically: true, encoding: .utf8)
+        try #"{"id":"s1","thread_name":"Fix the build"}"#.write(to: home.appendingPathComponent("session_index.jsonl"), atomically: true, encoding: .utf8)
+
+        var codex = CodexUsage(home: home)
+        codex.scan(now: date("2026-12-02T12:00:00Z"))
+        let session = try #require(codex.sessions.first)
+        #expect(session.title == "Fix the build")
+        #expect(session.usage.input == 400 && session.usage.cacheRead == 600 && session.usage.output == 50)
+
+        let limits = try #require(codex.limits(now: date("2026-12-02T12:00:00Z"), calendar: london))
+        #expect(limits.week == 0.4 && limits.fiveHours == 0.5)
+        #expect(abs(limits.usedToday - 0.1) < 1e-9)
+        // today's share of what was left this morning: 70% over the 3 days to the reset
+        #expect(abs(limits.today - 0.1 / (0.7 / 3)) < 1e-9)
+
+        let afterReset = try #require(codex.limits(now: date("2026-12-05T01:00:00Z"), calendar: london))
+        #expect(afterReset.week == 0 && afterReset.fiveHours == nil)
+        #expect(afterReset.weekResetsAt == date("2026-12-12T00:00:00Z"))
+    }
 }

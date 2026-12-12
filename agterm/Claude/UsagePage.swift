@@ -1,7 +1,8 @@
 import ClaudeUsage
 import SwiftUI
 
-/// Usage: what Claude Code sessions cost, which tools they spent it on, and how much of the limits is left.
+/// Usage: what Claude Code sessions cost, which tools they spent it on, and how much of the limits is left. Codex is
+/// one more choice: its sessions have tokens and no cost, and its tools are not counted.
 struct UsagePage: View {
     let model: ClaudeUsageModel
     @Bindable var navigation: UsageNavigation
@@ -33,8 +34,9 @@ struct UsagePage: View {
                     .fixedSize()
                     .accessibilityIdentifier("usage-period")
             }
-            if offered.count > 1 {
-                UsagePicker(name: "Claude configuration", choices: offered.map { (Optional($0.id), $0.name) } + [(nil, "All configurations")],
+            if offered.count + (hasCodex ? 1 : 0) > 1 {
+                UsagePicker(name: "Configuration", choices: offered.map { (Optional($0.id), $0.name) } + (offered.count > 1 ? [(nil, "All Claude configurations")] : [])
+                                + (hasCodex ? [(CodexUsage.configurationID, "Codex")] : []),
                             selection: Binding { configuration } set: { navigation.configuration = $0 })
                     .accessibilityIdentifier("usage-configuration")
             }
@@ -47,8 +49,11 @@ struct UsagePage: View {
     /// Limits exist for each configuration; the other tabs show only the ones whose sessions are counted.
     private var offered: [ClaudeConfiguration] { navigation.tab == .limits ? model.configurations.all : model.counted }
 
+    private var hasCodex: Bool { model.codex != nil }
+
     /// The chosen configuration, or all of them when it is not offered here.
     private var configuration: String? {
+        if hasCodex, navigation.configuration == CodexUsage.configurationID { return CodexUsage.configurationID }
         if offered.count == 1 { return offered[0].id }
         return offered.contains { $0.id == navigation.configuration } ? navigation.configuration : nil
     }
@@ -58,6 +63,12 @@ struct UsagePage: View {
             UsageNotice(text: problem)
         } else if !model.isLoaded {
             UsageNotice(text: "Reading your Claude sessions…", isWorking: true)
+        } else if configuration == CodexUsage.configurationID, let codex = model.codex {
+            switch navigation.tab {
+            case .sessions: UsageSessionsView(model: model, navigation: navigation, configuration: configuration)
+            case .tools: UsageNotice(text: "Tools are counted only in Claude sessions.")
+            case .limits: CodexLimitsView(codex: codex)
+            }
         } else if offered.isEmpty {
             UsageNotice(text: "No configuration counts its sessions here. Turn it on in Settings › Claude.")
         } else {

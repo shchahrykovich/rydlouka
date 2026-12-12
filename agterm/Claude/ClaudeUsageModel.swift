@@ -10,6 +10,8 @@ final class ClaudeUsageModel {
     private(set) var configurations = ClaudeConfigurations()
     private(set) var snapshots: [String: UsageArchive.Snapshot] = [:]
     private(set) var weeks: [String: WeekStatus] = [:]
+    /// Codex's sessions and limits, when it has a sessions folder on this Mac.
+    private(set) var codex: CodexUsage?
     /// By Claude session id.
     private(set) var running: [String: RunningSession] = [:]
     /// The login of each configuration; no entry means nobody is logged in.
@@ -27,7 +29,9 @@ final class ClaudeUsageModel {
     private(set) var problem: String?
 
     @ObservationIgnored private let archive: UsageArchive
+    @ObservationIgnored private var codexFiles = CodexUsage()
     @ObservationIgnored private let isEnabled: Bool
+    @ObservationIgnored private let readsCodex: Bool
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var refreshedAt = Date.distantPast
     @ObservationIgnored private var limitsTriedAt = Date.distantPast
@@ -39,16 +43,19 @@ final class ClaudeUsageModel {
     private static let checkEvery: Duration = .seconds(3)
     private static let limitsEvery: TimeInterval = 600
 
-    init(state: URL, isEnabled: Bool = true) {
+    init(state: URL, isEnabled: Bool = true, readsCodex: Bool = true) {
         archive = UsageArchive(state: state)
         self.isEnabled = isEnabled
+        self.readsCodex = readsCodex
         do { configurations = try ClaudeConfigurations.load(from: state) } catch { problem = error.localizedDescription }
     }
 
-    /// A UI test must not read the real `~/.claude`, so it gets usage only with a `claude.json` of its own.
+    /// A UI test must not read the real `~/.claude`, so it gets usage only with a `claude.json` of its own, and never
+    /// the real `~/.codex`.
     static func live(state: URL) -> ClaudeUsageModel {
         let hasOwnList = FileManager.default.fileExists(atPath: state.appendingPathComponent("claude.json").path)
-        return ClaudeUsageModel(state: state, isEnabled: !agtermApp.isHostedUnitTest && (!ContentView.isUITestLaunch || hasOwnList))
+        return ClaudeUsageModel(state: state, isEnabled: !agtermApp.isHostedUnitTest && (!ContentView.isUITestLaunch || hasOwnList),
+                                 readsCodex: !ContentView.isUITestLaunch)
     }
 
     /// Idempotent: every window's scene task calls it.
@@ -74,8 +81,9 @@ final class ClaudeUsageModel {
     /// The configurations whose sessions Usage counts.
     var counted: [ClaudeConfiguration] { configurations.all.filter(\.countsSessions) }
 
-    /// nil stands for every counted configuration.
+    /// nil stands for every counted Claude configuration.
     func sessions(of configuration: String?) -> [UsageSession] {
+        if configuration == CodexUsage.configurationID { return codex?.sessions ?? [] }
         let chosen = counted.filter { configuration == nil || $0.id == configuration }.compactMap { snapshots[$0.id]?.sessions }
         return chosen.count == 1 ? chosen[0] : chosen.joined().sorted { $0.updatedAt > $1.updatedAt }
     }
@@ -89,9 +97,13 @@ final class ClaudeUsageModel {
 
     /// Reads what is new in the transcripts of every configuration.
     func refresh() async {
-        let (archive, edit) = (archive, edits)
+        let (archive, edit, codexFiles) = (archive, edits, readsCodex ? codexFiles : nil)
         refreshedAt = Date()
-        let pass = await Background.run(.utility) { Pass.read(archive) }
+        let pass = await Background.run(.utility) { Pass.read(archive, codex: codexFiles) }
+        if let found = pass.codex {
+            self.codexFiles = found
+            codex = found.isPresent ? found : nil
+        }
         guard edit == edits else { return }
         switch pass.list {
         case let .success(list):
@@ -174,9 +186,12 @@ private struct Pass: Sendable {
     var running: [String: RunningSession] = [:]
     var accounts: [String: String] = [:]
     var present: Set<String> = []
+    var codex: CodexUsage?
 
-    static func read(_ archive: UsageArchive) -> Pass {
-        var pass = Pass(list: Result { try ClaudeConfigurations.load(from: archive.state) })
+    static func read(_ archive: UsageArchive, codex: CodexUsage?) -> Pass {
+        var codex = codex
+        codex?.scan()
+        var pass = Pass(list: Result { try ClaudeConfigurations.load(from: archive.state) }, codex: codex)
         guard let list = try? pass.list.get() else { return pass }
         for configuration in list.all where FileManager.default.fileExists(atPath: configuration.path) {
             pass.present.insert(configuration.id)

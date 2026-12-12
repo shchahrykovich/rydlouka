@@ -2801,15 +2801,16 @@ timeout = 5</code></pre>
 <h2>Claude usage</h2>
 <p>agterm reads the files Claude Code keeps on this Mac and shows what your sessions cost, what used the money, and how much of your limits is left. It shows nothing until a Claude Code folder exists. Sessions on another Mac or on a server are not counted.</p>
 <h3 id="claude-limits">Limits in the status bar</h3>
-<p>The left end of the status bar shows a battery for each configuration, after its name. The top half is today's part, the bottom half the week's limit; each fills from the left in five blocks, and any use lights one. Today's part is what was left of the week this morning, divided by the days that remain. Today's half goes from green to red as the part is used. The week's half is green, orange while more of the limit is used than of the week has passed, and red from 90%.</p>
+<p>The left end of the status bar shows a battery for each configuration, after Claude's logo, and one for Codex, after the OpenAI logo, when Codex has a <code>~/.codex/sessions</code> folder on this Mac. The top half is today's part, the bottom half the week's limit; each fills from the left in five blocks, and any use lights one. Today's part is what was left of the week this morning, divided by the days that remain. Today's half goes from green to red as the part is used. The week's half is green, orange while more of the limit is used than of the week has passed, and red from 90%.</p>
 <ul>
-<li>Point at a configuration to see today and the week in percent and dollars, how much of the week has passed, when it starts again, and a graph of this week against the last one up to the same hour.</li>
+<li>Point at a battery to see the configuration's name, today and the week in percent and dollars, how much of the week has passed, when it starts again, and a graph of this week against the last one up to the same hour. For Codex it also shows the 5-hour limit, without dollars.</li>
 <li>Click it to open its limits in <strong>Usage</strong>.</li>
 <li>The round arrow reads the limits now. Otherwise agterm asks Claude Code for them every 10 minutes while a window is visible. Asking uses no tokens.</li>
 </ul>
+<p>Codex writes its limits into its session files only while it works, so its battery shows what it wrote last, and the hint says when. A week that has started again since then counts as unused.</p>
 <p>Claude Code gives only a percentage. agterm estimates the dollars, and today's part, from the cost of your sessions on this Mac, so use of the same account elsewhere makes them less exact.</p>
 <h3 id="claude-usage">The Usage view</h3>
-<p><strong>Usage</strong> in the <a href="#sidebar-menu">sidebar menu</a> has three tabs. The menus at the right choose the period, <strong>Today</strong> at first, and the configuration.</p>
+<p><strong>Usage</strong> in the <a href="#sidebar-menu">sidebar menu</a> has three tabs. The menus at the right choose the period, <strong>Today</strong> at first, and the configuration. <strong>Codex</strong> is one more choice there. Codex writes no prices, so its sessions show tokens instead of dollars, they do not open, and the Tools tab is empty for it. Sessions that Codex moved into its own database and no longer keeps as files are not listed.</p>
 <table>
 <thead><tr><th>Tab</th><th>What it shows</th></tr></thead>
 <tbody>

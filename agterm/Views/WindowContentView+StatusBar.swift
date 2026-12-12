@@ -12,8 +12,8 @@ extension WindowContentView {
                     .frame(height: 1)
                 HStack(spacing: 12) {
                     if let usage = actions.claudeUsage {
-                        ClaudeLimitsBar(model: usage, showsHints: !chromeCovered) { configuration in
-                            usageNavigation.showLimits(of: configuration.id)
+                        ClaudeLimitsBar(model: usage, showsHints: !chromeCovered) { id in
+                            usageNavigation.showLimits(of: id)
                             store.setWindowView(.usage)
                         }
                     }

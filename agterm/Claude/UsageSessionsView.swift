@@ -8,6 +8,9 @@ struct UsageSessionsView: View {
     /// nil stands for all configurations.
     let configuration: String?
 
+    /// Codex gives no prices: its sessions show tokens, and they have no page of their own to open.
+    private var isCodex: Bool { configuration == CodexUsage.configurationID }
+
     /// The width of the rows: a scroll bar that is always shown takes some of the window's.
     @State private var rowsWidth: CGFloat = .infinity
 
@@ -30,12 +33,12 @@ struct UsageSessionsView: View {
             .usageWidth(margin: UsageRoom.margin - 12)
             .frame(maxWidth: rowsWidth)
             if found.isEmpty {
-                UsageNotice(text: inPeriod.isEmpty ? "No Claude sessions in this period." : "No session matches the search.")
+                UsageNotice(text: inPeriod.isEmpty ? "No \(isCodex ? "Codex" : "Claude") sessions in this period." : "No session matches the search.")
             } else {
                 Divider()
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(sort.apply(to: found, configurationName: configurationName)) { row($0, columns) }
+                        ForEach(sort.apply(to: found, byTokens: isCodex, configurationName: configurationName)) { row($0, columns) }
                     }
                     .padding(.vertical, 6)
                     .usageWidth(margin: UsageRoom.margin - 12)
@@ -65,7 +68,7 @@ struct UsageSessionsView: View {
         } label: {
             HStack(spacing: 4) {
                 if column == .cost { arrow }
-                Text(column.rawValue).lineLimit(1)
+                Text(column == .cost && isCodex ? "Tokens" : column.rawValue).lineLimit(1)
                 if column != .cost { arrow }
             }
             .opacity(isSorted ? 1 : 0.66)
@@ -73,7 +76,7 @@ struct UsageSessionsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Sort by \(column.rawValue.lowercased())")
+        .help("Sort by \((column == .cost && isCodex ? "Tokens" : column.rawValue).lowercased())")
         .accessibilityValue(isSorted ? (sort.isAscending ? "Sorted, ascending" : "Sorted, descending") : "")
         .accessibilityIdentifier("usage-sort-\(column)")
     }
@@ -90,12 +93,13 @@ struct UsageSessionsView: View {
     }
 
     private func summary(_ sessions: [UsageSession]) -> some View {
-        HStack(spacing: 12) {
-            Text(UsageFormat.dollars(sessions.reduce(0) { $0 + $1.costMicros }))
+        let tokens = UsageFormat.tokens(sessions.reduce(0) { $0 + $1.usage.total })
+        return HStack(spacing: 12) {
+            Text(isCodex ? tokens + " tokens" : UsageFormat.dollars(sessions.reduce(0) { $0 + $1.costMicros }))
                 .font(.system(size: 26, weight: .semibold))
                 .fixedSize()
                 .monospacedDigit()
-                .help("What the same model calls cost at API prices. \(UsageFormat.tokens(sessions.reduce(0) { $0 + $1.usage.total })) tokens.")
+                .help(isCodex ? "Codex writes the tokens of its sessions, not their prices." : "What the same model calls cost at API prices. \(tokens) tokens.")
                 .accessibilityIdentifier("usage-total")
             Text(sessions.count == 1 ? "1 session" : "\(sessions.count) sessions").lineLimit(1).usageSecondary().padding(.top, 6)
             Spacer(minLength: 8)
@@ -104,22 +108,37 @@ struct UsageSessionsView: View {
         .padding(.horizontal, 12)
     }
 
-    private func row(_ session: UsageSession, _ columns: UsageColumns) -> some View {
-        let state = model.running[session.id]?.state
-        return Button { navigation.open(session) } label: {
-            line(columns, dot: Circle()
-                .fill(state == .waiting ? AnyShapeStyle(UsageColor.nearlyUsed) : AnyShapeStyle(.foreground.opacity(state == .working ? 0.9 : 0.35)))
-                .opacity(state == nil ? 0 : 1)) { column in
-                switch column {
-                case .session: Text(UsageSort.title(session)).lineLimit(1)
-                case .folder: Text(session.project).lineLimit(1).truncationMode(.middle).usageSecondary()
-                case .configuration: Text(configurationName(session)).lineLimit(1).usageSecondary()
-                case .lastUsed: Text(UsageTime.moment(session.updatedAt, isShort: columns.isNarrow)).lineLimit(1).monospacedDigit().usageSecondary()
-                case .cost: Text(UsageFormat.dollars(session.costMicros)).fontWeight(.medium).monospacedDigit()
-                }
-            }
-            .frame(height: 38)
+    @ViewBuilder private func row(_ session: UsageSession, _ columns: UsageColumns) -> some View {
+        if isCodex {
+            cells(session, columns)
+                .padding(.horizontal, 12)
+                .help("\(UsageFormat.tokens(session.usage.total)) tokens")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("usage-session-\(session.id)")
+        } else {
+            claudeRow(session, columns)
         }
+    }
+
+    private func cells(_ session: UsageSession, _ columns: UsageColumns, state: RunningSession.State? = nil) -> some View {
+        let dot = Circle()
+            .fill(state == .waiting ? AnyShapeStyle(UsageColor.nearlyUsed) : AnyShapeStyle(.foreground.opacity(state == .working ? 0.9 : 0.35)))
+            .opacity(state == nil ? 0 : 1)
+        return line(columns, dot: dot) { column in
+            switch column {
+            case .session: Text(UsageSort.title(session)).lineLimit(1)
+            case .folder: Text(session.project).lineLimit(1).truncationMode(.middle).usageSecondary()
+            case .configuration: Text(configurationName(session)).lineLimit(1).usageSecondary()
+            case .lastUsed: Text(UsageTime.moment(session.updatedAt, isShort: columns.isNarrow)).lineLimit(1).monospacedDigit().usageSecondary()
+            case .cost: Text(isCodex ? UsageFormat.tokens(session.usage.total) : UsageFormat.dollars(session.costMicros)).fontWeight(.medium).monospacedDigit()
+            }
+        }
+        .frame(height: 38)
+    }
+
+    private func claudeRow(_ session: UsageSession, _ columns: UsageColumns) -> some View {
+        let state = model.running[session.id]?.state
+        return Button { navigation.open(session) } label: { cells(session, columns, state: state) }
         .buttonStyle(UsageRowStyle())
         .padding(.horizontal, 12)
         .help([state.map(Self.name), "\(UsageFormat.tokens(session.usage.total)) tokens", columns.isNarrow && configuration == nil ? configurationName(session) : nil]
@@ -189,14 +208,16 @@ struct UsageSort: Hashable {
     static func title(_ session: UsageSession) -> String { session.title.isEmpty ? "No title" : session.title }
 
     /// Equal sessions keep the newest first in both directions.
-    func apply(to sessions: [UsageSession], configurationName: (UsageSession) -> String) -> [UsageSession] {
-        sessions.sorted { left, right in
+    /// `byTokens` sorts the cost column by tokens, for sessions without a cost.
+    func apply(to sessions: [UsageSession], byTokens: Bool = false, configurationName: (UsageSession) -> String) -> [UsageSession] {
+        func size(_ session: UsageSession) -> Int { byTokens ? session.usage.total : session.costMicros }
+        return sessions.sorted { left, right in
             let order = switch column {
             case .session: Self.title(left).localizedStandardCompare(Self.title(right))
             case .folder: left.project.localizedStandardCompare(right.project)
             case .configuration: configurationName(left).localizedStandardCompare(configurationName(right))
             case .lastUsed: left.updatedAt.compare(right.updatedAt)
-            case .cost: left.costMicros < right.costMicros ? ComparisonResult.orderedAscending : left.costMicros > right.costMicros ? .orderedDescending : .orderedSame
+            case .cost: size(left) < size(right) ? ComparisonResult.orderedAscending : size(left) > size(right) ? .orderedDescending : .orderedSame
             }
             return order == .orderedSame ? left.updatedAt > right.updatedAt : order == (isAscending ? .orderedAscending : .orderedDescending)
         }
