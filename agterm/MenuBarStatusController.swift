@@ -76,25 +76,25 @@ final class MenuBarStatusController: NSObject, NSMenuDelegate {
     static let plainIcon = shovel(dotted: false)
     static let dottedIcon = shovel(dotted: true)
 
-    /// A one-color template shovel, grip top-right, so the menu bar tints it for light and dark.
+    /// A one-color template spade, handle top-right, so the menu bar tints it for light and dark.
+    /// Drawn y-down in the Dock artwork's 100-unit space, so both share one outline.
     private static func shovel(dotted: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             NSGraphicsContext.current?.saveGraphicsState()
             let transform = NSAffineTransform()
             transform.translateX(by: 9, yBy: 9)
-            transform.rotate(byDegrees: -45)
+            transform.rotate(byDegrees: 40)
+            transform.scale(by: 0.1764)
+            transform.translateX(by: -50, yBy: -50)
             transform.concat()
             NSColor.black.set()
-            let grip = NSBezierPath(roundedRect: NSRect(x: -2.2, y: 5.6, width: 4.4, height: 3.6), xRadius: 1.4, yRadius: 1.4)
-            grip.lineWidth = 1.4
-            grip.stroke()
-            NSBezierPath(rect: NSRect(x: -0.75, y: -2, width: 1.5, height: 7.7)).fill()
+            NSBezierPath(roundedRect: NSRect(x: 45, y: 4, width: 10, height: 54), xRadius: 3, yRadius: 3).fill()
             let blade = NSBezierPath()
-            blade.move(to: NSPoint(x: -3.6, y: -2.6))
-            blade.line(to: NSPoint(x: 3.6, y: -2.6))
-            blade.line(to: NSPoint(x: 3.6, y: -6))
-            blade.curve(to: NSPoint(x: 0, y: -9.8), controlPoint1: NSPoint(x: 3.6, y: -8.2), controlPoint2: NSPoint(x: 1.6, y: -9.2))
-            blade.curve(to: NSPoint(x: -3.6, y: -6), controlPoint1: NSPoint(x: -1.6, y: -9.2), controlPoint2: NSPoint(x: -3.6, y: -8.2))
+            blade.move(to: NSPoint(x: 30, y: 56))
+            blade.line(to: NSPoint(x: 70, y: 56))
+            blade.line(to: NSPoint(x: 70, y: 70))
+            blade.curve(to: NSPoint(x: 50, y: 96), controlPoint1: NSPoint(x: 70, y: 81), controlPoint2: NSPoint(x: 60, y: 89))
+            blade.curve(to: NSPoint(x: 30, y: 70), controlPoint1: NSPoint(x: 40, y: 89), controlPoint2: NSPoint(x: 30, y: 81))
             blade.close()
             blade.fill()
             NSGraphicsContext.current?.restoreGraphicsState()
@@ -105,7 +105,7 @@ final class MenuBarStatusController: NSObject, NSMenuDelegate {
             frame.stroke()
             #endif
             if dotted {
-                NSBezierPath(ovalIn: NSRect(x: 12.4, y: 0.6, width: 5, height: 5)).fill()
+                NSBezierPath(ovalIn: NSRect(x: 12.4, y: 12.4, width: 5, height: 5)).fill()
             }
             return true
         }
