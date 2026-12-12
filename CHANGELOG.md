@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.7.6 - 2026-12-12
+
+### New Features
+
+- **Folders for jobs.** In Automations ▸ Jobs a job can sit in a folder, so a long list stays easy to read. The folder is only a group in the list, not the folder the job runs in. Click a folder to close it. **Move to Folder** is in a job's right-click menu. A filter above the list finds a job by its name, folder or note. `rydloukactl automation folder JOB FOLDER|--none` does it from a script, and `automation add --folder FOLDER` sets it with the job
+
+### Improved
+
+- a new icon: a digging spade with a straight handle, in the Dock and in the menu bar. It keeps its shape at 16 px, where the old shovel was hard to see
+- Automations ▸ Jobs shows a job with its text on the left and its settings on the right. **Runs** groups the runs by day, with an **All** / **Failed** switch. **Secrets** is a table of each secret and the jobs that read it
+
 ## v1.7.5 - 2026-12-12
 
 ### New Features
