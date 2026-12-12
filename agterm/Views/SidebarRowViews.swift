@@ -56,7 +56,7 @@ class SidebarCellView: NSTableCellView {
         companionMarker.toolTip = label
     }
 
-    /// Inline "+" button between the name and the status icon, workspace cells only (nil for session cells).
+    /// Inline terminal button between the name and the status icon, workspace and folder cells only (nil for session cells).
     /// Set by the cell builder; `handleSingleClick` reads it to avoid toggling expansion on a click on it.
     var addButton: NSButton?
 
@@ -64,11 +64,14 @@ class SidebarCellView: NSTableCellView {
     /// collapse-the-slot convention of `StatusIconView.widthConstraint`, so an idle row's name reclaims it.
     var addButtonWidthConstraint: NSLayoutConstraint?
 
-    /// The "#" and the folder before the "+", workspace cells only.
+    /// The "#" and the folder before the terminal button, workspace cells only.
     var channelButton: PlaceButton?
     var folderButton: PlaceButton?
     var takesChannels = false
     var takesFolders = false
+    /// The Claude button right before the terminal button, workspace and folder cells only.
+    var claudeButton: PlaceButton?
+    var takesClaude = false
 
     struct PlaceButton {
         let button: NSButton
@@ -133,13 +136,14 @@ class SidebarCellView: NSTableCellView {
 
     func hideHoverButtons() {
         setAddButtonVisible(false)
+        claudeButton?.setVisible(false)
         channelButton?.setVisible(false)
         folderButton?.setVisible(false)
     }
 
     /// Whether `point`, in the window's coordinates, is on one of the row's hover buttons.
     func hoverButtonContains(_ point: NSPoint) -> Bool {
-        [addButton, channelButton?.button, folderButton?.button].compactMap(\.self).contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
+        [addButton, claudeButton?.button, channelButton?.button, folderButton?.button].compactMap(\.self).contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
     }
 
     override func layout() {
@@ -182,11 +186,11 @@ class SidebarCellView: NSTableCellView {
         Self.hovered = self
         channelButton?.setVisible(takesChannels)
         folderButton?.setVisible(takesFolders)
-        // the "+" is a toggleable Interface element, gated at hover time only: a live Settings flip takes
-        // effect on the next hover, and a "+" already on screen lingers until the next mouse exit/enter —
-        // accepted for a hover-only affordance that clears on the next mouse move.
+        // the terminal and Claude buttons are one toggleable Interface element, gated at hover time only: a live
+        // Settings flip takes effect on the next hover.
         guard !GhosttyApp.shared.hiddenInterfaceElements.contains(.workspaceAddSession) else { return }
         setAddButtonVisible(true)
+        claudeButton?.setVisible(takesClaude)
     }
 
     override func mouseExited(with event: NSEvent) {

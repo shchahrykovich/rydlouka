@@ -86,6 +86,9 @@ extension WorkspaceSidebar.Coordinator {
         cell.takesFolders = store.sidebarMode == .tree && store.takesFoldersAndChannels
         cell.takesChannels = cell.takesFolders && actions.chats != nil
         cell.addButton?.isEnabled = !store.serverActionsBlocked
+        cell.takesClaude = actions.claudeUsage != nil
+        // Claude Code runs on this Mac, so a window of another host's sessions shows the button disabled
+        cell.claudeButton?.button.isEnabled = !store.isRemoteWindow
         cell.notice = nil
         cell.path = nil
         cell.setIconVisible(showsIcon(of: node))
@@ -231,10 +234,10 @@ extension WorkspaceSidebar.Coordinator {
     /// notification badge. The name hugs and resists compression weakly while the icon and badge do so
     /// strongly, so the name truncates first and both stay whole.
     ///
-    /// Workspace and folder cells also get an inline "+" (`cell.addButton`) between the name and the status icon,
-    /// revealed only on hover (the Finder/Xcode convention; `SidebarCellView.setAddButtonVisible`); it runs
-    /// `addSessionButtonClicked`, the same path as the right-click "New Session" item. A workspace cell has a "#" for a
-    /// new channel before it.
+    /// Workspace and folder cells also get an inline terminal button (`cell.addButton`) between the name and the status
+    /// icon, revealed only on hover (the Finder/Xcode convention; `SidebarCellView.setAddButtonVisible`); it runs
+    /// `addSessionButtonClicked`, the same path as the right-click "New Session" item. A Claude button before it opens a
+    /// Claude session there, and a workspace cell has a "#" for a new channel before both.
     private func makeCell(identifier: NSUserInterfaceItemIdentifier) -> SidebarCellView {
         let infoCell = identifier.rawValue == "session-info-cell" ? SidebarInfoCellView() : nil
         let cell = infoCell ?? SidebarCellView()
@@ -308,6 +311,18 @@ extension WorkspaceSidebar.Coordinator {
 
         // what the name's slot ends at: the row's hover buttons, else its status icon
         var trailing = statusIcon.leadingAnchor
+        func addPlaceButton(_ symbol: String, _ label: String, _ identifier: String, _ action: Selector) -> SidebarCellView.PlaceButton {
+            let button = makeHoverButton(symbol: symbol, label: label, identifier: identifier, action: action)
+            // its slot is wider than the sign
+            button.imageScaling = .scaleProportionallyDown
+            button.isHidden = true
+            cell.addSubview(button)
+            let width = button.widthAnchor.constraint(equalToConstant: 0)
+            constraints += [button.trailingAnchor.constraint(equalTo: trailing), button.centerYAnchor.constraint(equalTo: center),
+                            width, button.heightAnchor.constraint(equalToConstant: 16)]
+            trailing = button.leadingAnchor
+            return .init(button: button, width: width)
+        }
         if isWorkspace || isFolder {
             let addBtn = makeHoverButton(symbol: InterfaceElement.workspaceAddSession.symbolName!, label: "New Session",
                                          identifier: isFolder ? "folder-add-session" : "workspace-add-session",
@@ -327,20 +342,12 @@ extension WorkspaceSidebar.Coordinator {
                 addBtn.heightAnchor.constraint(equalToConstant: 16),
             ]
             trailing = addBtn.leadingAnchor
+            let claude = addPlaceButton("asterisk", "New Claude Session", isFolder ? "folder-new-claude" : "workspace-new-claude",
+                                        #selector(claudeButtonClicked(_:)))
+            claude.button.image = SparkGlyph.image()
+            cell.claudeButton = claude
         }
         if isWorkspace {
-            func addPlaceButton(_ symbol: String, _ label: String, _ identifier: String, _ action: Selector) -> SidebarCellView.PlaceButton {
-                let button = makeHoverButton(symbol: symbol, label: label, identifier: identifier, action: action)
-                // its slot is wider than the sign
-                button.imageScaling = .scaleProportionallyDown
-                button.isHidden = true
-                cell.addSubview(button)
-                let width = button.widthAnchor.constraint(equalToConstant: 0)
-                constraints += [button.trailingAnchor.constraint(equalTo: trailing), button.centerYAnchor.constraint(equalTo: center),
-                                width, button.heightAnchor.constraint(equalToConstant: 16)]
-                trailing = button.leadingAnchor
-                return .init(button: button, width: width)
-            }
             cell.folderButton = addPlaceButton(WindowView.folder.symbolName, "Add Folder", "workspace-add-folder", #selector(folderButtonClicked(_:)))
             cell.channelButton = addPlaceButton(WindowView.chat.symbolName, "New Channel", "workspace-new-channel", #selector(channelButtonClicked(_:)))
             constraints.append(field.trailingAnchor.constraint(equalTo: trailing, constant: -6))
@@ -398,7 +405,7 @@ extension WorkspaceSidebar.Coordinator {
         return cell
     }
 
-    /// applyAddButtonEnabled sets every shown workspace row's "+" to whether a new session can be made now.
+    /// applyAddButtonEnabled sets every shown workspace row's terminal button to whether a new session can be made now.
     func applyAddButtonEnabled(_ enabled: Bool) {
         guard let outline = outlineView else { return }
         for row in 0..<outline.numberOfRows {

@@ -12,6 +12,13 @@ extension AppActions {
         openClaude(configuration.launchCommand, directory: resolvedNewSessionCwd(in: workspace, store: store))
     }
 
+    /// A sidebar row's Claude button: the session goes into that row's workspace, or into its folder, in the row's window.
+    func newClaudeSession(inWorkspace workspace: UUID, folder: WorkspaceFolder?, of store: AppStore) {
+        guard let configuration = claudeUsage?.configurations.forNewSession else { return }
+        let directory = folder?.path ?? resolvedNewSessionCwd(in: workspace, store: store)
+        openClaude(configuration.launchCommand, directory: directory, in: store, workspace: workspace, folderID: folder?.id)
+    }
+
     /// Opens a session in which Claude Code asks for a login.
     func logIn(_ configuration: ClaudeConfiguration, again: Bool) {
         openClaude(configuration.shellCommand(again ? "/login" : ""), directory: NSHomeDirectory())
@@ -24,13 +31,19 @@ extension AppActions {
         openClaude(configuration.resumeCommand(session.id), directory: exists ? session.directory : NSHomeDirectory())
     }
 
-    /// Stays on screen when Claude Code ends: the reason it could not start is printed there.
     private func openClaude(_ command: String, directory: String) {
         guard uiActionsEnabled, canOpenClaudeSession, let store, let workspace = store.currentWorkspaceID else { return }
+        openClaude(command, directory: directory, in: store, workspace: workspace, folderID: nil)
+    }
+
+    /// The session closes when Claude Code ends, as a shell's does on `exit`.
+    private func openClaude(_ command: String, directory: String, in store: AppStore, workspace: UUID, folderID: UUID?) {
+        guard !store.isRemoteWindow else { return }
         let shell = ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh"
+        // a folder's sessions follow its own order, as the terminal button's do
         guard let session = store.addSession(toWorkspace: workspace, cwd: directory,
-                                             command: ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell), wait: true,
-                                             at: resolvedNewSessionIndex(in: workspace, store: store))
+                                             command: ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell),
+                                             at: folderID == nil ? resolvedNewSessionIndex(in: workspace, store: store) : nil, folderID: folderID)
         else { return }
         store.noteUserActivity()
         store.selectSession(session.id)
