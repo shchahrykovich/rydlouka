@@ -36,13 +36,16 @@ extension AppActions {
         openClaude(command, directory: directory, in: store, workspace: workspace, folderID: nil)
     }
 
-    /// The session closes when Claude Code ends, as a shell's does on `exit`.
+    /// The session closes when Claude Code ends well, as a shell's does on `exit`; a failure stays on screen.
     private func openClaude(_ command: String, directory: String, in store: AppStore, workspace: UUID, folderID: UUID?) {
         guard !store.isRemoteWindow else { return }
         let shell = ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh"
+        let agents = chatCenter?.agents
         // a folder's sessions follow its own order, as the terminal button's do
         guard let session = store.addSession(toWorkspace: workspace, cwd: directory,
-                                             command: ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell),
+                                             command: agents?.terminalCommand(command, in: directory, shell: shell)
+                                                 ?? ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell),
+                                             wait: agents != nil,
                                              at: folderID == nil ? resolvedNewSessionIndex(in: workspace, store: store) : nil, folderID: folderID)
         else { return }
         store.markClaudeSession(session.id)

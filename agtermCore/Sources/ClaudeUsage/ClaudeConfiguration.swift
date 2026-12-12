@@ -73,9 +73,16 @@ public struct ClaudeConfiguration: Codable, Equatable, Sendable, Identifiable {
     /// `command` run by the user's interactive login shell, where the PATH is the one they know. Claude Code takes
     /// the place of the shell. zsh starts without job control: the pane then has no captured program, so a restart
     /// runs this whole command again and Claude Code keeps its folder.
-    public static func terminalCommand(_ command: String, in folder: String, shell: String) -> String {
+    /// With `statusFolder`, the status of `command` is saved there under the session's id (`ClaudeExitStatus`).
+    public static func terminalCommand(_ command: String, in folder: String, shell: String, statusFolder: String? = nil) -> String {
         let isZsh = shell.hasSuffix("/zsh")
-        return ([quoted(shell)] + (isZsh ? ["+m"] : []) + ["-lic", quoted("exec " + inFolder(folder, command))]).joined(separator: " ")
+        let program = statusFolder.map { inFolder(folder, command, statusFolder: $0) } ?? inFolder(folder, command)
+        return ([quoted(shell)] + (isZsh ? ["+m"] : []) + ["-lic", quoted("exec " + program)]).joined(separator: " ")
+    }
+
+    private static func inFolder(_ folder: String, _ command: String, statusFolder: String) -> String {
+        "/bin/sh -c " + quoted("cd " + quoted(folder) + " && " + command + "; s=$?; echo \"$s\" > " + quoted(statusFolder)
+            + "/\"$AGTERM_SESSION_ID\"; exit \"$s\"")
     }
 
     /// A start file of the user's shell can end with `cd`, so the folder is set after it. `/bin/sh` does that, because

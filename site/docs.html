@@ -2838,7 +2838,7 @@ timeout = 5</code></pre>
 <p>A cost is what the same model calls cost at API prices, not what a subscription charges.</p>
 <p>Click a session to open it. <strong>Summary</strong> says how to spend less and where the money went, <strong>Timeline</strong> shows prompts, model calls, tools and subagents over time, <strong>Context</strong> shows what filled the context window, and <strong>Transcript</strong> is the conversation. The button at the top goes to the session's pane when it runs in agterm. For a closed session it is <strong>Resume</strong>, which opens it again in a new session. The menu beside it copies the summary for an agent, the resume command or the session ID. Esc goes back one step.</p>
 <h3 id="claude-new">New Claude session</h3>
-<p><strong>File ▸ New Claude Session</strong>, also in the sidebar's New Session menu, opens a session that runs <code>claude</code> from your login shell. <strong>New Claude Session With</strong> starts one with another configuration. These items are greyed out in a window that shows another computer's sessions. With <a href="#restore-rerun">Re-run commands</a> a restart starts the same configuration again.</p>
+<p><strong>File ▸ New Claude Session</strong>, also in the sidebar's New Session menu, opens a session that runs <code>claude</code> from your login shell. When Claude Code ends, the session closes; when it stops with an error, the session stays open with the reason until you press a key. The same holds for a folder's agent and for a job's <strong>Open Terminal</strong>. <strong>New Claude Session With</strong> starts one with another configuration. These items are greyed out in a window that shows another computer's sessions. With <a href="#restore-rerun">Re-run commands</a> a restart starts the same configuration again.</p>
 <h3 id="claude-configurations">Configurations</h3>
 <p>A configuration is a Claude Code folder with its own login, settings, skills and limits. <strong>Default</strong> is <code>~/.claude</code>; any other one runs with <code>CLAUDE_CONFIG_DIR</code> set to its folder. <strong>Settings ▸ Claude</strong> lists them:</p>
 <ul>
@@ -2879,6 +2879,7 @@ timeout = 5</code></pre>
 <li>The first task opens a session under the folder and starts Claude Code in it, with your configuration, your permissions and the folder's own <code>CLAUDE.md</code>. It may read the other folders of the workspace.</li>
 <li>The agent writes in the channel when it understood the task, when it needs something, and when it is done.</li>
 <li>The next task goes to the same session. An agent that is busy gets it when it is free.</li>
+<li>When its Claude Code ends, the next task opens a new session (<a href="#claude-new">how it closes</a>).</li>
 </ol>
 <p>An agent that cannot go on without you shows a card in the channel with the command it wants to run, and its session gets the blocked mark. Click <strong>Open Session</strong> and answer in the terminal. The card goes away by itself. Claude Code can ask there whether you trust a folder in which you have not used it before.</p>
 <p>After a restart of agterm an agent continues only when <a href="#restore">Restore sessions</a> runs commands again or keeps sessions alive. With fresh shells its session comes back as a shell, and the next task opens a new one.</p>

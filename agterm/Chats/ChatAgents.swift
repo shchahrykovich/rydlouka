@@ -107,6 +107,18 @@ final class ChatAgents {
         return opened[session.id] != nil || comesBack() && Date().timeIntervalSince(madeAt) < Self.comesBackWithin
     }
 
+    private var exits: URL { ClaudeExitStatus.folder(inState: state) }
+
+    /// The command of a Claude Code session opened with `wait`: a failure stays on screen with its reason, and `endedWell`
+    /// closes it after a normal end.
+    func terminalCommand(_ program: String, in folder: String, shell: String) -> String {
+        try? FileManager.default.createDirectory(at: exits, withIntermediateDirectories: true)
+        return ClaudeConfiguration.terminalCommand(program, in: folder, shell: shell, statusFolder: exits.path)
+    }
+
+    /// Whether the held program of a session opened with `terminalCommand` ended with 0.
+    func endedWell(_ session: UUID) -> Bool { ClaudeExitStatus.takeSucceeded(session: session, in: exits) }
+
     private func hasEnded(_ session: Session) -> Bool { (session.surface as? GhosttySurfaceView)?.childExitHeld == true }
 
     func give(_ task: String, to folder: WorkspaceFolder, in store: AppStore, place: ChatPlace) async throws -> Handover {
@@ -129,9 +141,8 @@ final class ChatAgents {
         let program = try ChatAgent(state: state, configuration: configurations().forNewSession, cli: cli)
             .prepare(task: task, rules: place.working(in: folder.name), folder: folder.path, others: others)
         let shell = ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh"
-        // it stays on screen when Claude Code ends: the reason it could not start is printed there
         guard let session = store.addSession(toWorkspace: workspace.id, cwd: folder.path,
-                                             command: ClaudeConfiguration.terminalCommand(program, in: folder.path, shell: shell), wait: true,
+                                             command: terminalCommand(program, in: folder.path, shell: shell), wait: true,
                                              select: false, folderID: folder.id)
         else { throw ChatStoreError(message: "a session could not be opened in \(folder.name)") }
         store.markClaudeSession(session.id)

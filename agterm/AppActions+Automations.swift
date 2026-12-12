@@ -34,10 +34,15 @@ extension AppActions {
         }
         let zmx = ZmxLaunch.executablePath(bundleURL: Bundle.main.bundleURL, environment: ProcessInfo.processInfo.environment,
                                            allowDebugOverride: ZmxLaunch.allowDebugOverride)
-        let command = run.map { center.sessionCommand($0, of: job, zmx: zmx, shell: ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh") }
+        let agents = chatCenter?.agents
+        let command = run.map { center.sessionCommand($0, of: job, zmx: zmx, shell: ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh",
+                                                      claude: agents?.terminalCommand) }
+        // only a resumed Claude Code holds its end; a run's own terminal ends with the run
+        let holds = agents != nil && run != nil && run?.terminal == nil
         let home = store.workspaces.lazy.compactMap { workspace in workspace.folders.first { $0.path == job.dir }.map { (workspace.id, $0.id) } }.first
         guard let workspace = home?.0 ?? store.currentWorkspaceID ?? store.workspaces.first?.id,
-              let session = store.addSession(toWorkspace: workspace, cwd: job.dir, command: command, name: job.id, folderID: home?.1) else {
+              let session = store.addSession(toWorkspace: workspace, cwd: job.dir, command: command, name: job.id, wait: holds,
+                                            folderID: home?.1) else {
             throw AutomationError("a session could not be opened")
         }
         center.sessions[key] = session.id

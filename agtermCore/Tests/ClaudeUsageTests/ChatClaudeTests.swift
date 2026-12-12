@@ -154,6 +154,25 @@ struct ChatClaudeTests {
         #expect(try written("directory").hasSuffix("/it's a folder\n"))
     }
 
+    @Test(arguments: [("true", true), ("exit 3", false)])
+    func aChatSessionClosesOnlyWhenClaudeCodeEndsWell(_ program: String, _ endsWell: Bool) throws {
+        let shell = root.appendingPathComponent("shell")
+        try "#!/bin/sh\nexec /bin/sh -c \"$2\"\n".write(to: shell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shell.path)
+        let state = root.appendingPathComponent("state's")
+        try FileManager.default.createDirectory(at: ClaudeExitStatus.folder(inState: state), withIntermediateDirectories: true)
+        let session = UUID()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", ClaudeConfiguration.terminalCommand(program, in: root.path, shell: shell.path,
+                                                                       statusFolder: ClaudeExitStatus.folder(inState: state).path)]
+        process.environment = ["PATH": "/usr/bin:/bin", "AGTERM_SESSION_ID": session.uuidString]
+        try process.run()
+        process.waitUntilExit()
+        #expect(ClaudeExitStatus.takeSucceeded(session: session, in: ClaudeExitStatus.folder(inState: state)) == endsWell)
+        #expect(!ClaudeExitStatus.takeSucceeded(session: session, in: ClaudeExitStatus.folder(inState: state)))
+    }
+
     private func run(_ command: String) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")

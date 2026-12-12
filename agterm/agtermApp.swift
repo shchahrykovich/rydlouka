@@ -558,8 +558,7 @@ struct agtermApp: App {
     /// The callbacks every session pane carries, whichever slot it sits in and whether a factory or a
     /// fresh attach built it. Each one reads the surface's LIVE role, so nothing here is slot-specific.
     @MainActor
-    private static func wirePane(_ view: GhosttySurfaceView, session: Session, store: AppStore,
-                                 services: SurfaceServices) {
+    private static func wirePane(_ view: GhosttySurfaceView, session: Session, store: AppStore, services: SurfaceServices) {
         view.session = session
         if let title = GhosttyApp.shared.staticTitle { view.applyTitle(title) }
         let sessionID = session.id
@@ -612,6 +611,7 @@ struct agtermApp: App {
             Self.remotePaneStopped(view, store: store, sessionID: sessionID, library: services.library,
                                    attach: services.actions.remoteAttacher as? RemoteAttachLines)
             PaneLead.heldExit?(view)
+            if !view.isSplitPane, services.actions.chatCenter?.agents.endedWell(sessionID) == true { view.handleProcessExit() }
         }
     }
 

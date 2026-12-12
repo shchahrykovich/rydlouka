@@ -196,14 +196,15 @@ final class AutomationCenter {
         return (node.job, (node.activeRun.map { [$0] } ?? runs(of: target)).first(where: hasSession))
     }
 
-    /// The command of a session that shows the run.
-    func sessionCommand(_ run: AutomationRun, of job: AutomationJob, zmx: String, shell: String) -> String {
+    /// The command of a session that shows the run. `claude` builds the command of a resumed Claude Code session.
+    func sessionCommand(_ run: AutomationRun, of job: AutomationJob, zmx: String, shell: String,
+                        claude: ((String, String, String) -> String)? = nil) -> String {
         if let terminal = run.terminal {
             // the last words are for a run that ended meanwhile: without a command zmx would open an empty shell
             return CommandRestore.shellQuotedLine(["/usr/bin/env", "-u", "ZMX_SESSION", "ZMX_DIR=" + AutomationPlace.terminals(inState: directory),
                                                    zmx, "attach", terminal, "/bin/sh", "-c", "echo 'This run is over.'; sleep 5"])
         }
         let resume = ScheduledAgent.resume(run.session ?? "", configuration: job.env["CLAUDE_CONFIG_DIR"])
-        return ClaudeConfiguration.terminalCommand(resume, in: job.dir, shell: shell)
+        return claude?(resume, job.dir, shell) ?? ClaudeConfiguration.terminalCommand(resume, in: job.dir, shell: shell)
     }
 }
