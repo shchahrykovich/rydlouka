@@ -117,7 +117,7 @@ final class ChatCenter {
     func say(_ text: String, files: [URL] = [], in number: Int) async throws {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let channel = chats.channel(number), !text.isEmpty || !files.isEmpty else { return }
-        let message = try chats.post(text, to: number, author: .user, name: "You", files: files)
+        let message = try chats.post(text, to: number, author: .user, name: ChatClaude.userName, files: files)
         let folders = folders(of: channel), jobs = automations(of: channel).map(\.id)
         guard let mention = ChatMention.parse(text, folders: folders.map(\.name) + jobs + [ChatMention.assistant]),
               !mention.folders.contains(ChatMention.assistant) else {
@@ -240,8 +240,8 @@ final class ChatCenter {
 
     private static func line(_ message: ChatMessage) -> ChatClaude.Line {
         // only the user's: an agent can attach any file, and Rydlouka, who reads every file, would show it to that agent
-        .init(name: message.author == .app ? ChatClaude.appName : message.name,
-              text: message.author == .user ? withFiles(message.text, message.files) : message.text)
+        .init(name: message.name, text: message.author == .user ? withFiles(message.text, message.files) : message.text,
+              role: message.author == .user ? .user : message.author == .app ? .app : .other)
     }
 
     /// An agent reads a sent file at the chat's copy.
