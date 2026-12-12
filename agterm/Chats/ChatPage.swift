@@ -39,8 +39,9 @@ struct ChatPage: View {
         let workspace = center.home(of: channel)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(channel.title).font(.system(size: 17, weight: .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text("Chat \(number) · \(workspace?.name ?? "all workspaces") · agents write here with \(ForkBranding.cliName) chat send \(number)")
+                Text("\(workspace?.name ?? "All workspaces") — \(channel.title)").font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Chat \(number) · agents write here with \(ForkBranding.cliName) chat send \(number)")
                     .font(.system(size: 11.5)).opacity(0.65).lineLimit(1).textSelection(.enabled)
                     .accessibilityIdentifier("chat-summary")
             }
@@ -243,7 +244,7 @@ private struct ChatMessageRow: View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
                 isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon) {
             if message.author != .user { note }
-            if message.author == .user { ChatText(text: typed) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
+            if message.author == .user { ChatText(text: typed, color: chromeText) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
             if message.author == .user { note }
         }
         .accessibilityIdentifier("chat-message-\(message.id)")
@@ -265,9 +266,9 @@ private struct ChatMessageRow: View {
         ChatMention.pieces(of: message.text, folders: folders).reduce(into: AttributedString()) { text, piece in
             var part = AttributedString(piece.text)
             if piece.isFolder {
-                part.backgroundColor = ChatColor.mention.opacity(0.22)
-                part.foregroundColor = ChatColor.mention
-                part.font = .system(size: ChatLayout.text, weight: .medium)
+                part.appKit.backgroundColor = NSColor(ChatColor.mention.opacity(0.22))
+                part.appKit.foregroundColor = NSColor(ChatColor.mention)
+                part.appKit.font = .systemFont(ofSize: ChatLayout.text, weight: .medium)
             }
             text += part
         }

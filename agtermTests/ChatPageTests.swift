@@ -39,7 +39,7 @@ final class ChatPageTests: ChatTestCase {
     private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
     private func endOfTheText(_ document: NSView) -> CGFloat {
-        Self.views(in: document).filter { "\(type(of: $0))".contains("TextInteraction") }.map { $0.convert($0.bounds, to: document).maxY }.max() ?? 0
+        Self.views(in: document).filter { $0 is NSTextView }.map { $0.convert($0.bounds, to: document).maxY }.max() ?? 0
     }
 
     func testEveryKindOfMessageScrollsToItsEnd() throws {

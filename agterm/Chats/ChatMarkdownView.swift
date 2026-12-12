@@ -1,4 +1,5 @@
 import agtermCore
+import AppKit
 import SwiftUI
 
 /// What an agent, a script or Rydlouka wrote in a chat, with its Markdown drawn.
@@ -11,11 +12,106 @@ struct ChatMarkdownView: View {
     }
 }
 
+/// Chat text in an `NSTextView`: a selectable SwiftUI `Text` opens a link only on ⌘-click and shows no link cursor.
 struct ChatText: View {
     let text: AttributedString
+    let color: Color
+    var size: CGFloat = ChatLayout.text
+    var weight: NSFont.Weight = .regular
+    var monospaced = false
+    var alignment: NSTextAlignment = .left
 
     var body: some View {
-        Text(text).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        let descent = -font([]).descender
+        // SwiftUI reads no baseline from an `NSView`, and a bubble aligns its time to the text's last one
+        ChatTextView(chat: self).alignmentGuide(.lastTextBaseline) { $0.height - descent }
+    }
+
+    fileprivate var attributed: NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 3
+        paragraph.alignment = alignment
+        let result = NSMutableAttributedString()
+        for run in text.runs {
+            let intent = run.inlinePresentationIntent ?? []
+            var attributes: [NSAttributedString.Key: Any] = [
+                .font: run[AttributeScopes.AppKitAttributes.FontAttribute.self] ?? font(intent),
+                .foregroundColor: run[AttributeScopes.AppKitAttributes.ForegroundColorAttribute.self] ?? NSColor(color),
+                .paragraphStyle: paragraph,
+            ]
+            if let background = run[AttributeScopes.AppKitAttributes.BackgroundColorAttribute.self] { attributes[.backgroundColor] = background }
+            if let link = run.link { attributes[.link] = link }
+            if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+            result.append(NSAttributedString(string: String(text[run.range].characters), attributes: attributes))
+        }
+        return result
+    }
+
+    private func font(_ intent: InlinePresentationIntent) -> NSFont {
+        let font = monospaced || intent.contains(.code) ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
+        var traits = font.fontDescriptor.symbolicTraits
+        if intent.contains(.stronglyEmphasized) { traits.insert(.bold) }
+        if intent.contains(.emphasized) { traits.insert(.italic) }
+        return traits == font.fontDescriptor.symbolicTraits ? font : NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: size) ?? font
+    }
+}
+
+extension ChatText: @MainActor Equatable {
+    static func == (lhs: ChatText, rhs: ChatText) -> Bool {
+        (lhs.text, lhs.color, lhs.size, lhs.weight, lhs.monospaced, lhs.alignment) == (rhs.text, rhs.color, rhs.size, rhs.weight, rhs.monospaced, rhs.alignment)
+    }
+}
+
+private struct ChatTextView: NSViewRepresentable {
+    let chat: ChatText
+
+    final class Coordinator {
+        var shown: ChatText?
+        var string = NSAttributedString()
+        var sizes: [CGFloat: CGSize] = [:]
+
+        func string(for chat: ChatText) -> NSAttributedString {
+            if shown != chat { (shown, string, sizes) = (chat, chat.attributed, [:]) }
+            return string
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context _: Context) -> NSTextView {
+        let view = NSTextView(usingTextLayoutManager: false)
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.linkTextAttributes = [.foregroundColor: NSColor.linkColor, .cursor: NSCursor.pointingHand]
+        return view
+    }
+
+    func updateNSView(_ view: NSTextView, context: Context) {
+        let string = context.coordinator.string(for: chat)
+        if view.textStorage?.isEqual(to: string) == false { view.textStorage?.setAttributedString(string) }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView _: NSTextView, context: Context) -> CGSize? {
+        // a zero-width container is an unbounded one to TextKit, which would report the text as unable to shrink
+        let width = proposal.width.flatMap { $0.isFinite ? max($0, 1) : nil } ?? .greatestFiniteMagnitude
+        let coordinator = context.coordinator
+        let string = coordinator.string(for: chat)
+        if let size = coordinator.sizes[width] { return size }
+        let storage = NSTextStorage(attributedString: string)
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        let used = layout.usedRect(for: container)
+        let size = CGSize(width: used.width.rounded(.up), height: used.height.rounded(.up))
+        coordinator.sizes[width] = size
+        return size
     }
 }
 
@@ -40,14 +136,12 @@ private struct ChatBlock: View {
     var body: some View {
         switch block {
         case .text(let text):
-            ChatText(text: text)
+            ChatText(text: text, color: chromeText)
         case .heading(let text, let level):
-            ChatText(text: text)
-                .font(.system(size: level == 1 ? 18 : level == 2 ? 16 : 14, weight: .semibold))
+            ChatText(text: text, color: chromeText, size: level == 1 ? 18 : level == 2 ? 16 : 14, weight: .semibold)
                 .accessibilityAddTraits(.isHeader)
         case .code(let code):
-            ChatText(text: AttributedString(code))
-                .font(.system(size: 12, design: .monospaced))
+            ChatText(text: AttributedString(code), color: chromeText, size: 12, monospaced: true)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 6).fill(chromeText.opacity(0.07)))
@@ -86,9 +180,8 @@ private struct ChatTable: View {
         ChatTableLayout(columns: table.columns) {
             ForEach(0 ..< rows.count * table.columns.count, id: \.self) { index in
                 let (row, column) = index.quotientAndRemainder(dividingBy: table.columns.count)
-                ChatText(text: rows[row][column])
-                    .fontWeight(row == 0 ? .semibold : nil)
-                    .multilineTextAlignment(table.columns[column].text)
+                ChatText(text: rows[row][column], color: chromeText, weight: row == 0 ? .semibold : .regular,
+                         alignment: table.columns[column].text)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
             }
@@ -147,11 +240,11 @@ private struct ChatTableLayout: Layout {
 }
 
 private extension ChatMarkdown.Table.Alignment {
-    var text: TextAlignment {
+    var text: NSTextAlignment {
         switch self {
-        case .left: .leading
+        case .left: .left
         case .center: .center
-        case .right: .trailing
+        case .right: .right
         }
     }
 }

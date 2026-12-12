@@ -19,7 +19,9 @@ struct WindowViewPage<Content: View>: View {
             // a scroll view at the top edge draws its content under the title bar
             .clipped()
             .foregroundStyle(chromeText)
-            // a color spreads into the safe area by default, over the line under the title bar
+            // a color spreads into the safe area by default, over the line under the title bar;
+            // the tint sets a page apart from the sidebar, which shows the bare terminal color
+            .background(chromeText.opacity(0.05), ignoresSafeAreaEdges: [])
             .background(terminalColor, ignoresSafeAreaEdges: [])
             .terminalColorScheme()
             .contentShape(Rectangle())
