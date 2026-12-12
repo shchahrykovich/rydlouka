@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.7.2 - 2026-12-12
+
+### New Features
+
+- **Allow from the chat.** When Claude Code refuses Rydlouka a command, a card under the chat shows what she wanted to run. **Allow** runs exactly that, once, and she goes on. **Deny** drops it. For a web page, a tool of another program, or a command that names a folder outside hers, the card says how much more Allow lets her do until her answer ends. No command can allow it, only you
+- **Allow a job's secrets from the chat.** A job that waits for your OK to read its secrets shows an **Allow…** card in the chat, the same as in Automations ▸ Jobs
+
+### Improved
+
+- the orange mark on Automations now also sits on the tab that needs you: **Jobs** when a job waits, **Secrets** when a secret that a job reads has no value
+
+### Bug Fixes
+
+- the Set Value dialog of a secret was white text on a white sheet. It now uses the terminal theme
+- Rydlouka's prompt names each author only by role: you, the app, or an agent. An agent's name can no longer look like Rydlouka's
+
 ## v1.7.1 - 2026-12-12
 
 ### Bug Fixes
