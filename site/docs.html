@@ -499,6 +499,7 @@ command &quot;Session here&quot; ctrl+a&gt;n agtermctl session new --cwd &quot;$
 <li>An unnamed terminal session uses the focused pane's terminal title when it has one, or else the last folder of its working directory. In a local window, a split reopens with focus on its left or top pane. Renaming pins a name of your own; clearing it restores automatic naming. Rename inline by double-clicking a row's name.</li>
 <li>The four icons at the bottom of the sidebar add a workspace, add a session, and toggle the workspace filter and the flagged view.</li>
 <li>A click on a workspace's icon folds it at once.</li>
+<li>A folded workspace you have not used for 3 days moves below the others. Using it means selecting a session, a channel or a folder in it, unfolding it, or working in its selected session. Output of agents and notifications do not count. The move happens at launch and when the window loses focus, never while you look at the list; the workspace of the selected session stays. A moved workspace stays down when you use it again, until you drag it up. Windows of another Mac or of a server keep the order their host gives.</li>
 <li><strong>Copy Name</strong> on a session or workspace row copies its name.</li>
 <li><strong>Duplicate Session</strong> in a session's context menu opens a fresh shell right after it, in the same workspace and its current directory. Only the directory carries over.</li>
 <li><strong>Reveal in Finder</strong> opens the focused pane's directory, and is greyed out when that directory no longer exists.</li>

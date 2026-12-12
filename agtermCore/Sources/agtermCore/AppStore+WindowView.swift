@@ -15,12 +15,16 @@ extension AppStore {
         guard let workspace = folder(withID: id)?.workspace.id else { return false }
         show(.folder, folder: id)
         freshWorkspaceID = workspace
+        noteWorkspaceUse(workspace)
         return true
     }
 
     public func showChat(_ chat: ShownChat) {
         show(.chat, chat: chat)
-        if let workspace = chat.workspace, workspaces.contains(where: { $0.id == workspace }) { freshWorkspaceID = workspace }
+        if let workspace = chat.workspace, workspaces.contains(where: { $0.id == workspace }) {
+            freshWorkspaceID = workspace
+            noteWorkspaceUse(workspace)
+        }
     }
 
     /// Returns to the terminal when the view belongs to a workspace that is gone.

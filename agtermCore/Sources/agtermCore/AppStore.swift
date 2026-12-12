@@ -77,6 +77,7 @@ public final class AppStore {
             if !restoringSelection {
                 let now = Date()
                 for id in [oldValue, selectedSessionID].compactMap({ $0 }) { session(withID: id)?.lastSelectedAt = now }
+                noteCurrentWorkspaceUse()
             }
             emitSessionSelected(previous: oldValue)
             setWindowView(.terminal)
@@ -91,6 +92,11 @@ public final class AppStore {
 
     /// restoringSelection is true while `restore(from:)` runs: a reload is not a selection.
     var restoringSelection = false
+
+    /// When the user last used each workspace, and those moved down since (`AppStore+WorkspaceAging`).
+    @ObservationIgnored var workspaceUse: [UUID: Date] = [:]
+    @ObservationIgnored var sunkWorkspaceIDs: Set<UUID> = []
+    @ObservationIgnored var workspaceClock: () -> Date = Date.init
 
     /// Transient sidebar multi-selection, not persisted — `selectedSessionID` stays the durable active target.
     var sidebarSelectionRaw: [UUID] = []
@@ -822,6 +828,7 @@ public final class AppStore {
     public func setWorkspaceExpanded(_ id: UUID, expanded: Bool) {
         guard let index = namedWorkspaceIndex(of: id), workspaces[index].isExpanded != expanded else { return }
         workspaces[index].isExpanded = expanded
+        if expanded { noteWorkspaceUse(id) }
         save()
     }
 

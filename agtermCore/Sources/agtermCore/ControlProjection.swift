@@ -761,6 +761,10 @@ public struct ControlWorkspaceNode: Codable, Sendable, Equatable {
     public let root: Bool?
     /// The workspace's folders, in row order; omitted when it has none.
     public var folders: [ControlFolderNode]?
+    /// When the user last used it, in Unix time; omitted before the first use is known and in a window of another host.
+    public var usedAt: Double?
+    /// true once it was moved below the others for being folded and unused; omitted otherwise.
+    public var sunk: Bool?
     public let sessions: [ControlSessionNode]
 
     /// The root container's label in the CLI tree listing and the focus editor.

@@ -132,6 +132,9 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     /// true only for the window's root container; absent for every named workspace, so a tree without top-level
     /// sessions differs from a legacy snapshot by the root entry alone.
     public var root: Bool?
+    /// When the user last used it, in Unix time, and whether it was moved down unused since (`AppStore+WorkspaceAging`).
+    public var usedAt: Double?
+    public var sunk: Bool?
 
     public init(id: UUID, name: String, sessions: [SessionSnapshot], collapsed: Bool? = nil,
                 tint: SidebarTint? = nil, attached: [AttachedSessionSnapshot]? = nil, root: Bool? = nil) {
@@ -145,7 +148,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sessions, collapsed, tint, icon, folders, attached, root
+        case id, name, sessions, collapsed, tint, icon, folders, attached, root, usedAt, sunk
     }
 
     /// Custom decode so `collapsed` is LOSSY, matching the other two snapshot types: the synthesized
@@ -160,6 +163,8 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
         tint = (try? c.decodeIfPresent(SidebarTint.self, forKey: .tint)) ?? nil
         icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         folders = (try? c.decodeIfPresent([WorkspaceFolder].self, forKey: .folders)) ?? nil
+        usedAt = (try? c.decodeIfPresent(Double.self, forKey: .usedAt)) ?? nil
+        sunk = (try? c.decodeIfPresent(Bool.self, forKey: .sunk)) ?? nil
         attached = (try? c.decodeIfPresent([AttachedSessionSnapshot].self, forKey: .attached)) ?? nil
         root = (try? c.decodeIfPresent(Bool.self, forKey: .root)) ?? nil
     }

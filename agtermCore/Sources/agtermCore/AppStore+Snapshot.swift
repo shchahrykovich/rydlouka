@@ -102,6 +102,8 @@ extension AppStore {
                                          root: workspace.isRoot ? true : nil)
         snapshot.icon = workspace.icon
         snapshot.folders = workspace.folders.isEmpty ? nil : workspace.folders
+        snapshot.usedAt = workspaceUse[workspace.id]?.timeIntervalSince1970
+        snapshot.sunk = sunkWorkspaceIDs.contains(workspace.id) ? true : nil
         return snapshot
     }
 
@@ -219,6 +221,7 @@ extension AppStore {
         // fold duplicate workspace ids, and a second root, into the first occurrence and keep only the first
         // snapshot of a repeated session id, else the rest stay unreachable past the first match and get re-saved.
         var seenSessionIDs: Set<UUID> = []
+        var restoredUse: [UUID: Date] = [:], restoredSunk: Set<UUID> = []
         workspaces = snapshot.workspaces.reduce(into: [Workspace]()) { restored, workspaceSnapshot in
             let local = workspaceSnapshot.sessions
                 .filter { seenSessionIDs.insert($0.id).inserted }
@@ -238,11 +241,15 @@ extension AppStore {
                                       tint: workspaceSnapshot.tint, isRoot: workspaceSnapshot.root == true)
             workspace.icon = workspaceSnapshot.icon
             workspace.folders = workspace.isRoot ? [] : workspaceSnapshot.folders ?? []
+            restoredUse[workspace.id] = workspaceSnapshot.usedAt.map(Date.init(timeIntervalSince1970:))
+            if workspaceSnapshot.sunk == true { restoredSunk.insert(workspace.id) }
             restored.append(workspace)
         }
         for index in workspaces.indices {
             workspaces[index].sessions = Self.regroupedCompanions(workspaces[index].sessions)
         }
+        workspaceUse = restoredUse
+        sunkWorkspaceIDs = restoredSunk
         openRestoredPages(snapshot.workspaces.flatMap(\.sessions))
         // here and not in session(from:), which also rebuilds Recent Closed rows whose daemons were ended
         ZmxLeadBook.shared.arm(snapshot.workspaces.flatMap(\.sessions).reduce(into: [:]) { $0.merge($1.leads ?? [:]) { _, new in new } })
@@ -269,5 +276,6 @@ extension AppStore {
         reselectIfSelectionHidden()
         // a reload is not a pane selection either
         paneFocusBaseline = selectedPaneIdentities()
+        if launchRestore { sinkUnusedWorkspaces() }
     }
 }

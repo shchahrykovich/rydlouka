@@ -150,9 +150,16 @@ struct WindowAccessor: NSViewRepresentable {
                 // the @Sendable observer block can't touch main-actor state directly; hop through the main queue.
                 let token = NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self, windowID] notification in
                     let becameFrontmost = frontmostNames.contains(notification.name)
+                    let keyChange = notification.name == NSWindow.didBecomeKeyNotification || notification.name == NSWindow.didResignKeyNotification
+                    let resignedKey = notification.name == NSWindow.didResignKeyNotification
                     DispatchQueue.main.async { [weak self] in
                         guard let self, let window = self.window else { return }
                         self.applyTitlebarBlend(window)
+                        if keyChange {
+                            self.store.noteCurrentWorkspaceUse()
+                            // only while the window is not in front, so the list never moves under the user
+                            if resignedKey { self.store.sinkUnusedWorkspaces() }
+                        }
                         // a retired launch window still keys while SwiftUI closes it; its id lives in another window
                         if becameFrontmost, !WindowRegistry.shared.isRetired(window) { self.reportFrontmost(windowID) }
                     }

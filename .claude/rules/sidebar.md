@@ -315,6 +315,9 @@ paths:
   wait for `flushDeferredRenameUpdates`, and `SidebarNameFieldEditor` ignores a mouse-down once detached.
   Renaming another row commits the open edit first; a repeat for the edited row keeps it. End-editing commits to
   the row `beginEditing` recorded, since collapsing its workspace takes the field's row away mid-edit.
+- A folded workspace unused for 3 days moves below the others; `AppStore+WorkspaceAging` owns the rule, and the window's
+  focus observer in `WindowAccessor` runs it. Windows of another host keep their host's order, an exception the owner approved:
+  their order belongs to that host.
 - Track expansion independently in `expandedWorkspaceIDs`. `NSOutlineView` drops expansion when items
   leave the data source, so expand/collapse delegate callbacks and `expandAll` update the set and
   `rebuildAndReload` reapplies it after flagged-mode round trips, where the flat list drops every workspace

@@ -364,7 +364,9 @@ the flat layout and, under the tree layout, the workspaces holding a flagged ses
 says, `tree` mode with the filter OFF renders the whole tree regardless of membership, and only `tree`
 mode with the filter ON narrows visibility to the members), and `collapsed` (whether this workspace is COLLAPSED in the sidebar tree — the read side of
 `workspace collapse`/`workspace expand` and `workspace new --collapsed`; `true` when collapsed, omitted
-when expanded, so an all-expanded tree carries no `collapsed` keys), `tint`/`tintOn` (the workspace row's own
+when expanded, so an all-expanded tree carries no `collapsed` keys), `usedAt` (when the user last used it, in Unix time;
+omitted until known and in a window of another host) and `sunk` (`true` once it was moved below the others for being folded and
+unused for 3 days, at launch or when the window lost focus; `workspace move` takes it back up), `tint`/`tintOn` (the workspace row's own
 tint, the read side of `workspace tint`; both omitted when untinted), `icon` (the workspace row's own icon images, the
 read side of `workspace icon`, shaped as on a session; omitted for the grid glyph), and `root` (`true` on the one node holding the
 window's top-level sessions, the sessions outside any workspace: its `name` is empty, it comes last in `workspaces` and
