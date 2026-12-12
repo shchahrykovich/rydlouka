@@ -213,9 +213,9 @@ Mac, a page root attached from another Mac included; `mirrors`, those without th
 `presenter: true` when one holds it; omitted when none does; an older origin omits `viewers`),
 `followsCompanions` (on an attached top-level row: true while it holds its origin's companion list and attaches
 new companions under itself; omitted for an origin too old to send one and while the stream is down),
-`remoteOverlays` (on an origin session: the overlay slots a presenting Mac holds, each `{pane?,
-sizePercent?, pageID?}`, `pageID` for a page, while the session itself stays uncovered here; omitted when
-none is held),
+`remoteOverlays` (on an origin session: its reserved overlay slots, held by a presenting Mac or a phone or waiting for one, each `{pane?,
+sizePercent?, pageID?, device?}`, `pageID` for a page, `device` (`iphone`) when a phone holds it, while the session itself stays uncovered here; omitted when
+there are no reservations),
 `hasSplit` (whether a second pane exists at all, shown or hidden with ⌘D; omitted when there is none —
 read THIS to decide whether a session has a split, because a hidden split reports `split: false` while
 its pane stays alive, and it is present exactly when `splitRatio`/`splitFocused` can be),
@@ -336,7 +336,7 @@ of a session attached from another host, that host's id for the pane: its daemon
 id lowercased without hyphens; omitted otherwise, a server window's `paneID` already being the server's. `pendingMessages` counts the messages waiting in the
 pane's [msg](#msg) mailbox and is omitted at zero. `remote` is `true` on an origin's main or split pane whose
 next overlay goes to an attached Mac (see Remote sessions), omitted otherwise; an iPhone leading the pane
-takes its next ask without it. `lead` is `leader`, `follower`
+takes its next ask, its next page and, on the main pane, the next session-wide page without it. `lead` is `leader`, `follower`
 or `unowned`: whether this Mac's window size is the one the pane's program sees. A pane that does not
 lead is covered. Absent until the pane's terminal reports one (see Remote sessions).
 `attachEnded` is `true` while a remote pane shows the "SESSION on HOST ended" panel, omitted otherwise.
@@ -733,6 +733,14 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   closed closes; a companion it did not end stays here at top level. Any other session closes as without it. Several targets send one close per host; when a host fails or gives no
   answer, the error names it and what did close, and an unanswered host is never asked again. An app too old for
   it refuses with `the running app is too old for terminate`.
+- `session close --window W --target UUID --expect-companions UUIDS` — close a local session and its
+  companions immediately if their IDs match the supplied set. Pass full UUIDs for the local window and
+  target, then comma-separated companion UUIDs, including folded companions and pages. Pass `''` for none.
+  A changed set, group member's UUID duplicated in the selected window, or companion pending undo causes a refusal.
+  This form excludes `--undoable`, `--terminate`, and catalog operation options. The `session.close.checked`
+  wire command requires `target`, `args.window`, and `args.expectCompanions` (an array of UUID strings,
+  `[]` for none). Older apps and remote pages reject it. Use the same window UUID for the initial
+  `tree --json`, the close and the final `tree --json`.
 - `session undo --target UNDO_ID [--window W]` — undo a close still inside its grace. `UNDO_ID` is the
   `result.undoID` an undoable close answered; the whole close comes back with its running shells. Once the grace
   ended or the close was undone it errors `the close is no longer undoable`, and the sessions stay in Recent Closed
@@ -1303,8 +1311,8 @@ error keeps those names for compatibility.
   own `window.close()`, its session closing), exit 1 on error; `--json` prints the raw reply. It polls by that page id, so a page
   opened later in the same slot cannot answer for it.
 
-  **Page bridge.** The page can run any command itself; it is trusted like a program overlay, and a URL
-  page gets none of this. `data-agterm="<cmd>"` on a button (`type="button"` outside a form) or a form
+  **Page bridge.** A file page can run control commands and is trusted like a program overlay.
+  `data-agterm="<cmd>"` on a button (`type="button"` outside a form) or a form
   sends the socket's request with page JavaScript off: `data-agterm-target` is the target,
   `data-agterm-args` a JSON object of fixed arguments, and a form's named, enabled controls override
   matching keys by field name (`type=number` sends a number and an empty one nothing, a checkbox true or
@@ -1312,16 +1320,22 @@ error keeps those names for compatibility.
   fieldset covers are skipped; a key with two values or a file input is refused).
   `data-agterm-into="<selector>"` shows `result.text`, else the result's JSON, or the error, as text. A
   `--js` page also gets `agterm.request(cmd, {target, args})`, returning a promise that resolves with the
-  result or rejects with the error. What the page leaves out comes from where it sits NOW: a session
-  command (the `session.*` names bar `new` and `go`, plus `notify`, `font.*` and a non-gui `ask.open`) gets
-  the page's session, and `session.overlay.close|reload|resize|navigate|submit` its pane too; a `window.*` command
-  that takes a window gets it as target; anything else gets `--window`, except the app-global `hooks.*`,
-  `browser.*`, `recent list` and `recent clear`, which get none. An explicit target, `active`, window or
-  batch is used as given, and `zmx.attach`, `dashboard` and `recent open` keep their ids and still land in
-  the page's window. A page's `reload` defaults to `--current`. `sidebar` and `sidebar.mode` act on the
-  frontmost window. Refused from a page: `zmx.present`, `zmx.reset`, `session.overlay.job.run`,
-  `session.overlay.page.serve`, `session.companion.page.attach`, and any
-  request from a frame. Escape outside text you put in a page: it can run commands.
+  result or rejects with the error. What the page leaves out comes from where it sits NOW. A request with no
+  target, targets or window gets defaults: a session command (every `session.*` name except `new`,
+  `remote.new`, `go`, `undo`, `close.checked`, `overlay.job.run` and `overlay.page.serve`, plus `notify`,
+  `font.*`, `keymap.run` and a non-GUI `ask.open` or `ask.agent`) gets the page's session, and a
+  `session.overlay.*` command other than `open`, `result`, `copy` and `text` without `--pane` also gets the
+  page's pane when the page sits on one;
+  `window.close|select|rename|delete|resize|move|zoom|fullscreen|minimize` get the page's window as target;
+  anything else gets `--window`, except the app-global `hooks.*`, `browser.*`, `recent list`, `recent clear`
+  and `update.check`, which get none. An explicit target, `active`, window or batch is used as given.
+  `zmx.attach`, `zmx.attach.group`, `dashboard` and `recent open` keep their ids and get the page's window
+  when they name none. `session.close.checked` needs a local page and explicit full UUIDs in `target` and
+  `args.window`, with the companion UUIDs in `args.expectCompanions` (`[]` for none). A page's `reload`
+  defaults to `--current`. `sidebar` and `sidebar.mode` act on the frontmost window. Refused from a page:
+  `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve`,
+  `session.companion.page.attach`, and any request from a frame. Escape outside text you put in a page: it
+  can run commands.
 - `session overlay open --url URL [--navigation | --chromeless] [--js] [--persistent] [--browse] [--size-percent N [--width PT] [--height PT]] [--background-color #rrggbb] [--follow] [--pane left|right] [--target] [--window W]`
   — show a web page by URL in the overlay slot, typically a dev server you are running
   (`http://localhost:5173/`) or a docs page. Everything above for `--html` applies, except that URL must be
@@ -2990,7 +3004,9 @@ Nothing has to be set up beyond the `agtermctl` PATH precondition above. What to
   session-wide work, reports `follower` there; otherwise it stays local. An open ask, pick or page follows the
   lead: it moves to the Mac now leading its pane, where a dialog waits until it can be shown, or back to the origin
   when the origin leads, once the origin can show it; a refused page stays put until the lead moves again. A move
-  resets unsent text and a pick query and reloads a page. Its close, resize and answer go to wherever it is. A program overlay stays on the Mac it went to.
+  resets unsent text and a pick query and reloads a page. Its close, resize and answer go to wherever it is. A program overlay stays on the Mac it went to. An iPhone leading
+  the pane takes asks and pages the same way, session-wide pages only while it leads the main pane, and never a pick or
+  program overlay; a move reloads its page.
   When that Mac goes away, its work moves to the Mac that would take new work, or back to the origin; a page
   keeps its result open, and one whose connection drops after loading is shown once more. The caller on the origin gets the
   answer or the exit status as usual. A Mac leading one of the session's panes also forwards link clicks and
@@ -3226,8 +3242,11 @@ agterm-server host. A Mac's Settings ▸ Phones does the same.
   defaults to the Tailscale name, else the host name, and the port to the one sshd reports, else 22; `--show-code`
   adds the code as text for a phone without a camera. The code carries a throwaway ssh key, installed until it expires
   five minutes later and restricted to running `agtermctl phone redeem`, which records the phone's
-  `ecdsa-sha2-nistp256` key as a commented request until the confirmation makes it one `restrict,pty` entry: a shell
-  with a terminal under this account, no port, agent or X11 forwarding. It works once; Ctrl-C removes it. No code is
+  `ecdsa-sha2-nistp256` key as a commented request until the confirmation makes it one entry: a shell
+  with a terminal under this account, forwarding only to this host's loopback ports (for pages on its
+  `localhost`) and TCP reverse listens on its loopback unless sshd sets `GatewayPorts yes`, no agent or X11 forwarding. A
+  phone paired by an older agterm updates its own line the first time it needs a forward, after which an older agterm
+  build there neither lists nor removes it. The code works once; Ctrl-C removes it. No code is
   printed, only the reason, when no ssh server answers with this host's ed25519 or ECDSA keys, sshd is older than
   OpenSSH 9.3, or it runs a `ForceCommand`, allows tunnel forwarding or reads another `AuthorizedKeysFile` for this
   account. Only the sshd on the code's port is checked, so any other sshd reading the same keys file must also honor

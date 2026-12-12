@@ -19,6 +19,7 @@ struct ServerCommandPolicyTests {
         "folders and chats of a Mac window": [.folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession, .folderTake,
                                               .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits],
         "the Mac app's own scheduled jobs": Set(AutomationCommand.all),
+        "closes a local Mac session group": [.sessionCloseChecked],
         "makes a Mac viewer": [.zmxAttach, .zmxAttachGroup, .sessionRemoteNew],
         "UI-test seam": [.debugAppearance],
         "deferred to docs/backlog/server-user-event-hooks.md": [.hooksList, .hooksReload],

@@ -2,7 +2,7 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide overlays;
+  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide/show overlays;
   read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
   name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent;
   run a command or agent on a schedule;
@@ -303,8 +303,8 @@ session; an attached row is saved and attached again at relaunch, while a remote
 `unsupported` (also a page row from another Mac, which reads `followsCompanions`), or `failed` with `error` - not the ssh connection's - plus `mode`, `presenter` while its stream holds that role, else `mirror`),
 `presenters` (origin session: `viewers`, the attached streams showing it, `mirrors`, those without the
 presenter role, and `presenter: true` when one holds it), `followsCompanions` (an attached top-level row that
-attaches its origin's new companions under itself) and `remoteOverlays` (origin session: overlay slots a presenting Mac holds, a page's
-`pageID` included; HTML pages follow the same placement, see reference.md Remote sessions),
+attaches its origin's new companions under itself) and `remoteOverlays` (origin session: overlay slots a presenting Mac or a phone holds, a page's
+`pageID` and a phone's `device: iphone` included; HTML pages follow the same placement, see reference.md Remote sessions),
 `hasSplit` (whether a second pane exists at all, shown or hidden; omitted when there is none — read this
 rather than `split`, which is false for a split hidden with ⌘D even though its pane is still alive),
 `splitAxis` (`vertical` for left/right or `horizontal` for top/bottom; omitted without a split),
@@ -427,6 +427,10 @@ omitted when expanded).
   A single close answers `result.recentID`, the Recent Closed entry `recent open` takes. Closing a session attached
   from another host only detaches it; `--terminate` ends it on that host too. Restart, `zmx kill`, Convert, Duplicate,
   split, scratch and `session restore` on such a session run on its host and the result attaches here.
+- `session close --window W --target UUID --expect-companions UUIDS` — close a session and its companions only
+  if its companion IDs still match the set read from `tree`. Pass full UUIDs, including page
+  companions, or `''` for none. A changed set or a companion pending undo leaves the group open.
+  Use the same full local window UUID in `--window` for the tree reads and the close.
 - `session select` · `session rename <name>` ([attached terminal sessions](reference.md#restore)) · `session reveal` (select the focused pane's cwd in Finder).
 - `session go --to next|prev|first|last|next-attention|prev-attention|back|forward|N` — move the selection between sessions; `N` is the 1-based place in sidebar order.
 - `session move <workspace>` (relocate) or `session move --to up|down|top|bottom` (reorder within the
