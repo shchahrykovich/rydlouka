@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.6.0 - 2026-12-12
+
+### New Features
+
+- **Usage batteries in the status bar.** Each configuration has a logo and a battery: today fills the top half and the week the bottom half. Hover it to see the Today and Week cards and this week against the last one
+- **Codex in Usage.** When `~/.codex/sessions` exists, Codex gets its own battery from its rate limits, and Usage lists its sessions with tokens
+- **Terminal and Claude buttons on a workspace or folder.** Hover the row: the terminal button opens a session there, and the Claude button opens a Claude session with the default configuration. The Claude button is disabled in a window of another host's sessions
+- **Chat messages in bubbles.** Your messages are on the right in a blue bubble. Messages of Rydlouka and agents are on the left, next to the picture of who wrote them
+- **Pages on the iPhone.** While the iPhone app leads a pane, a page opened for that pane shows on the phone instead of the Mac
+- **Checked close.** `rydloukactl session close --window W --target UUID --expect-companions UUIDS` closes a session only when its companions are exactly the ones you name
+
+### Improved
+
+- a Claude session that Rydlouka opens closes when Claude Code exits. Before, it waited at "Press any key"
+
+### Bug Fixes
+
+- a companion reopened from Recent Closed stays under its parent session. Before, it could land after an unrelated session, and closing that session closed the companion too
+
 ## v1.5.2 - 2026-12-11
 
 ### Improved
