@@ -520,6 +520,19 @@ extension WorkspaceSidebar.Coordinator {
         if node.kind == .workspace { addSession(fromRow: node) }
     }
 
+    /// The row's Claude button: a Claude session where the terminal button would put a shell.
+    @objc func claudeButtonClicked(_ sender: NSButton) {
+        pendingRowToggle?.cancel()
+        pendingRowToggle = nil
+        guard let outline = outlineView else { return }
+        let row = outline.row(for: sender)
+        guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
+        if node.kind == .folder, let (folder, workspace) = store.folder(withID: node.id) {
+            actions.newClaudeSession(inWorkspace: workspace.id, folder: folder, of: store)
+        }
+        if node.kind == .workspace { actions.newClaudeSession(inWorkspace: node.id, folder: mergedFolder(ofRow: node), of: store) }
+    }
+
     @objc private func menuDeleteWorkspace(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
         // this sidebar's window-local store, like Close/Flag/Duplicate/Focus: the enabled state came from
