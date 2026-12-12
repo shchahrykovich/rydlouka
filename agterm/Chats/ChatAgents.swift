@@ -134,6 +134,7 @@ final class ChatAgents {
                                              command: ClaudeConfiguration.terminalCommand(program, in: folder.path, shell: shell), wait: true,
                                              select: false, folderID: folder.id)
         else { throw ChatStoreError(message: "a session could not be opened in \(folder.name)") }
+        store.markClaudeSession(session.id)
         opened[session.id] = Date()
         owed[session.id] = Owed(chat: place.chat)
         store.setFolderExpanded(folder.id, expanded: true)

@@ -22,5 +22,18 @@ enum SparkGlyph {
         }
     }
 
+    /// The spark as a row icon file: `IconStore` takes a PNG, and a remote viewer fetches the same file.
+    static func png(pixels: Int = 64) -> Data? {
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                            bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image(side: CGFloat(pixels)).draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .png, properties: [:])
+    }
+
     private static let clay = NSColor(srgbRed: 0.85, green: 0.47, blue: 0.34, alpha: 1)
 }

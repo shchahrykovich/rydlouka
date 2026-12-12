@@ -45,6 +45,7 @@ extension AppActions {
                                              command: ClaudeConfiguration.terminalCommand(command, in: directory, shell: shell),
                                              at: folderID == nil ? resolvedNewSessionIndex(in: workspace, store: store) : nil, folderID: folderID)
         else { return }
+        store.markClaudeSession(session.id)
         store.noteUserActivity()
         store.selectSession(session.id)
         focusActiveSession()
@@ -60,5 +61,13 @@ extension AppActions {
     func show(terminalSession id: UUID) {
         guard let windowID = library.windowID(forSession: id) else { return }
         reveal(windowID: windowID, sessionID: id, pane: .main)
+    }
+}
+
+extension AppStore {
+    /// A session opened to run Claude Code shows the spark in place of the terminal glyph, as its own `session.icon`.
+    func markClaudeSession(_ id: UUID) {
+        guard let data = SparkGlyph.png(), case .success(let name) = RowIconImages.shared.store.put(data) else { return }
+        setIcon(.set(name, variants: [.normalLight, .normalDark]), forSession: id)
     }
 }
