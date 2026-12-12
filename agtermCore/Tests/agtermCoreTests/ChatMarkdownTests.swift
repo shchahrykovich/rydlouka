@@ -68,5 +68,12 @@ struct ChatMarkdownTests {
         #expect(text.runs.compactMap(\.link) == [URL(string: "https://e.test")])
         #expect(text.runs.allSatisfy { $0.presentationIntent == nil })
     }
+
+    @Test func aClickOpensOnlyWebMailAndViewerLinks() throws {
+        let opens = ["https://e.test", "http://e.test", "mailto:a@e.test", "vibeviewer://open?path=/a.md", "HTTPS://e.test"]
+        let refused = ["file:///Applications/Calculator.app", "/tmp/run.command", "x-apple.systempreferences:", "ssh://e.test", "javascript:alert(1)"]
+        for text in opens { #expect(ChatMarkdown.opensOnClick(try #require(URL(string: text))), "\(text)") }
+        for text in refused { #expect(!ChatMarkdown.opensOnClick(try #require(URL(string: text))), "\(text)") }
+    }
 }
 #endif

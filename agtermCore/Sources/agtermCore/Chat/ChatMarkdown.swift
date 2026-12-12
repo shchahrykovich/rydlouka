@@ -39,6 +39,12 @@ public enum ChatMarkdown {
         }
     }
 
+    /// Anything may write a chat, an agent misled by a page it read included, so a click opens only a web page, a mail
+    /// or a file in VibeViewer; a `file:` link would launch whatever it names.
+    public static func opensOnClick(_ url: URL) -> Bool {
+        ["http", "https", "mailto", "vibeviewer"].contains(url.scheme?.lowercased() ?? "")
+    }
+
     private typealias Component = PresentationIntent.IntentType
 
     /// A paragraph, a cell or another block without blocks in it, with what holds it, outermost first.

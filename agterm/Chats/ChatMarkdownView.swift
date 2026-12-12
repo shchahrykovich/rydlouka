@@ -40,7 +40,9 @@ struct ChatText: View {
                 .paragraphStyle: paragraph,
             ]
             if let background = run[AttributeScopes.AppKitAttributes.BackgroundColorAttribute.self] { attributes[.backgroundColor] = background }
-            if let link = run.link { attributes[.link] = link }
+            if let link = run.link {
+                if ChatMarkdown.opensOnClick(link) { attributes[.link] = link } else { attributes[.toolTip] = link.absoluteString }
+            }
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             result.append(NSAttributedString(string: String(text[run.range].characters), attributes: attributes))
         }
