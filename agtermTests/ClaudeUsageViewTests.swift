@@ -95,14 +95,13 @@ final class ClaudeUsageViewTests: XCTestCase {
     func testLimitNumbersWithoutASizeOfTheWeek() {
         func numbers(_ percent: Double) -> ClaudeLimitNumbers {
             let limit = UsageLimits.Limit(label: "Current week", scope: "all models", usedPercent: percent, resetsAt: nil)
-            return ClaudeLimitNumbers(week: nil, plan: PlanState(limits: UsageLimits(limits: [limit], tips: [], readAt: .now), weekMicros: nil))
+            return ClaudeLimitNumbers(week: nil, plan: PlanState(limits: UsageLimits(limits: [limit], tips: [], readAt: .now), weekMicros: nil), now: .now)
         }
         XCTAssertEqual(numbers(0).today?.text, "0%")
         XCTAssertNil(numbers(40).today)
         XCTAssertEqual(numbers(40).week?.text, "40%")
-        XCTAssertEqual(numbers(95).week?.isNearlyUsed, true)
         XCTAssertEqual(numbers(40).spoken("Books"), "Books: 40% of the week")
-        XCTAssertEqual(ClaudeLimitNumbers(week: nil, plan: nil).spoken("Books"), "Books: limits not read yet")
+        XCTAssertEqual(ClaudeLimitNumbers(week: nil, plan: nil, now: .now).spoken("Books"), "Books: limits not read yet")
     }
 
     func testTheHoverCardClosesWithItsReason() throws {

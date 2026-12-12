@@ -10,6 +10,27 @@ enum UsageColor {
 
     static func limit(_ isNearlyUsed: Bool) -> Color { isNearlyUsed ? nearlyUsed : good }
 
+    /// The status bar battery's colors, the same as ccop's.
+    static func today(_ part: Double) -> Color {
+        Color(hue: LimitBattery.todayHue(part), saturation: 0.85, brightness: 0.78)
+    }
+
+    static func week(_ tone: LimitTone) -> Color {
+        switch tone {
+        case .ok: dynamic(0x1E8E4E, 0x3CCB7F)
+        case .warn: dynamic(0xB26B00, 0xF2B13B)
+        case .bad: dynamic(0xD23B2E, 0xFF6B5E)
+        }
+    }
+
+    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                           blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        })
+    }
+
     static func group(_ group: SessionDetail.ContextGroup) -> Color {
         switch group {
         case .start: Color(white: 0.53)

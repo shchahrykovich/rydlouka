@@ -2801,9 +2801,9 @@ timeout = 5</code></pre>
 <h2>Claude usage</h2>
 <p>agterm reads the files Claude Code keeps on this Mac and shows what your sessions cost, what used the money, and how much of your limits is left. It shows nothing until a Claude Code folder exists. Sessions on another Mac or on a server are not counted.</p>
 <h3 id="claude-limits">Limits in the status bar</h3>
-<p>The left end of the status bar shows two numbers for each configuration, as in <code>Default 33%/68%</code>: how much of today's part and how much of the week's limit is used. Today's part is what was left of the week this morning, divided by the days that remain. A number turns orange from 90%.</p>
+<p>The left end of the status bar shows a battery for each configuration, after its name. The top half is today's part, the bottom half the week's limit; each fills from the left in five blocks, and any use lights one. Today's part is what was left of the week this morning, divided by the days that remain. Today's half goes from green to red as the part is used. The week's half is green, orange while more of the limit is used than of the week has passed, and red from 90%.</p>
 <ul>
-<li>Point at a configuration to see how much is left for today and when the week starts again.</li>
+<li>Point at a configuration to see today and the week in percent and dollars, how much of the week has passed, when it starts again, and a graph of this week against the last one up to the same hour.</li>
 <li>Click it to open its limits in <strong>Usage</strong>.</li>
 <li>The round arrow reads the limits now. Otherwise agterm asks Claude Code for them every 10 minutes while a window is visible. Asking uses no tokens.</li>
 </ul>

@@ -114,7 +114,7 @@ private struct ClaudeConfigurationRow: View {
             Spacer()
             if !model.present.contains(configuration.id), model.isLoaded {
                 Text("No folder").foregroundStyle(.orange)
-            } else if let week = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan).week {
+            } else if let week = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan, now: Date()).week {
                 Text("\(week.text) of the week").foregroundStyle(.secondary)
             } else if model.accounts[configuration.id] == nil, model.isLoaded {
                 Text("Not logged in").foregroundStyle(.orange)

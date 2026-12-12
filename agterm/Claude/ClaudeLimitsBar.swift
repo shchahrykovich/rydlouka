@@ -17,17 +17,11 @@ struct ClaudeLimitsBar: View {
     }
 
     private func item(_ configuration: ClaudeConfiguration) -> some View {
-        let numbers = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan)
+        let numbers = ClaudeLimitNumbers(week: model.weeks[configuration.id], plan: model.snapshots[configuration.id]?.plan, now: Date())
         return Button { onOpen(configuration) } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Text(configuration.name).lineLimit(1)
-                HStack(spacing: 0) {
-                    number(numbers.today)
-                    Text("/").opacity(0.6)
-                    number(numbers.week)
-                }
-                .fontWeight(.semibold)
-                .monospacedDigit()
+                LimitBatteryView(today: numbers.today, week: numbers.week)
             }
             .fixedSize()
             .frame(height: 20)
@@ -35,17 +29,14 @@ struct ClaudeLimitsBar: View {
         }
         .buttonStyle(.plain)
         .hoverCard(isShown: showsHints) {
-            ClaudeLimitsCard(configuration: configuration, week: model.weeks[configuration.id],
-                             resets: model.snapshots[configuration.id]?.plan?.limits.week?.resetsAt, numbers: numbers,
-                             failure: model.limitFailures[configuration.id])
+            let snapshot = model.snapshots[configuration.id]
+            ClaudeLimitsCard(configuration: configuration, numbers: numbers, week: model.weeks[configuration.id],
+                             comparison: snapshot?.comparison(), resets: snapshot?.plan?.limits.week?.resetsAt,
+                             failure: model.limitFailures[configuration.id], now: Date())
         }
         .accessibilityLabel(numbers.spoken(configuration.name))
         .accessibilityHint("Opens Usage")
         .accessibilityIdentifier("status-bar-claude-\(configuration.id)")
-    }
-
-    private func number(_ number: ClaudeLimitNumbers.Number?) -> some View {
-        Text(number?.text ?? "–").foregroundStyle(number?.isNearlyUsed == true ? AnyShapeStyle(UsageColor.nearlyUsed) : AnyShapeStyle(.foreground))
     }
 
     private var reload: some View {
@@ -70,21 +61,22 @@ struct ClaudeLimitsBar: View {
 struct ClaudeLimitNumbers: Equatable {
     struct Number: Equatable {
         var part: Double
-        var isNearlyUsed: Bool
+        var color: Color
         var text: String { UsageLimitsView.percent(part) }
     }
 
     var today: Number?
     var week: Number?
 
-    init(week: WeekStatus?, plan: PlanState?) {
+    init(week: WeekStatus?, plan: PlanState?, now: Date) {
         if let week {
-            today = Number(part: week.todayPart, isNearlyUsed: week.todayIsNearlyUsed)
-            self.week = Number(part: week.usedPart, isNearlyUsed: week.weekIsNearlyUsed)
+            today = Number(part: week.todayPart, color: UsageColor.today(week.todayPart))
+            self.week = Number(part: week.usedPart, color: UsageColor.week(LimitTone(used: week.usedPart, resetsAt: week.end, now: now)))
         } else if let limit = plan?.limits.week {
-            self.week = Number(part: limit.usedPercent / 100, isNearlyUsed: limit.usedPercent >= 90)
+            let part = limit.usedPercent / 100
+            self.week = Number(part: part, color: UsageColor.week(LimitTone(used: part, resetsAt: limit.resetsAt, now: now)))
             // the part of today needs the size of the week in dollars, which an unused week does not tell
-            if limit.usedPercent == 0 { today = Number(part: 0, isNearlyUsed: false) }
+            if limit.usedPercent == 0 { today = Number(part: 0, color: UsageColor.today(0)) }
         }
     }
 
@@ -94,45 +86,44 @@ struct ClaudeLimitNumbers: Equatable {
     }
 }
 
-/// What the pointer shows over a configuration in the status bar.
-private struct ClaudeLimitsCard: View {
-    let configuration: ClaudeConfiguration
-    let week: WeekStatus?
-    let resets: Date?
-    let numbers: ClaudeLimitNumbers
-    let failure: String?
+/// ccop's menu bar battery lying on its side, cap to the right: today fills the top half and the week the bottom
+/// one, from the left, in 5 blocks each. A half with no number stays unlit.
+private struct LimitBatteryView: View {
+    let today: ClaudeLimitNumbers.Number?
+    let week: ClaudeLimitNumbers.Number?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(configuration.name).fontWeight(.bold)
-                Text(configuration.folder).foregroundStyle(.secondary)
+        // Drawn in a 22×16 box; the halves are split by a slanted line, as in ccop.
+        Canvas { context, size in
+            let k = size.height / 16
+            func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * k, y: y * k) }
+            func polygon(_ points: [(Double, Double)]) -> Path {
+                Path { $0.addLines(points.map { point($0.0, $0.1) }); $0.closeSubpath() }
             }
-            if numbers.week == nil, failure == nil { Text("The limits were not read yet.").foregroundStyle(.secondary) }
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                if let today = numbers.today {
-                    line("Today", today, week.map { "about \(UsageFormat.wholeDollars($0.todayLimitMicros - $0.todayMicros)) left today" } ?? "")
+            let halves = [(polygon([(2.5, 3.4), (2.5, 5.25), (17.7, 9.05), (17.7, 3.4)]), today),
+                          (polygon([(2.5, 6.95), (2.5, 12.6), (17.7, 12.6), (17.7, 10.75)]), week)]
+            for (shape, number) in halves {
+                let lit = number.map { LimitBattery.lit($0.part) } ?? 0
+                var half = context
+                half.clip(to: shape)
+                for block in 0 ..< LimitBattery.blocks {
+                    let rect = CGRect(x: (2.5 + Double(block) * 3.24) * k, y: 3.4 * k, width: 2.24 * k, height: 9.2 * k)
+                    if block < lit, let number {
+                        half.fill(Path(rect), with: .color(number.color))
+                    } else {
+                        half.fill(Path(rect), with: .style(.foreground.opacity(0.2)))
+                    }
                 }
-                if let part = numbers.week { line("Week", part, resets.map { "resets \(UsageTime.reset($0))" } ?? "") }
             }
-            if let failure { Text(failure).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+            let line = StrokeStyle(lineWidth: 1.1 * k)
+            context.stroke(Path { $0.move(to: point(0.6, 5.625)); $0.addLine(to: point(19.6, 10.375)) }, with: .foreground, style: line)
+            context.stroke(Path(roundedRect: CGRect(x: 0.6 * k, y: 1.5 * k, width: 19 * k, height: 13 * k), cornerRadius: 2.5 * k),
+                           with: .foreground, style: line)
+            context.fill(Path(roundedRect: CGRect(x: 19.9 * k, y: 5.5 * k, width: 1.7 * k, height: 5 * k), cornerRadius: 0.8 * k),
+                         with: .style(.foreground.opacity(0.8)))
         }
-        .font(.system(size: 12))
-        .monospacedDigit()
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(width: 340, alignment: .leading)
-        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
-    }
-
-    private func line(_ name: String, _ number: ClaudeLimitNumbers.Number, _ note: String) -> some View {
-        GridRow {
-            Text(name)
-            UsageBar(part: number.part, color: UsageColor.limit(number.isNearlyUsed), height: 4).frame(width: 60)
-            Text(number.text).fontWeight(.bold).gridColumnAlignment(.trailing)
-            Text(note).foregroundStyle(.secondary)
-        }
+        .frame(width: 22, height: 16)
+        .accessibilityHidden(true)
     }
 }
 
