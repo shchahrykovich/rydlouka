@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.7.4 - 2026-12-12
+
+### New Features
+
+- **Icons for jobs.** A job can have its own SVG or PNG icon, shown in the list of jobs and beside its name in Automations. Ask for one in a chat, as in "give @sync the logo of the site", or run `rydloukactl automation icon JOB set FILE`. `automation add --icon FILE` sets it with the job
+
+### Bug Fixes
+
+- a Claude Code session that Rydlouka started closes by itself when you quit Claude Code. Before, a session that a chat task opened stayed on "Process exited. Press any key". When Claude Code stops with an error, the session stays open with the reason; before, a session from New Claude Session closed and the error was lost
+- a chat agent that is refused a call shows it for **Allow**, and no longer changes the call so that it passes the check
+
 ## v1.7.3 - 2026-12-12
 
 ### Improved
