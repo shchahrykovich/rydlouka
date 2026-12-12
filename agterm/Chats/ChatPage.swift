@@ -4,6 +4,22 @@ import SwiftUI
 
 enum ChatColor {
     static let mention = Color(red: 0.04, green: 0.52, blue: 1)
+    /// The bubble of the user's own messages.
+    static let mine = mention.opacity(0.24)
+
+    /// The name above a bubble: blue for Rydlouka, one of four other colors for each agent, so two agents in a row differ.
+    @MainActor static func name(of author: ChatMessage.Author, _ name: String) -> Color {
+        let pairs: [(dark: (Double, Double, Double), light: (Double, Double, Double))] = [
+            ((0.58, 0.74, 0.92), (0.05, 0.38, 0.78)),
+            ((0.89, 0.69, 0.45), (0.62, 0.36, 0.04)),
+            ((0.45, 0.80, 0.76), (0.0, 0.46, 0.44)),
+            ((0.92, 0.62, 0.74), (0.70, 0.17, 0.41)),
+            ((0.74, 0.66, 0.95), (0.44, 0.29, 0.78)),
+        ]
+        let index = author == .agent ? 1 + name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % (pairs.count - 1) : 0
+        let (red, green, blue) = GhosttyApp.shared.terminalThemeIsDark ? pairs[index].dark : pairs[index].light
+        return Color(red: red, green: green, blue: blue)
+    }
 }
 
 /// A chat: the messages of the user, of Rydlouka and of the agents, and the field to write in.
@@ -77,27 +93,37 @@ private struct ChatMessages: View {
     private func list(_ messages: [ChatMessage], waits: [(session: UUID, wait: Chats.Wait)], names: [String]) -> some View {
         ScrollView {
             // not a lazy stack: it guesses the heights of long messages and scrolls past the end
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
                 if chats.hasEarlier[channel.number] == true {
                     Button("Show earlier messages") { try? chats.loadEarlier(channel.number) }
+                        .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("chat-earlier")
                 }
                 if messages.isEmpty, chats.loaded[channel.number] != nil { introduction }
-                ForEach(messages) { message in
-                    ChatMessageRow(message: message, folders: names, isAutomation: center.isAutomation(message), chromeText: chromeText, openSession: opener(message.session))
+                ForEach(Array(zip(messages, ChatRun.runs(of: messages))), id: \.0.id) { message, run in
+                    VStack(spacing: 0) {
+                        if let day = run.day { ChatDay(date: day, chromeText: chromeText).padding(.top, 14) }
+                        ChatMessageRow(message: message, run: run, folders: names, isAutomation: center.isAutomation(message),
+                                       icon: icon(of: message), chromeText: chromeText, openSession: opener(message.session))
+                            .padding(.top, run.isFirst ? 14 : 3)
+                    }
                 }
                 ForEach(waits, id: \.session) { item in
-                    ChatWaitRow(name: name(of: item.session), command: item.wait.command, since: item.wait.since, chromeText: chromeText,
-                                openSession: { actions.show(terminalSession: item.session) })
+                    ChatWaitRow(name: name(of: item.session), command: item.wait.command, since: item.wait.since, icon: icon(of: item.session),
+                                chromeText: chromeText, openSession: { actions.show(terminalSession: item.session) })
+                        .padding(.top, 14)
                 }
                 if let activity = chats.activity[channel.number] {
                     ChatTypingRow(automation: center.answering[channel.number], step: activity, chromeText: chromeText,
                                   stop: { center.stop(channel.number) })
+                        .padding(.top, 14)
                 }
             }
+            .frame(maxWidth: ChatLayout.column)
             .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 2)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
             .id(Self.end)
         }
         .defaultScrollAnchor(.bottom)
@@ -116,8 +142,21 @@ private struct ChatMessages: View {
                 .opacity(0.75)
         }
         .frame(maxWidth: 560, alignment: .leading)
+        .padding(.top, 14)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("chat-empty")
+    }
+
+    private func icon(of message: ChatMessage) -> NSImage? {
+        message.author == .agent ? icon(of: message.session) : nil
+    }
+
+    /// The icon of the agent's workspace, as the sidebar shows it.
+    private func icon(of session: UUID?) -> NSImage? {
+        guard let session, let store = actions.library.store(forSession: session),
+              let name = store.workspace(forSession: session)?.icon?.imageName(marked: false, dark: GhosttyApp.shared.terminalThemeIsDark)
+        else { return nil }
+        return RowIconImages.shared.image(named: name)
     }
 
     private func name(of session: UUID) -> String {
@@ -131,21 +170,80 @@ private struct ChatMessages: View {
     }
 }
 
+enum ChatLayout {
+    /// The column of the messages and the field, in the middle of a wide page.
+    static let column: CGFloat = 760
+    static let bubble: CGFloat = 560
+    static let text: CGFloat = 14
+    /// Below the last line of a bubble.
+    static let bubbleBottom: CGFloat = 7
+}
+
+/// Where a message sits among its neighbours. A run of one author's messages shows the name on its first bubble and
+/// the picture beside its last; a new day starts with a line of its own.
+struct ChatRun: Equatable {
+    /// The day shown above the message, when it is the first of that day.
+    var day: Date?
+    var isFirst: Bool
+    var isLast: Bool
+
+    /// Messages more than this apart start a new run, as they would in a messenger.
+    static let runGap: TimeInterval = 600
+
+    static func runs(of messages: [ChatMessage], calendar: Calendar = .current) -> [ChatRun] {
+        func joins(_ earlier: ChatMessage, _ later: ChatMessage) -> Bool {
+            earlier.author == later.author && earlier.name == later.name && calendar.isDate(earlier.at, inSameDayAs: later.at)
+                && later.at.timeIntervalSince(earlier.at) < runGap
+        }
+        return messages.indices.map { index in
+            let message = messages[index]
+            let previous = index > messages.startIndex ? messages[index - 1] : nil
+            let next = index + 1 < messages.endIndex ? messages[index + 1] : nil
+            let sameDay = previous.map { calendar.isDate($0.at, inSameDayAs: message.at) } ?? false
+            return ChatRun(day: sameDay ? nil : message.at, isFirst: previous.map { !joins($0, message) } ?? true,
+                             isLast: next.map { !joins(message, $0) } ?? true)
+        }
+    }
+}
+
+/// The day of the messages under it, once, in the middle of the column.
+private struct ChatDay: View {
+    let date: Date
+    let chromeText: Color
+
+    var body: some View {
+        Text(Self.title(date))
+            .font(.system(size: 12))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(chromeText.opacity(0.08)))
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private static func title(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        let day = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        return date.formatted(calendar.isDate(date, equalTo: .now, toGranularity: .year) ? day : day.year())
+    }
+}
+
 private struct ChatMessageRow: View {
     let message: ChatMessage
+    let run: ChatRun
     let folders: [String]
     let isAutomation: Bool
+    let icon: NSImage?
     let chromeText: Color
     let openSession: (() -> Void)?
 
     var body: some View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
-                isAutomation: isAutomation) {
+                isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon) {
             if message.author != .user { note }
-            Group {
-                if message.author == .user { ChatText(text: typed) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
-            }
-            .frame(maxWidth: 680, alignment: .leading)
+            if message.author == .user { ChatText(text: typed) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
             if message.author == .user { note }
         }
         .accessibilityIdentifier("chat-message-\(message.id)")
@@ -169,7 +267,7 @@ private struct ChatMessageRow: View {
             if piece.isFolder {
                 part.backgroundColor = ChatColor.mention.opacity(0.22)
                 part.foregroundColor = ChatColor.mention
-                part.font = .system(size: 13, weight: .medium)
+                part.font = .system(size: ChatLayout.text, weight: .medium)
             }
             text += part
         }
@@ -185,7 +283,7 @@ private struct AssistantPicture: View {
     }
 }
 
-/// The picture and the name of who wrote, beside what they wrote.
+/// One bubble: the user's on the right, everyone else's on the left beside the picture of who wrote.
 private struct ChatRow<Content: View>: View {
     let author: ChatMessage.Author
     let name: String
@@ -194,53 +292,87 @@ private struct ChatRow<Content: View>: View {
     let chromeText: Color
     let openSession: (() -> Void)?
     var isAutomation = false
+    var isFirst = true
+    var isLast = true
+    var icon: NSImage?
+    /// A bubble that asks for something, drawn in this color.
+    var tint: Color?
     @ViewBuilder let content: Content
 
+    private var isMine: Bool { author == .user }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            picture
-                .font(.system(size: 11, weight: .bold))
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8).fill(chromeText.opacity(author == .assistant || author == .app ? 0 : 0.14)))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let openSession {
-                        Button(action: openSession) { Text(name).fontWeight(.bold) }
-                            .buttonStyle(.plain)
-                            .toolTip("Open the session")
-                            .accessibilityHint("Opens the session")
-                    } else {
-                        Text(name).fontWeight(.bold)
-                    }
-                    if let at {
-                        Text(Self.time(at)).font(.system(size: 11)).opacity(0.6)
-                    } else {
-                        HStack(spacing: 6) {
-                            Text("is typing").font(.system(size: 12)).opacity(0.75)
-                            TypingDots()
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                content
+        HStack(alignment: .bottom, spacing: 8) {
+            if isMine {
+                Spacer(minLength: 64)
+            } else {
+                Group { if isLast { picture } else { Color.clear } }
+                    .frame(width: 32, height: 32)
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 0)
+            bubble.frame(maxWidth: ChatLayout.bubble, alignment: isMine ? .trailing : .leading)
+            if !isMine { Spacer(minLength: 64) }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
+    }
+
+    private var bubble: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if isFirst, !isMine { title }
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) { content }
+                    .font(.system(size: ChatLayout.text))
+                if let at {
+                    Text(at.formatted(date: .omitted, time: .shortened)).font(.system(size: 11)).opacity(0.6).fixedSize()
+                }
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.top, isFirst && !isMine ? 6 : ChatLayout.bubbleBottom)
+        .padding(.bottom, ChatLayout.bubbleBottom)
+        .background(shape.fill(tint.map { $0.opacity(0.1) } ?? (isMine ? ChatColor.mine : chromeText.opacity(0.08))))
+        .overlay { if let tint { shape.strokeBorder(tint.opacity(0.45)) } }
+    }
+
+    @ViewBuilder private var title: some View {
+        let label = Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(ChatColor.name(of: author, name))
+        if let openSession {
+            Button(action: openSession) { label }
+                .buttonStyle(.plain)
+                .toolTip("Open the session")
+                .accessibilityHint("Opens the session")
+        } else {
+            label
+        }
+    }
+
+    /// Rounded, with a smaller corner where bubbles of one run meet and a small one beside the picture.
+    private var shape: UnevenRoundedRectangle {
+        let round: CGFloat = 16
+        let top: CGFloat = isFirst ? round : 6
+        let bottom: CGFloat = isLast ? 4 : 6
+        return isMine
+            ? UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: round, bottomTrailingRadius: bottom, topTrailingRadius: top)
+            : UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: round, topTrailingRadius: round)
     }
 
     @ViewBuilder private var picture: some View {
         switch author {
-        case .user: Text("You")
-        case .assistant, .app: AssistantPicture(size: 34)
-        case .agent: Image(systemName: isAutomation ? WindowView.automations.symbolName : "terminal").font(.system(size: 14, weight: .regular))
+        case .user: EmptyView()
+        case .assistant, .app: AssistantPicture(size: 36)
+        case .agent:
+            if let icon {
+                Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: 22, height: 22)
+                    .frame(width: 32, height: 32)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(chromeText.opacity(0.14)))
+            } else {
+                Image(systemName: isAutomation ? WindowView.automations.symbolName : "terminal").font(.system(size: 14))
+                    .frame(width: 32, height: 32)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(chromeText.opacity(0.14)))
+            }
         }
-    }
-
-    private static func time(_ date: Date) -> String {
-        Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
     }
 }
 
@@ -249,11 +381,12 @@ private struct ChatWaitRow: View {
     let name: String
     let command: String?
     let since: Date
+    let icon: NSImage?
     let chromeText: Color
     let openSession: () -> Void
 
     var body: some View {
-        ChatRow(author: .agent, name: name, at: since, chromeText: chromeText, openSession: openSession) {
+        ChatRow(author: .agent, name: name, at: since, chromeText: chromeText, openSession: openSession, icon: icon, tint: RouterColor.attention) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -268,11 +401,6 @@ private struct ChatWaitRow: View {
                 Spacer(minLength: 0)
                 Button("Open Session", action: openSession).accessibilityIdentifier("chat-open-session")
             }
-            .padding(.leading, 12)
-            .padding([.trailing, .vertical], 10)
-            .background(RoundedRectangle(cornerRadius: 8).fill(RouterColor.attention.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(RouterColor.attention.opacity(0.45)))
-            .frame(maxWidth: 560, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chat-waits")
         }
@@ -290,7 +418,8 @@ private struct ChatTypingRow: View {
         ChatRow(author: automation == nil ? .assistant : .agent, name: automation ?? ForkBranding.assistantName, at: nil, chromeText: chromeText,
                 openSession: nil, isAutomation: automation != nil) {
             HStack(spacing: 8) {
-                if !step.isEmpty { Text(step).font(.system(size: 12)).opacity(0.75).lineLimit(1) }
+                TypingDots()
+                Text(step.isEmpty ? "is typing" : step).font(.system(size: 12)).opacity(0.75).lineLimit(1)
                 Button("Stop", action: stop).controlSize(.small).accessibilityIdentifier("chat-stop")
             }
         }
@@ -342,11 +471,20 @@ private struct ChatField: View {
         let choices = choices
         VStack(alignment: .leading, spacing: 8) {
             if let choices { list(choices) }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 4) {
+                Button(action: startName) {
+                    Image(systemName: "at").font(.system(size: 14, weight: .medium)).frame(width: 30, height: 30).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .opacity(0.75)
+                .toolTip("Who the message is for")
+                .accessibilityLabel("Who the message is for")
+                .accessibilityIdentifier("chat-name")
                 TextField(prompt, text: draft, axis: .vertical)
                     .textFieldStyle(.plain)
+                    .font(.system(size: ChatLayout.text))
                     .lineLimit(1...8)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 6)
                     .focused($focused)
                     .onSubmit { submit(choices) }
                     .onKeyPress(keys: [.return]) { press in
@@ -362,9 +500,9 @@ private struct ChatField: View {
                     }
                     .accessibilityIdentifier("chat-field")
                 Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 28, height: 26)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(ChatColor.mention))
+                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(ChatColor.mention))
                 }
                 .buttonStyle(.plain)
                 .opacity(isEmpty ? 0.5 : 1)
@@ -372,11 +510,12 @@ private struct ChatField: View {
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("chat-send")
             }
-            .padding(.leading, 12)
-            .padding([.trailing, .vertical], 8)
-            .background(RoundedRectangle(cornerRadius: 10).fill(chromeText.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(chromeText.opacity(0.18)))
+            .padding(5)
+            .background(RoundedRectangle(cornerRadius: 20).fill(chromeText.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(chromeText.opacity(0.18)))
         }
+        .frame(maxWidth: ChatLayout.column)
+        .frame(maxWidth: .infinity)
         .onChange(of: draft.wrappedValue) { _, text in
             picked = 0
             if ChatMention.typed(in: text) == nil { listIsClosed = false }
@@ -386,10 +525,24 @@ private struct ChatField: View {
             guard keyboardFree else { return }
             focused = true
             guard !isEmpty else { return }
-            // the field selects its text when it gets the keyboard; the next key would replace a draft
-            try? await Task.sleep(for: .milliseconds(50))
-            (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
+            await moveToEnd()
         }
+    }
+
+    /// The field selects its text when it gets the keyboard; the next key would replace a draft.
+    private func moveToEnd() async {
+        try? await Task.sleep(for: .milliseconds(50))
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil)
+    }
+
+    /// The `@` button types `@`, which opens the list of who can be named.
+    private func startName() {
+        let text = draft.wrappedValue
+        draft.wrappedValue = text + (text.isEmpty || text.last?.isWhitespace == true ? "@" : " @")
+        listIsClosed = false
+        let hadKeyboard = focused
+        focused = true
+        if !hadKeyboard { Task { await moveToEnd() } }
     }
 
     private var prompt: String {

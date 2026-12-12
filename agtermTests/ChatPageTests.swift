@@ -53,7 +53,7 @@ final class ChatPageTests: ChatTestCase {
                 window.contentView?.layoutSubtreeIfNeeded()
                 let document = try XCTUnwrap(scroll.documentView), end = endOfTheText(document)
                 XCTAssertGreaterThan(end, 0)
-                XCTAssertEqual(document.frame.height, end + 16, accuracy: 2, "\(kind) at \(width): text below the end of the scroll view")
+                XCTAssertEqual(document.frame.height, end + ChatLayout.bubbleBottom + 16, accuracy: 2, "\(kind) at \(width): text below the end of the scroll view")
             }
         }
     }
