@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.7.3 - 2026-12-12
+
+### Improved
+
+- a job's prompt can come from a file: `rydloukactl automation add` and `automation edit` take `--claude-file FILE` and `--codex-file FILE`, and `-` reads the prompt from the standard input. Rydlouka, and a job you ask with @NAME, now save a long prompt this way. Before, the command with the whole prompt in it was too long to be allowed
+
+### Bug Fixes
+
+- **Allow** in a chat works for a long command of many lines. Before, Claude Code stopped with "was read as a value of --allowedTools", so every retry failed the same way
+
 ## v1.7.2 - 2026-12-12
 
 ### New Features
