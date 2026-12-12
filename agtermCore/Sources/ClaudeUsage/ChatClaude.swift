@@ -179,7 +179,8 @@ public struct ChatClaude: Sendable {
     }
 
     static func tools(cli: String) -> [String] {
-        ["Read", "Grep", "Glob", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
+        // its own scratch folder only: a job's long prompt makes a command too long for Claude Code to check
+        ["Read", "Grep", "Glob", "Edit(./scratch/**)", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
             // nothing here is lost for good: a removed folder stays on disk, and `chat remove` is left out
             + ["chat list", "chat read", "chat send", "chat new", "chat rename",
                "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session", "folder take",

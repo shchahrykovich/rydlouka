@@ -59,6 +59,8 @@ extension ChatPlace {
         NAME says what the job does, in a-z, 0-9 and '-': weekly-deps-check. PATH is the full path of the project's folder. SCHEDULE is local time: \
         '0 9 * * wed', '*/5 * * * *', @daily, '@at 2026-11-05 09:00' or '@in 20m' for once, '@random 4/day gap 3h 09:00-21:00', and @always for a \
         program that is kept running. Put it and the prompt in single quotes.
+        A prompt of more than a few lines makes the command too long to be allowed: write the job with Write to scratch/NAME.json, in the \
+        form \(cli) automation get NAME --json prints, and run \(cli) automation add --file scratch/NAME.json; options after it change it.
         The agent of a job remembers nothing of this chat, so PROMPT says everything: what to do, where, and where the result goes. Nobody sits \
         beside it; give --permission-mode acceptEdits or more only when the user agreed to what the job may do without a question. \
         A key or token goes in with --secret VARIABLE=SECRET-NAME. Its value the user enters in Automations, never in this chat; they also \
