@@ -2669,6 +2669,9 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
   `sessions`; `session move <workspace>` takes a session out again.
 - `agtermctl folder move FOLDER --to up|down|top|bottom [--workspace W]` - its place among the folders of its workspace, read back
   from the order of `folder list` and of the tree's `folders`.
+- `agtermctl folder open FOLDER [--app APP] [--workspace W]` - open the folder in an app of this Mac and print which one. Without
+  `--app` it is the app the user chose in Settings ▸ Interface ▸ Open folders in, Finder by default. `--app` takes a name as Finder
+  shows it (`Zed`), a bundle id (`dev.zed.Zed`) or the path of an `.app`, and leaves the setting alone.
 - `agtermctl folder remove FOLDER [--workspace W]` - take it out of the workspace. Its files and its sessions stay.
 
 FOLDER is a name from the sidebar or an id. Without `--workspace` or `--window` the workspace of the calling session

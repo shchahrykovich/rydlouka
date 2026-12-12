@@ -74,6 +74,7 @@ final class SettingsModel {
         applyAutoHideSidebarInactiveWindows()
         applyFlaggedViewLayout()
         GhosttyApp.shared.setSessionInfoDisplay(settings.effectiveSessionInfoDisplay)
+        FolderOpener.chosenID = settings.folderOpenerApp
         applyHtmlOverlayZoom()
         TerminalInputSource.shared.setTarget(settings.terminalInputSource, mode: settings.effectiveInputSourceMode)
         ensureStarterKeymap()
@@ -293,6 +294,8 @@ final class SettingsModel {
         persistAndApply()
     }
 
+    /// Persist the app a folder opens in, Finder as nil; save and mirror only, as the open button reads it at hover.
+    func setFolderOpenerApp(_ id: String?) { settings.folderOpenerApp = id == FolderOpener.finderID ? nil : id; FolderOpener.chosenID = settings.folderOpenerApp; try? save() }
     /// setTerminalInputSource persists the keyboard input source selected while an agterm window has the
     /// keyboard, nil for off, and applies it at once.
     func setTerminalInputSource(_ id: String?) {
@@ -837,6 +840,7 @@ final class SettingsModel {
         applyAutoHideSidebarInactiveWindows()
         applyFlaggedViewLayout()
         GhosttyApp.shared.setSessionInfoDisplay(settings.effectiveSessionInfoDisplay)
+        FolderOpener.chosenID = settings.folderOpenerApp
         // refresh the chrome (title bar + sidebar + quick terminal) for the new terminal color,
         // translucency and toolbar style now, not at the next window re-key.
         NotificationCenter.default.post(name: .agtermAppearanceChanged, object: nil)

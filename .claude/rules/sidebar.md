@@ -214,6 +214,9 @@ paths:
   place in `Workspace.sessions` stays flat. Drops and Move to put any top-level session into a folder (`moveSessions(_:toFolder:at:)`),
   reorder it there or take it out; its directory stays its own. A companion alone is refused.
 - A folded folder shows what it hides with the marker of a folded parent.
+- A folder row, and a workspace row that stands for its folder, shows an open button left of the Claude one, gated by
+  `InterfaceElement.folderOpen` apart from the terminal and Claude pair. Its tooltip is set at hover from
+  `FolderOpener.chosenName`, since a Settings change does not reconfigure the cell. The row menu's Open in item is its twin.
 - A folder row drags among the folders of its own workspace (`resolveFolderMove`); the slot comes from the cursor, as for a workspace.
   Dropped on another workspace it is added there, last, and stays in its own (`resolveFolderCopy`, a `.copy` drop).
 - A workspace row's badge adds the unread messages of its channels to its sessions' notifications, folded or not: red while it

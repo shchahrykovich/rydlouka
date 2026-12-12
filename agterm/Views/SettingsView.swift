@@ -2,6 +2,7 @@ import agtermCore
 import AppKit
 import os
 import SwiftUI
+import UniformTypeIdentifiers
 
 private let logger = Logger(subsystem: "com.umputun.agterm", category: "SettingsView")
 
@@ -350,6 +351,7 @@ private struct InterfaceSettingsView: View {
                 } else {
                     sessionInfoPicker
                 }
+                folderOpenerPicker
             })
         }
         .formStyle(.grouped)
@@ -416,6 +418,49 @@ private struct InterfaceSettingsView: View {
     private func binding(for element: InterfaceElement) -> Binding<Bool> {
         Binding(get: { !model.settings.isInterfaceElementHidden(element) },
                 set: { model.setInterfaceElementVisible(element, visible: $0) })
+    }
+
+    /// The app the Open folder button opens a folder in, under that button's toggle.
+    private var folderOpenerPicker: some View {
+        Picker(selection: folderOpener) {
+            Text("Finder").tag(FolderOpener.finderID)
+            if let id = model.settings.folderOpenerApp {
+                Text(FolderOpener.app(bundleID: id)?.name ?? id).tag(id)
+            }
+            Divider()
+            Text("Other App…").tag(Self.otherApp)
+        } label: {
+            HStack(spacing: 6) {
+                Color.clear.frame(width: 18).accessibilityHidden(true)
+                Text("Open folders in").fixedSize()
+                    .help("The app the Open folder icon and a folder's Open in menu item open the folder in")
+            }
+        }
+        .accessibilityIdentifier("settings-folder-opener")
+    }
+
+    private static let otherApp = "other-app"
+
+    /// Finder is the nil case. Other App… never becomes the value: it asks for an app, then picks it.
+    private var folderOpener: Binding<String> {
+        Binding(get: { model.settings.folderOpenerApp ?? FolderOpener.finderID }, set: { id in
+            guard id == Self.otherApp else { return model.setFolderOpenerApp(id) }
+            // a modal panel run inside the picker's own update would block it mid-change
+            DispatchQueue.main.async { chooseFolderOpener() }
+        })
+    }
+
+    private func chooseFolderOpener() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Choose"
+        panel.message = "Choose the app folders open in"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let id = Bundle(url: url)?.bundleIdentifier else { return NSSound.beep() }
+        model.setFolderOpenerApp(id)
     }
 
     private var sessionInfoPicker: some View {

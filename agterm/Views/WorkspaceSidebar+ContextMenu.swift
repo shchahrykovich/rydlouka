@@ -270,7 +270,9 @@ extension WorkspaceSidebar.Coordinator {
                 menu.addItem(fold)
             }
             if mergedFolder(ofRow: node) != nil {
-                for (title, action) in [("Reveal in Finder", #selector(menuRevealFolder(_:))), ("Remove Folder", #selector(menuRemoveFolder(_:)))] {
+                for (title, action) in [("Reveal in Finder", #selector(menuRevealFolder(_:))),
+                                        ("Open in \(FolderOpener.chosenName)", #selector(menuOpenFolder(_:))),
+                                        ("Remove Folder", #selector(menuRemoveFolder(_:)))] {
                     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
                     item.target = self
                     item.representedObject = node

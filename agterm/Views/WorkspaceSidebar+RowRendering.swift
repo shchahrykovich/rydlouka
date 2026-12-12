@@ -89,6 +89,7 @@ extension WorkspaceSidebar.Coordinator {
         cell.takesClaude = actions.claudeUsage != nil
         // Claude Code runs on this Mac, so a window of another host's sessions shows the button disabled
         cell.claudeButton?.button.isEnabled = !store.isRemoteWindow
+        cell.takesOpen = node.kind == .folder || mergedFolder(ofRow: node) != nil
         cell.notice = nil
         cell.path = nil
         cell.setIconVisible(showsIcon(of: node))
@@ -346,6 +347,8 @@ extension WorkspaceSidebar.Coordinator {
                                         #selector(claudeButtonClicked(_:)))
             claude.button.image = SparkGlyph.image()
             cell.claudeButton = claude
+            cell.openButton = addPlaceButton(InterfaceElement.folderOpen.symbolName!, "Open in Finder", isFolder ? "folder-open" : "workspace-open-folder",
+                                             #selector(openFolderButtonClicked(_:)))
         }
         if isWorkspace {
             cell.folderButton = addPlaceButton(WindowView.folder.symbolName, "Add Folder", "workspace-add-folder", #selector(folderButtonClicked(_:)))

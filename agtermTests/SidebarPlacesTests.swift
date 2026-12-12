@@ -85,7 +85,7 @@ final class SidebarPlacesTests: ChatTestCase {
         let number = try channel()
         buildSidebar()
         let folder = try XCTUnwrap(coordinator.menu(forRow: try row(docs.id)))
-        XCTAssertEqual(folder.items.map(\.title), ["New Session", "Reveal in Finder", "Copy Name", "", "Remove"])
+        XCTAssertEqual(folder.items.map(\.title), ["New Session", "Reveal in Finder", "Open in Finder", "Copy Name", "", "Remove"])
         let channel = try XCTUnwrap(coordinator.menu(forRow: try row(try XCTUnwrap(chats.channel(number)).id)))
         XCTAssertEqual(channel.items.map(\.title), ["Rename", "Copy Name", "", "Delete Channel"])
         let titles = try XCTUnwrap(coordinator.menu(forRow: try row(work))).items.map(\.title)

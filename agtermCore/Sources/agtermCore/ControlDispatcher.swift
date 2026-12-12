@@ -92,7 +92,7 @@ public struct ControlDispatcher {
             return await dispatchUpdateCheck(request)
         case .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust:
             return await dispatchRouterCommand(request)
-        case .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession, .folderTake:
+        case .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession, .folderTake, .folderOpen:
             return await dispatchFolderCommand(request)
         case .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits:
             return await dispatchChatCommand(request)

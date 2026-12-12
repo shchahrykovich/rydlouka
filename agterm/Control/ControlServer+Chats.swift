@@ -63,6 +63,10 @@ extension ControlServer {
                 else { throw ChatStoreError(message: "a session could not be opened in \(folder.name)") }
                 store.setFolderExpanded(folder.id, expanded: true)
                 return ControlResponse(ok: true, result: ControlResult(id: session.id.uuidString))
+            case .open(let name, let app):
+                let (_, folder) = try folder(name, in: scope)
+                let opened = try await FolderOpener.open(folder.path, app: app)
+                return ControlResponse(ok: true, result: ControlResult(id: folder.id.uuidString, text: "opened \(folder.name) in \(opened.name)"))
             case .take(let name, let sessions):
                 let (store, folder) = try folder(name, in: scope)
                 let window = library.windowID(for: store)?.uuidString

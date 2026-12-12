@@ -169,6 +169,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     case flaggedView
     case focusFilter
     case workspaceAddSession
+    case folderOpen
     case workspaceIcons
     case sessionIcons
     case workspaceChevrons
@@ -181,7 +182,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
     /// The surface this element lives on; the title bar for everything not listed as sidebar.
     public var section: Section {
         switch self {
-        case .newWorkspace, .newSession, .flaggedView, .focusFilter, .workspaceAddSession, .workspaceIcons, .sessionIcons,
+        case .newWorkspace, .newSession, .flaggedView, .focusFilter, .workspaceAddSession, .folderOpen, .workspaceIcons, .sessionIcons,
              .workspaceChevrons, .sessionProgress, .sidebarMenu:
             return .sidebar
         default: return .titleBar
@@ -218,6 +219,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .flaggedView: return "Flagged view"
         case .focusFilter: return "Workspace filter"
         case .workspaceAddSession: return "Workspace add-session"
+        case .folderOpen: return "Open folder"
         case .sessionIcons: return "Session icons"
         case .workspaceIcons: return "Workspace icons"
         case .workspaceChevrons: return "Workspace chevrons"
@@ -251,6 +253,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .flaggedView: return "Sidebar footer button that switches between all sessions and the flagged ones"
         case .focusFilter: return "Sidebar footer button that limits the sidebar to the focused workspaces"
         case .workspaceAddSession: return "The terminal and Claude icons on a workspace row on hover, which add a session or a Claude session to it"
+        case .folderOpen: return "The icon on a folder row on hover that opens the folder in Finder, or in the app chosen under it"
         case .workspaceIcons: return "The icon before a workspace's name. Hiding it also hides the focus mark"
         case .sessionIcons: return "The icon before a session's name. Hiding it also hides the split, flag, remote and tint marks"
         case .workspaceChevrons: return "The fold triangle on workspace rows. Hiding it moves every row left"
@@ -288,6 +291,7 @@ public enum InterfaceElement: String, Codable, Sendable, CaseIterable {
         case .flaggedView: return "flag"
         case .focusFilter: return "square.grid.2x2"
         case .workspaceAddSession: return "terminal"
+        case .folderOpen: return "arrow.up.forward.app"
         case .sessionIcons: return "terminal"
         case .workspaceIcons: return "square.grid.2x2"
         case .workspaceChevrons: return "chevron.right"
@@ -557,6 +561,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sidebarDensity: String?
     /// Raw `LinkOpenMode`; nil = browser. Resolved by `effectiveLinkOpenMode`.
     public var linkOpenMode: String?
+    /// folderOpenerApp is the bundle id of the app a folder row's open button uses; nil = Finder.
+    public var folderOpenerApp: String?
     /// terminalInputSource is the keyboard input source id selected while an agterm window has the keyboard;
     /// nil = off.
     /// `InputSourceLock` owns when it is selected and restored.

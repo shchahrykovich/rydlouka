@@ -50,7 +50,7 @@ struct FolderCommands: ParsableCommand {
         abstract: "Folders of a workspace: show what they hold, and give their agents work.",
         discussion: "A folder is an agent: a task opens a session in it and starts Claude Code there. FOLDER is the name "
             + "from the sidebar or an id. The workspace of the calling session comes first, then every open window.",
-        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Take.self, Move.self, Remove.self]
+        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Take.self, Move.self, Open.self, Remove.self]
     )
 
     struct Add: RequestCommand {
@@ -154,6 +154,23 @@ struct FolderCommands: ParsableCommand {
             var args = arguments(options, workspace: workspace)
             args.to = to
             return ControlRequest(cmd: .folderMove, target: folder, args: args)
+        }
+    }
+
+    struct Open: RequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Open a folder in an app of this Mac, the one chosen in Settings by default.",
+            discussion: "folder open app --app Zed\n\nWithout --app the folder opens where the sidebar's open button opens it: "
+                + "Finder, or the app chosen in Settings ▸ Interface.")
+        @Argument(help: "The folder.") var folder: String
+        @Option(name: .long, help: "The app: its name, bundle id, or the path of its .app.") var app: String?
+        @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
+        @OptionGroup var options: ClientOptions
+
+        func makeRequest() throws -> ControlRequest {
+            var args = arguments(options, workspace: workspace)
+            args.app = app
+            return ControlRequest(cmd: .folderOpen, target: folder, args: args)
         }
     }
 

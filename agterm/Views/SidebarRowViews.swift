@@ -72,6 +72,10 @@ class SidebarCellView: NSTableCellView {
     /// The Claude button right before the terminal button, workspace and folder cells only.
     var claudeButton: PlaceButton?
     var takesClaude = false
+    /// The button before the Claude one that opens the row's folder in Finder or the chosen app; a workspace row has it
+    /// only while it stands for its folder.
+    var openButton: PlaceButton?
+    var takesOpen = false
 
     struct PlaceButton {
         let button: NSButton
@@ -137,13 +141,15 @@ class SidebarCellView: NSTableCellView {
     func hideHoverButtons() {
         setAddButtonVisible(false)
         claudeButton?.setVisible(false)
+        openButton?.setVisible(false)
         channelButton?.setVisible(false)
         folderButton?.setVisible(false)
     }
 
     /// Whether `point`, in the window's coordinates, is on one of the row's hover buttons.
     func hoverButtonContains(_ point: NSPoint) -> Bool {
-        [addButton, claudeButton?.button, channelButton?.button, folderButton?.button].compactMap(\.self).contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
+        [addButton, claudeButton?.button, openButton?.button, channelButton?.button, folderButton?.button].compactMap(\.self)
+            .contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
     }
 
     override func layout() {
@@ -186,6 +192,13 @@ class SidebarCellView: NSTableCellView {
         Self.hovered = self
         channelButton?.setVisible(takesChannels)
         folderButton?.setVisible(takesFolders)
+        if takesOpen, let open = openButton, !GhosttyApp.shared.hiddenInterfaceElements.contains(.folderOpen) {
+            // the label names the app chosen now, which Settings can change while the cell stays on screen
+            let label = "Open in \(FolderOpener.chosenName)"
+            open.button.toolTip = label
+            open.button.setAccessibilityLabel(label)
+            open.setVisible(true)
+        }
         // the terminal and Claude buttons are one toggleable Interface element, gated at hover time only: a live
         // Settings flip takes effect on the next hover.
         guard !GhosttyApp.shared.hiddenInterfaceElements.contains(.workspaceAddSession) else { return }
@@ -212,6 +225,7 @@ class SidebarCellView: NSTableCellView {
         addButton?.contentTintColor = color.withAlphaComponent(iconAlpha)
         channelButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
         folderButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
+        openButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
     }
 
     private var textOpacity: CGFloat = 1

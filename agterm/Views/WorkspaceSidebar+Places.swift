@@ -239,6 +239,7 @@ extension WorkspaceSidebar.Coordinator {
         if node.kind == .folder {
             add("New Session", #selector(menuNewFolderSession(_:)))
             add("Reveal in Finder", #selector(menuRevealFolder(_:)))
+            add("Open in \(FolderOpener.chosenName)", #selector(menuOpenFolder(_:)))
             add("Copy Name", #selector(menuCopyName(_:)))
             menu.addItem(.separator())
             add("Remove", #selector(menuRemoveFolder(_:)))
@@ -255,9 +256,40 @@ extension WorkspaceSidebar.Coordinator {
         (sender.representedObject as? SidebarNode).map { addSession(inFolder: $0.id) }
     }
 
+    /// The folder a folder row, or a workspace row that stands for its folder, shows.
+    private func shownFolder(of node: SidebarNode) -> WorkspaceFolder? {
+        mergedFolder(ofRow: node) ?? (node.kind == .folder ? store.folder(withID: node.id)?.folder : nil)
+    }
+
     @objc func menuRevealFolder(_ sender: NSMenuItem) {
-        guard let node = sender.representedObject as? SidebarNode, let folder = mergedFolder(ofRow: node) ?? store.folder(withID: node.id)?.folder else { return }
+        guard let node = sender.representedObject as? SidebarNode, let folder = shownFolder(of: node) else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path, isDirectory: true)])
+    }
+
+    @objc func menuOpenFolder(_ sender: NSMenuItem) {
+        (sender.representedObject as? SidebarNode).flatMap(shownFolder(of:)).map(openFolder)
+    }
+
+    @objc func openFolderButtonClicked(_ sender: NSButton) {
+        pendingRowToggle?.cancel()
+        pendingRowToggle = nil
+        guard let outline = outlineView, case let row = outline.row(for: sender), row >= 0,
+              let node = outline.item(atRow: row) as? SidebarNode, let folder = shownFolder(of: node) else { return }
+        openFolder(folder)
+    }
+
+    /// Opens the folder in Finder or the app chosen in Settings, and says in a sheet why when it cannot.
+    private func openFolder(_ folder: WorkspaceFolder) {
+        let window = outlineView?.window
+        Task { @MainActor in
+            do { try await FolderOpener.open(folder.path) } catch {
+                guard let window else { return NSSound.beep() }
+                let alert = NSAlert()
+                alert.messageText = "“\(folder.name)” could not be opened"
+                alert.informativeText = error.localizedDescription
+                alert.beginSheetModal(for: window, completionHandler: nil)
+            }
+        }
     }
 
     @objc func menuRemoveFolder(_ sender: NSMenuItem) {

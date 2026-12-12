@@ -196,6 +196,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case folderMove = "folder.move"
     case folderSession = "folder.session"
     case folderTake = "folder.take"
+    case folderOpen = "folder.open"
     case chatList = "chat.list"
     case chatNew = "chat.new"
     case chatSend = "chat.send"
@@ -625,6 +626,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var session: String?
     /// job is the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session.
     public var job: String?
+    public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,

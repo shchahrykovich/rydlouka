@@ -267,7 +267,8 @@ renumbering. Do not reintroduce a count anywhere.
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
-- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`, `folder.take`
+- `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`, `folder.take`,
+  `folder.open`
 - `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
   command with no public surface
 - `automation.list`, `automation.get`, `automation.add`, `automation.remove`, `automation.enable`, `automation.run`,
@@ -400,6 +401,9 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   Never call `QLPreviewView.close()`: it aborts the whole app on a view Quick Look has not activated. Quick Look also drew an mp4 as
   an empty view there, which is why media has its own player. It runs outside `DocumentRules`, so a type it could load from the
   network for (`canReachTheNetwork`) keeps its message instead.
+- `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
+  its read-back is the reply's `text`, naming the app that opened it. `ChatClaude.tools` leaves it out: Rydlouka does not open
+  apps on the user's screen.
 - The file list's width (`AppStore.folderListWidth`) is per window and has no control form, and neither has its file menu:
   a script has `open` and the shell.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows

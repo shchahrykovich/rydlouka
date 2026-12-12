@@ -113,6 +113,7 @@ paths:
   Session info picker (`sessionInfoDisplay`, owned by [[sidebar]]), which takes that row alone at an odd count.
   The tab is full at 540x770: the quick terminal's panel size moved to General's Sessions section to make room
   for `backForward`; the tab must still fit without scrolling.
+  The Open folders in picker (`folderOpenerApp`) closes the Sidebar section; the tab still fits with it.
   Notifications holds banner/badge/badge reset/attention/bounce/sound. Agent Status holds colors/shapes, sound,
   status reset, Navigation (attention-includes-active, attention-across-windows, auto-follow), and Reset,
   and must not scroll. Key Mapping holds the keyboard layout and its mode,
@@ -290,7 +291,8 @@ paths:
   bar (`StatusBarItem` owns its items); the last two are listed under Title Bar because the tab has no room for
   another section header;
   sidebar cases are `newWorkspace`, `newSession`, `flaggedView`, `focusFilter`, and row-level
-  `workspaceAddSession`, `workspaceIcons`, `sessionIcons`, `workspaceChevrons` ([[sidebar]] owns its layout),
+  `workspaceAddSession`, `folderOpen` (the open button, [[sidebar]]), `workspaceIcons`, `sessionIcons`,
+  `workspaceChevrons` ([[sidebar]] owns its layout),
   `sessionProgress`, which hides only the row's progress bar ([[control-api]] Progress), and `sidebarMenu`, the
   `WindowView.menuViews` rows above the outline.
   The two icon toggles show the glyph their rows
@@ -358,6 +360,10 @@ paths:
   and drops it in lock mode, which retries from the current source.
   Its `Mode` picker sits under the layout picker and is disabled while the layout is Off.
   Deliberate control exemption, like `newSessionPlacement`: no command sets or reads either.
+- `folderOpenerApp` is the bundle id of the app a folder opens in (`FolderOpener`), nil = Finder. Mirrored to
+  `FolderOpener.chosenID`, which the row button reads at hover. Its picker closes Interface's Sidebar section, since General's Sessions section overflowed with it; Other App… is a
+  picker tag that runs an app panel and never becomes the value. `folder.open --app` overrides it per call and never
+  writes it; no command sets or reads it.
 - `linkOpenMode` is raw `LinkOpenMode`, nil = `browser`, read through `effectiveLinkOpenMode` at each link
   click; nothing renders from it. Its picker sits in the General tab's Mouse section, and
   the tab must not scroll. The control catalog carries it as
