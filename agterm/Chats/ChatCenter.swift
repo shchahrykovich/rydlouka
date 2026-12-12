@@ -239,7 +239,9 @@ final class ChatCenter {
     }
 
     private static func line(_ message: ChatMessage) -> ChatClaude.Line {
-        .init(name: message.author == .app ? ChatClaude.appName : message.name, text: withFiles(message.text, message.files))
+        // only the user's: an agent can attach any file, and Rydlouka, who reads every file, would show it to that agent
+        .init(name: message.author == .app ? ChatClaude.appName : message.name,
+              text: message.author == .user ? withFiles(message.text, message.files) : message.text)
     }
 
     /// An agent reads a sent file at the chat's copy.
