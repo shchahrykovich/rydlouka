@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.1 - 2026-12-12
+
+### Bug Fixes
+
+- an agent can no longer look like you or like the app to Rydlouka. Before, a session named "You", which any program can set through the terminal title, made its messages read as yours
+
 ## v1.7.0 - 2026-12-12
 
 ### New Features
