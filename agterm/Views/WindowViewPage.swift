@@ -1,3 +1,4 @@
+import AppKit
 import agtermCore
 import SwiftUI
 
@@ -46,6 +47,33 @@ extension View {
     /// a spinner or a disabled button would then be dark on dark.
     func terminalColorScheme() -> some View {
         environment(\.colorScheme, GhosttyApp.shared.terminalThemeIsDark ? .dark : .light)
+    }
+
+    /// A sheet of a page inherits the page's colors, so its window takes the terminal theme too; it follows macOS otherwise.
+    func terminalSheetWindow() -> some View {
+        background(TerminalSheetWindow(dark: GhosttyApp.shared.terminalThemeIsDark))
+    }
+}
+
+private struct TerminalSheetWindow: NSViewRepresentable {
+    let dark: Bool
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+
+    func updateNSView(_ view: Probe, context: Context) {
+        view.dark = dark
+        view.apply()
+    }
+
+    final class Probe: NSView {
+        var dark = true
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() { window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua) }
     }
 }
 

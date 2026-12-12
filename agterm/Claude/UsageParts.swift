@@ -179,17 +179,22 @@ struct UsageTabs<Tab: Hashable & RawRepresentable & CaseIterable>: View where Ta
     var page = "usage"
     /// A number beside the name.
     var count: (Tab) -> Int? = { _ in nil }
+    /// Tabs that hold something waiting for the user, marked as the sidebar marks their page.
+    var needsAction: (Tab) -> Bool = { _ in false }
 
     var body: some View {
         HStack(spacing: spacing) {
             ForEach(Tab.allCases, id: \.self) { tab in
                 Button { selection = tab } label: {
                     HStack(spacing: 6) {
-                        Text(tab.rawValue).fontWeight(.medium)
-                        if let count = count(tab) { Text("\(count)").font(.system(size: 11)).monospacedDigit().opacity(0.7) }
+                        HStack(spacing: 6) {
+                            Text(tab.rawValue).fontWeight(.medium)
+                            if let count = count(tab) { Text("\(count)").font(.system(size: 11)).monospacedDigit().opacity(0.7) }
+                        }
+                        .opacity(selection == tab ? 1 : 0.66)
+                        if needsAction(tab) { ActionNeededMark().accessibilityLabel("Action needed") }
                     }
                         .fixedSize()
-                        .opacity(selection == tab ? 1 : 0.66)
                         .frame(height: height)
                         .overlay(alignment: .bottom) { Rectangle().frame(height: 2).opacity(selection == tab ? 1 : 0) }
                         .contentShape(Rectangle())

@@ -64,7 +64,7 @@ struct AutomationsPage: View {
             }
         }
         .font(.system(size: 13))
-        .sheet(item: $place.secret) { AutomationSecretSheet(entry: $0, center: center) }
+        .sheet(item: $place.secret) { AutomationSecretSheet(entry: $0, center: center).terminalSheetWindow() }
     }
 
     @ViewBuilder private func header(now: Date, deeds: AutomationDeeds) -> some View {
@@ -99,6 +99,8 @@ struct AutomationsPage: View {
                 case .secrets: snapshot.secrets.count
                 case .calendar, .runs: nil
                 }
+            } needsAction: { tab in
+                tab == .jobs ? snapshot.jobsNeedUser : tab == .secrets && snapshot.secretsNeedUser
             }
             .padding(.horizontal, 24)
             PageLine()

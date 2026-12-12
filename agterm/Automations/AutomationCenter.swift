@@ -45,8 +45,8 @@ final class AutomationCenter {
     /// A monitor always runs, so it is not counted.
     var runningCount: Int { nodes.count { $0.activeRun?.status == .running && $0.monitor == nil } }
     var needsApproval: Bool { program.needsApproval }
-    /// Something waits for the user.
-    var needsUser: Bool { nodes.contains { $0.waitsForPermission || $0.activeRun?.asks != nil } }
+    /// Something waits for the user, and its tab shows it.
+    var needsUser: Bool { snapshot.map { $0.jobsNeedUser || $0.secretsNeedUser } ?? false }
 
     // MARK: - Following the program
 

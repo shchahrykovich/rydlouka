@@ -7,16 +7,14 @@ struct AutomationsSecrets: View {
     let place: AutomationsPlace
 
     var body: some View {
-        let known = Set(snapshot.secrets.map(\.name))
-        let missing = Dictionary(grouping: snapshot.jobs.flatMap { node in Set(node.job.secretEnv.values).map { (name: $0, job: node.id) } }, by: \.name)
-            .filter { !known.contains($0.key) }.sorted { $0.key < $1.key }
+        let missing = snapshot.missingSecrets
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Values live in the login keychain. Rydlouka never shows a value, and a run's log has <secret NAME> in its place. "
                     + "A job reads a secret only after you allowed it with Touch ID or your password.")
                     .font(.system(size: 12.5)).opacity(0.7).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                ForEach(missing, id: \.key) { name, jobs in
-                    row(name, "It has no value yet.", usedBy: jobs.map(\.job).sorted(), isMissing: true) { place.secret = .init(name: name, isNew: true) }
+                ForEach(missing, id: \.name) { name, jobs in
+                    row(name, "It has no value yet.", usedBy: jobs, isMissing: true) { place.secret = .init(name: name, isNew: true) }
                 }
                 ForEach(snapshot.secrets) { secret in
                     row(secret.name, secret.problem.map { "It cannot be read: \($0)." } ?? secret.description ?? "", usedBy: secret.usedBy, isMissing: secret.problem != nil) {

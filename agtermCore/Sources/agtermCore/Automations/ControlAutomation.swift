@@ -317,6 +317,22 @@ public struct AutomationSnapshot: Codable, Equatable, Sendable {
     }
 }
 
+/// What waits for the user, by the tab that shows it; the sidebar marks Automations while any of them does.
+extension AutomationSnapshot {
+    /// A job waits for the OK to read its secrets, or a run asks a question.
+    public var jobsNeedUser: Bool { jobs.contains { $0.waitsForPermission || $0.activeRun?.asks != nil } }
+
+    /// The secrets that jobs read and that have no value yet, by name.
+    public var missingSecrets: [(name: String, jobs: [String])] {
+        let known = Set(secrets.map(\.name))
+        let wanted = jobs.flatMap { node in Set(node.job.secretEnv.values).map { (name: $0, job: node.id) } }.filter { !known.contains($0.name) }
+        return Dictionary(grouping: wanted, by: \.name).map { ($0.key, $0.value.map(\.job).sorted()) }.sorted { $0.name < $1.name }
+    }
+
+    /// A secret that a job reads has no value, or its value cannot be read.
+    public var secretsNeedUser: Bool { !missingSecrets.isEmpty || secrets.contains { $0.problem != nil && !$0.usedBy.isEmpty } }
+}
+
 /// The places and names that the app, its command line tool and the background program share.
 public enum AutomationPlace {
     /// The variable with the id of the run in everything the run starts.

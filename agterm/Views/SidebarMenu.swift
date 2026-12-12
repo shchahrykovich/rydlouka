@@ -53,7 +53,8 @@ struct SidebarMenu: View {
     private func notice(of view: WindowView) -> String? {
         switch view {
         case .router: router?.notice?.summary
-        case .automations: automations?.needsUser == true ? "Action needed: a job waits for you" : nil
+        case .automations:
+            automations?.snapshot.map { $0.jobsNeedUser ? "Action needed: a job waits for you" : $0.secretsNeedUser ? "Action needed: a secret has no value" : nil } ?? nil
         default: nil
         }
     }
