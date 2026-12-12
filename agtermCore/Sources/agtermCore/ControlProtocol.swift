@@ -226,10 +226,10 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case automationReport = "automation.report"
     case automationSession = "automation.session"
     case automationIcon = "automation.icon"
+    case automationFolder = "automation.folder"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
-    /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an
-    /// ok reply the connection carries page channel frames.
+    /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an ok reply the connection carries page channel frames.
     case sessionOverlayPageServe = "session.overlay.page.serve"
     /// UI-TEST-ONLY: reads the appearance side the last config feed applied. Refused outside an XCUITest
     /// launch, and EXEMPT from the four-point keep-in-sync: no CLI subcommand, absent from the catalog/skill.

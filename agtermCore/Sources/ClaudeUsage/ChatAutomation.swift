@@ -60,6 +60,8 @@ extension ChatPlace {
         - \(cli) automation pause, \(cli) automation resume: all schedules, only when the user asks for exactly that
         - \(cli) automation icon NAME set FILE: the job's logo in Automations, from an SVG or PNG file, found as for a workspace icon; \
         clear in place of set FILE takes it away
+        - \(cli) automation folder NAME 'FOLDER': the folder of the Automations list the job is shown in, a name and not a path; \
+        --none takes it out. Use a folder that exists in automation list when one fits
         NAME says what the job does, in a-z, 0-9 and '-': weekly-deps-check. PATH is the full path of the project's folder. SCHEDULE is local time: \
         '0 9 * * wed', '*/5 * * * *', @daily, '@at 2026-11-05 09:00' or '@in 20m' for once, '@random 4/day gap 3h 09:00-21:00', and @always for a \
         program that is kept running. Put it and the prompt in single quotes.
@@ -90,7 +92,7 @@ extension ChatPlace {
     }
 
     static func automationTools(cli: String) -> [String] {
-        ["list", "get", "runs", "log", "status", "preview", "add", "edit", "enable", "disable", "run", "cancel", "remove", "pause", "resume", "secret list", "icon"]
+        ["list", "get", "runs", "log", "status", "preview", "add", "edit", "enable", "disable", "run", "cancel", "remove", "pause", "resume", "secret list", "icon", "folder"]
             .map { "Bash(\(cli) automation \($0):*)" }
     }
 
@@ -101,7 +103,7 @@ extension ChatPlace {
         let name = found.2.map { " \($0)" } ?? ""
         switch found.1 {
         case "add": return "Adds the automation" + name
-        case "edit", "enable", "disable", "icon": return "Changes the automation" + name
+        case "edit", "enable", "disable", "icon", "folder": return "Changes the automation" + name
         case "remove": return "Removes the automation" + name
         case "run": return "Runs the automation" + name
         case "cancel", "pause", "resume": return "Changes the automations"

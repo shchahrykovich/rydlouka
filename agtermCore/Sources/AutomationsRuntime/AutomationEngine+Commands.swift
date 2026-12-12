@@ -36,6 +36,7 @@ extension AutomationEngine {
         case .report(let id, let report): return try self.report(report, of: id)
         case .session: throw AutomationError("a session opens in the app, which is not running")
         case .icon(let id, let request): return try icon(of: id, request)
+        case .folder(let id, let folder): return try put(id, in: folder)
         }
     }
 
@@ -100,7 +101,7 @@ extension AutomationEngine {
         return try locked {
             let old = slots[job.id]
             guard old == nil || replace else { throw AutomationError("there is an automation \(job.id) already; replace it, or choose another name") }
-            job.icon = old?.job.icon
+            (job.icon, job.folder) = (old?.job.icon, old?.job.folder)
             let keepsTimes = old?.job.schedule == job.schedule
             let next = keepsTimes ? AutomationTimes.again(job, schedule, present: old?.next, runs: runs, now: now) : schedule.next(after: now)
             slots[job.id] = Slot(job: job, schedule: schedule, next: next)
@@ -120,6 +121,19 @@ extension AutomationEngine {
             var reply = AutomationReply(jobs: [node(try slot(job.id))])
             reply.missingSecrets = missing.isEmpty ? nil : missing
             return reply
+        }
+    }
+
+    private func put(_ id: String, in folder: String?) throws -> AutomationReply {
+        try locked {
+            let old = try slot(id)
+            slots[id]?.job.folder = folder
+            do { try saveJobs() } catch {
+                slots[id] = old
+                throw error
+            }
+            changed()
+            return AutomationReply(jobs: [node(try slot(id))])
         }
     }
 

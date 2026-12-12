@@ -98,7 +98,7 @@ public struct ControlDispatcher {
             return await dispatchChatCommand(request)
         case .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel, .automationRuns,
                 .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
-                .automationSecretRemove, .automationMessage, .automationReport, .automationSession, .automationIcon:
+                .automationSecretRemove, .automationMessage, .automationReport, .automationSession, .automationIcon, .automationFolder:
             return await dispatchAutomationCommand(request)
         case .quickType, .quickText:
             return await dispatchQuickCommand(request)

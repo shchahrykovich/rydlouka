@@ -12,7 +12,7 @@ struct AutomationCommandTests {
          .preview("@daily", count: 5), .status, .set(paused: true, maxConcurrent: 3, logBudget: nil), .secrets,
          .setSecret("token", value: "v", description: nil), .removeSecret("token"), .message(run: "a.1", text: "done"),
          .report(run: "a.1", .init(failed: true, note: "why")), .report(run: "a.1", .init(failed: false)), .session(run: "a.1"),
-         .icon("a", RowIconRequest(image: Data(#"<svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8), dark: true)), .icon("a", RowIconRequest(image: nil))]
+         .icon("a", RowIconRequest(image: Data(#"<svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8), dark: true)), .icon("a", RowIconRequest(image: nil)), .folder("a", "Books"), .folder("a", nil)]
     }
 
     @Test func everyCommandSurvivesTheWire() async throws {

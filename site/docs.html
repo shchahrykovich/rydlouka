@@ -2913,6 +2913,7 @@ agtermctl automation edit sync --schedule '*/10 * * * *'
 agtermctl automation run sync
 agtermctl automation icon sync set ~/Pictures/sync.svg</code></pre>
 <p>A job can have its own icon, an SVG or PNG, shown in the list of jobs and beside its name in place of the letters of its kind. Ask for one in a chat, “give @sync the logo of the site”, or set it with <code>automation icon</code>.</p>
+<p>A long list of jobs can be put in folders. A folder here is only a group in the Jobs tab, not the folder the job runs in. Right-click a job and choose <strong>Move to Folder</strong>, or run <code>agtermctl automation folder sync Website</code>; <code>--none</code> takes the job out again. A folder exists while a job is in it. Click the name of a folder to close or open it.</p>
 <p>See <a href="/commands#automation">automation</a> in the command reference for every option.</p>
 <h3 id="automations-schedules">Schedules</h3>
 <p>Times are in the time zone of the Mac. <code>agtermctl automation preview '0 9 * * wed'</code> says in words what a schedule means and when it runs next.</p>
@@ -2930,9 +2931,9 @@ agtermctl automation icon sync set ~/Pictures/sync.svg</code></pre>
 <p><strong>Automations</strong> in the <a href="#sidebar-menu">sidebar menu</a> has four tabs. The number beside it counts the jobs that run now, and an orange mark means that a job waits for you.</p>
 <ul>
 <li><strong>Calendar</strong> shows a day or a week: what ran, what failed and what comes next. A job that runs every 2 hours or more often is a line above the hours. Click a run to see it at the side.</li>
-<li><strong>Jobs</strong> lists the jobs and what each one does. Here you run a job now, stop it, turn it off or remove it.</li>
-<li><strong>Runs</strong> lists every run with its result. Click one to read its log.</li>
-<li><strong>Secrets</strong> holds the keys and tokens of the jobs.</li>
+<li><strong>Jobs</strong> lists the jobs and what each one does. Here you run a job now, stop it, turn it off or remove it. Type in <strong>Filter</strong> to find a job by its name, folder or schedule.</li>
+<li><strong>Runs</strong> lists every run with its result, by day. Click one to read its log. <strong>Failed</strong> shows only the runs that failed.</li>
+<li><strong>Secrets</strong> holds the keys and tokens of the jobs, and which jobs use each one.</li>
 </ul>
 <p><strong>Open Terminal</strong> opens a session for a job. While Claude Code works, you see it work and can write to it. After the run, the session continues the conversation. For a shell command or Codex it is a shell in the job's folder. <strong>Ask in Chat</strong> opens # general with the name of the job already typed.</p>
 <h3 id="automations-attention">When a job needs you</h3>

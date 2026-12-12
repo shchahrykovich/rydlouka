@@ -274,7 +274,7 @@ renumbering. Do not reintroduce a count anywhere.
 - `automation.list`, `automation.get`, `automation.add`, `automation.remove`, `automation.enable`, `automation.run`,
   `automation.cancel`, `automation.runs`, `automation.log`, `automation.preview`, `automation.status`, `automation.set`,
   `automation.secrets`, `automation.secret.set`, `automation.secret.remove`, `automation.message`, `automation.report`,
-  `automation.session`, `automation.icon`
+  `automation.session`, `automation.icon`, `automation.folder`
 - Allowing a call Rydlouka was refused and letting a job read its secrets have no command on purpose: an agent with
   the CLI could then grant itself what only the user may.
 - `icon.get`: the image bytes behind a tree `icon` name, which a viewer of a server window fetches

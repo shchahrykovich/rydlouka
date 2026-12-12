@@ -2,86 +2,135 @@ import agtermCore
 import AppKit
 import SwiftUI
 
-/// The runs of all jobs, newest first.
+/// The runs of all jobs by day, newest first. A click shows a run's log.
 struct AutomationsRuns: View {
     let snapshot: AutomationSnapshot
-    let place: AutomationsPlace
+    @Bindable var place: AutomationsPlace
     let deeds: AutomationDeeds
     let now: Date
 
+    private struct Section: Identifiable {
+        let title: String
+        var lines: [AutomationRunLine]
+        var id: String { title }
+    }
+
     var body: some View {
-        let lines = AutomationRunLine.lines(snapshot.runs)
-        VStack(spacing: 0) {
-            columns {
-                Color.clear.frame(height: 1)
-            } job: { Text("JOB") } when: { Text("STARTED") } took: { Text("TOOK") } trigger: { Text("TRIGGER") } result: { Text("RESULT") } buttons: { Color.clear.frame(height: 1) }
-                .font(.system(size: 11, weight: .semibold))
-                .opacity(0.6)
-                .frame(height: 28)
-            PageLine()
+        let runs = snapshot.runs.filter { run in
+            (!place.onlyFailed || run.hasFailed) && PageSearchField.matches(place.runQuery, in: [run.job, AutomationText.result(run)])
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                PageSearchField(prompt: "Filter", query: $place.runQuery, label: "Filter the runs", identifier: "automations-runs-filter")
+                Picker("Show", selection: $place.onlyFailed) {
+                    Text("All").tag(false)
+                    Text("Failed").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("automations-runs-failed")
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(lines) { line in
-                        row(line)
-                        if case .day(_, _, let all, _) = line, place.openDays.contains(line.id) {
-                            ForEach(all.filter { !$0.hasFailed }) { row(.run($0)).opacity(0.85) }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(sections(runs)) { section in
+                        Text(section.title).font(.system(size: 12.5, weight: .semibold)).opacity(0.65).accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 16)
+                            .padding(.bottom, 4)
+                        ForEach(section.lines) { line in
+                            row(line)
+                            if case .day(_, _, let all, _) = line, place.openDays.contains(line.id) {
+                                ForEach(all.filter { !$0.hasFailed }) { row(.run($0)).padding(.leading, 56) }
+                            }
                         }
                     }
+                    if runs.isEmpty { Text(snapshot.runs.isEmpty ? "No runs yet." : "No runs match.").opacity(0.65).padding(12) }
                 }
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("automations-runs")
     }
 
-    private func row(_ line: AutomationRunLine) -> some View {
-        let shown = AutomationShownLine(line, now: now)
-        let job = switch line {
-        case .run(let run): run.job
-        case .day(let job, _, _, _): job
-        }
-        return VStack(spacing: 0) {
-            columns {
-                AutomationDot(tone: shown.tone)
-            } job: {
-                Text(job).fontWeight(.medium)
-            } when: {
-                Text(shown.when).monospacedDigit().opacity(0.85)
-            } took: {
-                Text(shown.took).monospacedDigit().opacity(0.65)
-            } trigger: {
-                Text(shown.trigger).opacity(0.65)
-            } result: {
-                Text(shown.result + (shown.note.map { ": \($0)" } ?? "")).toned(shown.tone)
-            } buttons: {
-                HStack(spacing: 6) {
-                    AutomationLineButtons(line: line, place: place, deeds: deeds)
-                    if deeds.center.node(job) != nil { Button("Ask") { deeds.ask(job) }.buttonStyle(AutomationButtonStyle()) }
-                }
+    /// What runs now, then a part for each day.
+    private func sections(_ runs: [AutomationRun]) -> [Section] {
+        var sections = [Section(title: "Now", lines: runs.filter { !$0.status.isFinished }.map { .run($0) })]
+        for line in AutomationRunLine.lines(runs.filter(\.status.isFinished)) {
+            let date = switch line {
+            case .run(let run): run.at
+            case .day(_, let day, _, _): day
             }
-            .font(.system(size: 12.5))
-            .frame(height: 39)
-            PageLine().opacity(0.6)
+            let title = AutomationText.day(date, now: now)
+            if sections.last?.title == title { sections[sections.count - 1].lines.append(line) } else { sections.append(Section(title: title, lines: [line])) }
         }
-        .accessibilityElement(children: .contain)
+        return sections.filter { !$0.lines.isEmpty }
     }
 
-    // swiftlint:disable:next function_parameter_count
-    private func columns(@ViewBuilder dot: () -> some View, @ViewBuilder job: () -> some View, @ViewBuilder when: () -> some View,
-                         @ViewBuilder took: () -> some View, @ViewBuilder trigger: () -> some View, @ViewBuilder result: () -> some View,
-                         @ViewBuilder buttons: () -> some View) -> some View {
-        HStack(spacing: 0) {
-            dot().frame(width: 20, alignment: .leading)
-            job().frame(width: 184, alignment: .leading)
-            when().frame(width: 140, alignment: .leading)
-            took().frame(width: 92, alignment: .leading)
-            trigger().frame(width: 84, alignment: .leading)
-            result().frame(maxWidth: .infinity, alignment: .leading)
-            buttons().frame(width: 190, alignment: .trailing)
+    private func row(_ line: AutomationRunLine) -> some View {
+        let shown = AutomationShownLine(line, now: now)
+        let (job, run): (String, AutomationRun?) = switch line {
+        case .run(let run): (run.job, run)
+        case .day(let job, _, _, _): (job, nil)
         }
-        .lineLimit(1)
+        return Button {
+            if let run { place.log = run } else if place.openDays.contains(line.id) { place.openDays.remove(line.id) } else { place.openDays.insert(line.id) }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(run.map { AutomationText.clock($0.at) } ?? "").monospacedDigit().opacity(0.65).frame(width: 40, alignment: .leading)
+                AutomationDot(tone: shown.tone).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 7) {
+                        Text(job).fontWeight(.semibold)
+                        Text(shown.result).toned(run == nil ? .plain : shown.tone)
+                        if let run, run.trigger != .schedule { Text(shown.trigger).opacity(0.65) }
+                        if run == nil { Image(systemName: place.openDays.contains(line.id) ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .semibold)).opacity(0.5) }
+                    }
+                    .lineLimit(1)
+                    if let note = shown.note { Text(note).font(.system(size: 12)).opacity(0.65).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(shown.took).font(.system(size: 12)).monospacedDigit().opacity(0.65)
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AutomationRowStyle())
+        .contextMenu {
+            if let run {
+                Button("Show Log") { place.log = run }
+                if deeds.center.node(job) != nil {
+                    Button("Open Terminal") { deeds.openTerminal(run.id) }
+                    Button("Ask in Chat") { deeds.ask(job) }
+                }
+            }
+        }
+        .accessibilityHint(run == nil ? "Lists the runs one by one" : "Shows the log")
+    }
+}
+
+/// A row that is a button: it darkens while pressed and on hover.
+struct AutomationRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { AutomationRow(configuration: configuration) }
+
+    private struct AutomationRow: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background { RoundedRectangle(cornerRadius: 8).opacity(configuration.isPressed ? 0.12 : isHovered ? 0.06 : 0) }
+                .onHover { isHovered = $0 }
+        }
     }
 }
 

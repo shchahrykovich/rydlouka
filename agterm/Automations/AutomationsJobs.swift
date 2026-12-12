@@ -1,35 +1,91 @@
 import agtermCore
 import SwiftUI
 
-/// The jobs, and everything about the chosen one.
+/// The jobs in their folders, and everything about the chosen one.
 struct AutomationsJobs: View {
     let snapshot: AutomationSnapshot
-    let place: AutomationsPlace
+    @Bindable var place: AutomationsPlace
     let deeds: AutomationDeeds
     let now: Date
 
     var body: some View {
         let chosen = snapshot.jobs.first { $0.id == place.job } ?? snapshot.jobs.first
+        let folders = AutomationFolders.names(snapshot.jobs)
+        let shown = snapshot.jobs.filter { node in
+            PageSearchField.matches(place.jobQuery, in: [node.id, node.job.folder ?? "", node.words, node.job.note])
+        }
         HStack(spacing: 0) {
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(snapshot.jobs) { node in row(node, isChosen: node.id == chosen?.id) }
+            VStack(alignment: .leading, spacing: 0) {
+                PageSearchField(prompt: "Filter", query: $place.jobQuery, label: "Filter the jobs", identifier: "automations-jobs-filter")
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(AutomationFolders.groups(shown)) { group in
+                            folder(group, hasFolders: !folders.isEmpty, chosen: chosen?.id, folders: folders)
+                        }
+                        if shown.isEmpty { Text("No jobs match.").opacity(0.65).padding(12) }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 10)
             }
             .frame(width: 316)
             .accessibilityIdentifier("automations-jobs")
             Rectangle().opacity(0.1).frame(width: 1)
             if let chosen {
-                AutomationJobDetails(node: chosen, snapshot: snapshot, place: place, deeds: deeds, now: now).id(chosen.id)
+                AutomationJobDetails(node: chosen, snapshot: snapshot, place: place, deeds: deeds, now: now, folders: folders).id(chosen.id)
             } else {
                 Text("No jobs").opacity(0.5).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
 
-    private func row(_ node: AutomationNode, isChosen: Bool) -> some View {
+    @ViewBuilder
+    private func folder(_ group: AutomationFolderGroup, hasFolders: Bool, chosen: String?, folders: [String]) -> some View {
+        let isOpen = group.name.map { !place.closedFolders.contains($0) || !place.jobQuery.isEmpty } ?? true
+        if let name = group.name {
+            Button {
+                if place.closedFolders.contains(name) { place.closedFolders.remove(name) } else { place.closedFolders.insert(name) }
+            } label: {
+                folderHeader(name, group.jobs, isOpen: isOpen)
+            }
+            .buttonStyle(.plain)
+            .disabled(!place.jobQuery.isEmpty)
+            .accessibilityValue(isOpen ? "Open" : "Closed")
+            .accessibilityIdentifier("automations-folder-\(name)")
+        } else if hasFolders {
+            Rectangle().opacity(0.08).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+        }
+        if isOpen {
+            ForEach(group.jobs) { node in
+                row(node, isChosen: node.id == chosen, folders: folders).padding(.leading, group.name == nil ? 0 : 12)
+            }
+        }
+    }
+
+    /// A closed folder still shows what runs or waits in it.
+    private func folderHeader(_ name: String, _ jobs: [AutomationNode], isOpen: Bool) -> some View {
+        let running = jobs.count(where: { $0.activeRun != nil && $0.monitor == nil })
+        return HStack(spacing: 7) {
+            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).opacity(0.6).rotationEffect(.degrees(isOpen ? 90 : 0))
+            Image(systemName: "folder").font(.system(size: 12)).opacity(0.7)
+            Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            if !isOpen {
+                if running > 0 { Text("\(running) running").font(.system(size: 11.5)).foregroundStyle(AutomationColor.running) }
+                if jobs.contains(where: { $0.waitsForPermission || $0.activeRun?.asks != nil }) { ActionNeededMark() }
+            }
+            Text("\(jobs.count)").font(.system(size: 11.5)).monospacedDigit().opacity(0.6)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .contentShape(Rectangle())
+    }
+
+    private func row(_ node: AutomationNode, isChosen: Bool, folders: [String]) -> some View {
         let (line, time) = (AutomationText.summary(node, now: now), AutomationText.time(node, now: now))
         return Button { place.job = node.id } label: {
             HStack(spacing: 10) {
@@ -58,13 +114,54 @@ struct AutomationsJobs: View {
         }
         .buttonStyle(.plain)
         .opacity(node.job.enabled ? 1 : 0.6)
+        .contextMenu { AutomationJobMenu(node: node, folders: folders, place: place, deeds: deeds) }
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("automations-job-\(node.id)")
     }
 }
 
+/// What a job's context menu does: the buttons of its page, and its folder.
+struct AutomationJobMenu: View {
+    let node: AutomationNode
+    let folders: [String]
+    let place: AutomationsPlace
+    let deeds: AutomationDeeds
+
+    var body: some View {
+        if let run = node.activeRun {
+            Button("Stop") { deeds.perform(.cancel(run.id, force: false)) }
+        } else {
+            Button("Run Now") { deeds.perform(.run(node.id, early: false)) }
+        }
+        Button("Open Terminal") { deeds.openTerminal(node.id) }
+        Button("Ask in Chat") { deeds.ask(node.id) }
+        Divider()
+        AutomationFolderMenu(node: node, folders: folders, place: place, deeds: deeds)
+    }
+}
+
+/// Move to Folder: the folders there are, none, or a new one.
+struct AutomationFolderMenu: View {
+    let node: AutomationNode
+    let folders: [String]
+    let place: AutomationsPlace
+    let deeds: AutomationDeeds
+    var title = "Move to Folder"
+
+    var body: some View {
+        Menu(title) {
+            ForEach(folders, id: \.self) { name in
+                Button(name) { deeds.perform(.folder(node.id, name)) }.disabled(name == node.job.folder)
+            }
+            if !folders.isEmpty { Divider() }
+            Button("No Folder") { deeds.perform(.folder(node.id, nil)) }.disabled(node.job.folder == nil)
+            Button("New Folder…") { place.newFolderJob = node.id }
+        }
+    }
+}
+
 /// A job's own icon (`automation icon`), else the letters of its kind.
-private struct AutomationJobGlyph: View {
+struct AutomationJobGlyph: View {
     let job: AutomationJob
 
     static func image(of job: AutomationJob) -> NSImage? {
@@ -76,229 +173,6 @@ private struct AutomationJobGlyph: View {
             Image(nsImage: icon)
         } else {
             Text(job.kind.glyph).font(.system(size: 11, weight: .bold, design: .monospaced))
-        }
-    }
-}
-
-private struct AutomationJobDetails: View {
-    let node: AutomationNode
-    let snapshot: AutomationSnapshot
-    let place: AutomationsPlace
-    let deeds: AutomationDeeds
-    let now: Date
-    /// The job whose whole prompt is shown; another job opens folded.
-    @State private var openWork: String?
-    @State private var shownHeight: CGFloat = 0
-    @State private var wholeHeight: CGFloat = 0
-
-    private var job: AutomationJob { node.job }
-    private static let foldedLines = 12
-
-    var body: some View {
-        let runs = snapshot.runs.filter { $0.job == node.id }
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            PageLine()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    waits
-                    when
-                    work
-                    recent(runs)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("automations-details")
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    if let icon = AutomationJobGlyph.image(of: job) { Image(nsImage: icon).accessibilityHidden(true) }
-                    Text(node.id).font(.system(size: 15, weight: .bold)).textSelection(.enabled).accessibilityAddTraits(.isHeader)
-                    AutomationChip(AutomationText.kind(job))
-                }
-                Text((job.dir as NSString).abbreviatingWithTildeInPath).font(.system(size: 11.5, design: .monospaced)).opacity(0.65).truncationMode(.middle)
-            }
-            .lineLimit(1)
-            Spacer(minLength: 4)
-            Button("Ask in Chat") { deeds.ask(node.id) }.buttonStyle(AutomationButtonStyle()).accessibilityIdentifier("automations-ask")
-            Button("Open Terminal") { deeds.openTerminal(node.id) }.buttonStyle(AutomationButtonStyle()).toolTip(deeds.terminalTip(node.id))
-                .accessibilityIdentifier("automations-terminal")
-            if let run = node.activeRun {
-                Button("Stop") { deeds.perform(.cancel(run.id, force: false)) }.buttonStyle(AutomationButtonStyle())
-            } else {
-                Button { deeds.perform(.run(node.id, early: false)) } label: { Label("Run Now", systemImage: "play.fill") }
-                    .buttonStyle(AutomationButtonStyle(kind: .primary))
-                    .accessibilityIdentifier("automations-run")
-            }
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 16)
-        .frame(height: 56)
-    }
-
-    // MARK: - What waits for the user
-
-    @ViewBuilder private var waits: some View {
-        let names = Set(job.secretEnv.values).sorted()
-        let missing = names.filter { name in !snapshot.secrets.contains { $0.name == name } }
-        ForEach(missing, id: \.self) { name in
-            box("This job needs a value for the secret \(name).", "key") {
-                Button("Set Value…") { place.secret = .init(name: name, isNew: true) }.buttonStyle(AutomationButtonStyle(kind: .attention))
-            }
-        }
-        if node.waitsForPermission, missing.isEmpty {
-            box("This job wants to read \(names.count == 1 ? "the secret" : "the secrets") \(names.joined(separator: ", ")). It can do anything with "
-                + "\(names.count == 1 ? "it" : "them"), so first read below what it runs.", "key") {
-                Button("Allow…") { deeds.allow(job) }.buttonStyle(AutomationButtonStyle(kind: .attention)).accessibilityIdentifier("automations-allow")
-            }
-        }
-        if let run = node.activeRun, let asks = run.asks {
-            box("It waits for your permission: \(asks)", "hand.raised") {
-                Button("Open Terminal") { deeds.openTerminal(run.id) }.buttonStyle(AutomationButtonStyle(kind: .attention))
-            }
-        }
-    }
-
-    private func box(_ text: String, _ symbol: String, @ViewBuilder button: () -> some View) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(RouterColor.attention).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            button()
-        }
-        .attentionBox()
-        .frame(maxWidth: 640)
-    }
-
-    // MARK: - The job
-
-    private var when: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            AutomationHeading("When")
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(job.schedule).font(.system(size: 12, design: .monospaced))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background { RoundedRectangle(cornerRadius: 4).opacity(0.08) }
-                    .textSelection(.enabled)
-                Text(AutomationText.capitalized(node.words))
-            }
-            Text(next).font(.system(size: 12)).opacity(0.65)
-            if let message = node.monitor?.message { Text("Stopped: \(message).").font(.system(size: 12)).foregroundStyle(AutomationColor.failed) }
-        }
-    }
-
-    private var next: String {
-        guard job.enabled else { return "It is off: it starts only when you run it." }
-        guard let schedule = try? AutomationSchedule(job.schedule) else { return "" }
-        if schedule.isAlways { return AutomationText.capitalized((job.restart ?? AutomationRestart()).words) + "." }
-        if snapshot.status.paused { return "All schedules are paused." }
-        guard let first = node.next else { return "No next time yet." }
-        func text(_ date: Date) -> String { AutomationText.when(date, now: now) }
-        if schedule.isRandom { return "Next: \(text(first)), chosen when the last run ended." }
-        if schedule.isOnce { return "The job is removed after this run. Its log stays." }
-        var times = [first]
-        while times.count < 3, let last = times.last, let more = schedule.next(after: last) { times.append(more) }
-        return "Next: " + times.map(text).joined(separator: ", ")
-    }
-
-    private var work: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            AutomationHeading("What runs")
-            let isOpen = openWork == node.id
-            VStack(alignment: .leading, spacing: 6) {
-                workText.lineLimit(isOpen ? nil : Self.foldedLines)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
-                    // the whole text, measured at the same width, tells whether the folded one hides lines
-                    .background(alignment: .topLeading) {
-                        workText.lineLimit(nil).hidden().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
-                    }
-                if isOpen || wholeHeight > shownHeight + 1 {
-                    Button(isOpen ? "Show less" : "Show more") { openWork = isOpen ? nil : node.id }
-                        .buttonStyle(.link)
-                        .font(.system(size: 12))
-                        .accessibilityIdentifier("automations-work-more")
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { RoundedRectangle(cornerRadius: 6).opacity(0.06) }
-            .accessibilityIdentifier("automations-work")
-            ForEach(facts, id: \.self) { Text($0).font(.system(size: 12)).opacity(0.75).textSelection(.enabled) }
-        }
-    }
-
-    private var workText: some View {
-        Text(job.command ?? job.prompt ?? "").font(.system(size: 12, design: .monospaced)).lineSpacing(3).textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Everything that the permission to read secrets covers must be on the page.
-    private var facts: [String] {
-        func list(_ values: [String: String], _ sign: String) -> String { values.sorted { $0.key < $1.key }.map { "\($0.key)\(sign)\($0.value)" }.joined(separator: ", ") }
-        var facts: [String] = []
-        if job.kind != .shell {
-            facts.append([job.kind == .claude ? "Permissions: \(job.permissionMode ?? "default")" : nil, "Model: \(job.model ?? "default")"]
-                .compactMap { $0 }.joined(separator: " · "))
-        }
-        if !job.args.isEmpty { facts.append("Arguments: " + job.args.joined(separator: " ")) }
-        if !job.env.isEmpty { facts.append("Variables: " + list(job.env, "=")) }
-        if !job.secretEnv.isEmpty { facts.append("Secrets: " + list(job.secretEnv, " ← ") + (node.waitsForPermission ? " (waits for your OK)" : " (allowed)")) }
-        if node.monitor == nil {
-            facts.append("Time limit: \(AutomationText.duration(Double(job.timeout))) · Missed runs: \(job.catchUp ? "caught up once" : "skipped")")
-        }
-        if !job.note.isEmpty { facts.append(job.note) }
-        return facts
-    }
-
-    private func recent(_ runs: [AutomationRun]) -> some View {
-        let lines = AutomationRunLine.lines(runs)
-        return VStack(alignment: .leading, spacing: 0) {
-            AutomationHeading("Recent runs").padding(.bottom, 4)
-            if lines.isEmpty { Text("No runs yet.").font(.system(size: 12)).opacity(0.65) }
-            ForEach(lines.prefix(20)) { line in
-                entry(line)
-                if case .day(_, _, let all, _) = line, place.openDays.contains(line.id) {
-                    ForEach(all.filter { !$0.hasFailed }) { entry(.run($0)).padding(.leading, 18) }
-                }
-            }
-            if lines.count > 20 {
-                Button("Show All Runs") { place.tab = .runs }.buttonStyle(AutomationButtonStyle()).padding(.top, 10)
-            }
-        }
-        .frame(maxWidth: 640, alignment: .leading)
-    }
-
-    private func entry(_ line: AutomationRunLine) -> some View {
-        let shown = AutomationShownLine(line, now: now)
-        return VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                AutomationDot(tone: shown.tone).padding(.top, 5)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Text(shown.when)
-                        Text(shown.result).toned(shown.tone)
-                        Text(shown.took).opacity(0.65)
-                    }
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    if let note = shown.note { Text(note).opacity(0.8).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                AutomationLineButtons(line: line, place: place, deeds: deeds)
-            }
-            .font(.system(size: 12.5))
-            .padding(.vertical, 8)
-            PageLine().opacity(0.6)
         }
     }
 }

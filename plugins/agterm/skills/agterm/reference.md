@@ -2629,6 +2629,9 @@ then too. A run that the Mac slept through is made up once. A job that is still 
   else a shell in the job's folder. Prints the id of the session. Needs the app.
 - `agtermctl automation icon NAME set FILE [--theme light|dark]` / `icon NAME clear` - the job's own SVG or PNG in Automations, Jobs, in place
   of the letters of its kind; `automation add --icon FILE` sets it with the job. It stays when the job is changed or replaced.
+- `agtermctl automation folder NAME FOLDER` / `folder NAME --none` - the folder of the Jobs list the job is shown in, a group name and
+  not a path (at most 64 characters, one line); `automation add --folder FOLDER` sets it with the job. It stays when the job is replaced.
+  `automation list` shows it as `[FOLDER]`; read back `job.folder`.
 - `agtermctl automation preview SCHEDULE [--count N]` - the schedule in words and its next times.
 - `agtermctl automation status` / `pause` / `resume` / `set [--max-concurrent N] [--log-budget MB]` - 2 jobs at once and 1024 MB of logs
   by default.

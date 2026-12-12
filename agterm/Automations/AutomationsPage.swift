@@ -27,6 +27,13 @@ final class AutomationsPlace {
     /// The chosen block, by the id of its mark.
     var mark: String?
     var job: String?
+    var jobQuery = ""
+    /// The folders of the list of jobs that show only their name.
+    var closedFolders: Set<String> = []
+    /// The job that goes into a folder the user is naming.
+    var newFolderJob: String?
+    var runQuery = ""
+    var onlyFailed = false
     /// The days whose runs are listed one by one.
     var openDays: Set<String> = []
     /// The run whose log is shown, over the tabs.
@@ -47,6 +54,7 @@ struct AutomationsPage: View {
     @Bindable var place: AutomationsPlace
     let store: AppStore
     let actions: AppActions
+    @State private var newFolder = ""
 
     var body: some View {
         let deeds = AutomationDeeds(center: center, place: place, store: store, actions: actions)
@@ -65,6 +73,16 @@ struct AutomationsPage: View {
         }
         .font(.system(size: 13))
         .sheet(item: $place.secret) { AutomationSecretSheet(entry: $0, center: center).terminalSheetWindow() }
+        .alert("New Folder", isPresented: Binding { place.newFolderJob != nil } set: { if !$0 { place.newFolderJob = nil } }) {
+            TextField("Name", text: $newFolder)
+            Button("Move") {
+                if let job = place.newFolderJob, let name = try? AutomationJob.checked(folder: newFolder) { deeds.perform(.folder(job, name)) }
+                newFolder = ""
+            }
+            Button("Cancel", role: .cancel) { newFolder = "" }
+        } message: {
+            Text("A folder of this list; \(place.newFolderJob ?? "the job") moves into it.")
+        }
     }
 
     @ViewBuilder private func header(now: Date, deeds: AutomationDeeds) -> some View {
@@ -289,13 +307,13 @@ struct AutomationButtonStyle: ButtonStyle {
     }
 }
 
-/// `WHEN`, `RECENT RUNS`.
+/// `Recent runs`: the heading of a part of a tab.
 struct AutomationHeading: View {
     let text: String
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 11, weight: .semibold)).kerning(0.4).opacity(0.6).accessibilityAddTraits(.isHeader)
+        Text(text).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
     }
 }
 

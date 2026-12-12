@@ -17,6 +17,8 @@ public struct AutomationArgs: Codable, Equatable, Sendable {
     public var description: String?
     public var text: String?
     public var failed: Bool?
+    /// Of `automation.folder`; nil takes the job out of its folder.
+    public var folder: String?
 
     public init() {}
 }
@@ -164,11 +166,13 @@ public enum AutomationCommand: Equatable, Sendable {
     case session(run: String)
     /// A job's image in the Automations view; it has no marked state.
     case icon(String, RowIconRequest)
+    /// The folder of the Automations list a job is shown in; nil for none.
+    case folder(String, String?)
 
     public static let all: [Command] = [.automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun,
                                         .automationCancel, .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet,
                                         .automationSecrets, .automationSecretSet, .automationSecretRemove, .automationMessage, .automationReport,
-                                        .automationSession, .automationIcon]
+                                        .automationSession, .automationIcon, .automationFolder]
     public static let defaultRuns = 50
     public static let maxRuns = 5000
     public static let defaultLog = 64 * 1024
@@ -222,6 +226,7 @@ public enum AutomationCommand: Equatable, Sendable {
             }
             guard icon.marked != true else { throw AutomationError("a job's icon has no marked state") }
             self = .icon(try target("a job"), icon)
+        case .automationFolder: self = .folder(try target("a job"), try AutomationJob.checked(folder: args.folder))
         case .automationReport:
             guard let hasFailed = args.failed else { throw AutomationError("\(name) requires success or error") }
             self = .report(run: try target("a run"), .init(failed: hasFailed, note: try AutomationMessage.checked(note: args.text ?? "")))
@@ -256,6 +261,7 @@ public enum AutomationCommand: Equatable, Sendable {
         case .report(let run, let report):
             (command, target, args.failed, args.text) = (.automationReport, run, report.failed, report.note.isEmpty ? nil : report.note)
         case .icon(let job, _): (command, target) = (.automationIcon, job)
+        case .folder(let job, let folder): (command, target, args.folder) = (.automationFolder, job, folder)
         }
         var all: ControlArgs?
         if args != AutomationArgs() {

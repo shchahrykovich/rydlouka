@@ -141,7 +141,7 @@ struct AutomationCommands: ParsableCommand {
         discussion: "A job has a name, such as weekly-deps-check; in the common chat the user asks it as @weekly-deps-check. Jobs run on "
             + "this Mac, also while the app is closed, and a run that the Mac slept through is caught up once.",
         subcommands: [List.self, Get.self, Add.self, Edit.self, Remove.self, Enable.self, Disable.self, Run.self, Cancel.self, Runs.self, Log.self,
-                      Session.self, Preview.self, Status.self, Pause.self, Resume.self, Set.self, Secret.self, Message.self, Report.self, Icon.self]
+                      Session.self, Preview.self, Status.self, Pause.self, Resume.self, Set.self, Secret.self, Message.self, Report.self, Icon.self, Folder.self]
     )
 
     struct List: AutomationRequestCommand {
@@ -177,6 +177,7 @@ struct AutomationCommands: ParsableCommand {
         @Flag(name: .long, help: "Change the job that has the name already.") var replace = false
         @Flag(name: .long, help: "Save it without starting its schedule.") var disabled = false
         @Option(name: .long, help: "An SVG or PNG for the job in the Automations view, as automation icon sets it.") var icon: String?
+        @Option(name: .long, help: "The folder of the Automations list to show it in, as automation folder sets it.") var folder: String?
         @OptionGroup var job: JobOptions
         @OptionGroup var options: BasicOptions
 
@@ -190,11 +191,18 @@ struct AutomationCommands: ParsableCommand {
 
         func run() throws {
             let image = try icon.map { try IconRequestOptions.image($0) }
+            let folder = try self.folder.map { try Folder.checked($0) }
             let job = try build()
-            let reply = try send(.add(job, replace: replace))
-            guard let image, reply.response.ok else { return try show(reply) }
-            let iconReply = try send(.icon(job.id, RowIconRequest(image: image)))
-            try show(iconReply.response.ok ? reply : iconReply)
+            var reply = try send(.add(job, replace: replace))
+            if let image, reply.response.ok {
+                let iconReply = try send(.icon(job.id, RowIconRequest(image: image)))
+                if !iconReply.response.ok { reply = iconReply }
+            }
+            if let folder, reply.response.ok {
+                let folderReply = try send(.folder(job.id, folder))
+                if !folderReply.response.ok { reply = folderReply }
+            }
+            try show(reply)
         }
 
         func build(directory: String = FileManager.default.currentDirectoryPath) throws -> AutomationJob {
@@ -259,6 +267,36 @@ struct AutomationCommands: ParsableCommand {
             case .success(let request): return .icon(job, request)
             case .failure(let rejection): throw ValidationError(rejection.message)
             }
+        }
+    }
+
+    struct Folder: AutomationRequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Show a job in a folder of the Automations list, or take it out.",
+            discussion: """
+            automation folder apple-books-charts Books
+            automation folder apple-books-charts --none
+
+            A folder is a name in the list, not the folder the job runs in. It exists while a job is in it, \
+            and it stays when the job is changed or replaced.
+            """)
+        @Argument(help: "The name of the job.") var job: String
+        @Argument(help: "The name of the folder.") var folder: String?
+        @Flag(name: .long, help: "Take the job out of its folder.") var none = false
+        @OptionGroup var options: BasicOptions
+
+        func validate() throws {
+            guard (folder == nil) == none else { throw ValidationError("give a folder name or --none") }
+        }
+
+        func command() throws -> AutomationCommand { .folder(job, try folder.map(Self.checked)) }
+        func text(_ reply: AutomationReply) -> String { AutomationFormatter.list(reply) }
+
+        static func checked(_ name: String) throws -> String {
+            do {
+                guard let name = try AutomationJob.checked(folder: name) else { throw ValidationError("the folder name is empty") }
+                return name
+            } catch let error as AutomationError { throw ValidationError(error.message) }
         }
     }
 
@@ -453,7 +491,9 @@ func currentRun(_ given: String?, environment: [String: String] = ProcessInfo.pr
 enum AutomationFormatter {
     static func list(_ reply: AutomationReply, now: Date = Date(), in zone: TimeZone = .current) -> String {
         let jobs = (reply.jobs ?? []).map { node in
-            [node.id, node.words, AutomationText.next(node, now: now, in: zone), AutomationText.last(node, now: now, in: zone)].compactMap { $0 }.joined(separator: "  ")
+            let folder = node.job.folder.map { "[\($0)]" }
+            return [node.id, folder, node.words, AutomationText.next(node, now: now, in: zone), AutomationText.last(node, now: now, in: zone)]
+                .compactMap { $0 }.joined(separator: "  ")
         }
         return (jobs.isEmpty ? ["no automations"] : jobs + (reply.status?.paused == true ? ["(paused)"] : [])).joined(separator: "\n")
     }

@@ -27,7 +27,7 @@ extension AutomationText {
         }
         let rows: [(String, String?)] = [
             ("name", job.id), ("schedule", "\(job.schedule)  (\(node.words))"), ("state", next(node, now: now, in: zone)), ("last", last(node, now: now, in: zone)),
-            ("runs", job.kind == .shell ? job.command : "\(job.kind.rawValue): \(job.prompt ?? "")"), ("folder", job.dir), ("model", job.model),
+            ("runs", job.kind == .shell ? job.command : "\(job.kind.rawValue): \(job.prompt ?? "")"), ("folder", job.dir), ("list folder", job.folder), ("model", job.model),
             ("permissions", job.permissionMode), ("arguments", job.args.isEmpty ? nil : job.args.joined(separator: " ")),
             ("variables", pairs(job.env)), ("secrets", pairs(job.secretEnv)), ("time limit", node.monitor == nil ? duration(Double(job.timeout)) : nil),
             ("stopped", node.monitor?.message), ("note", job.note.isEmpty ? nil : job.note)

@@ -45,11 +45,13 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
     public var updatedAt: TimeInterval?
     /// Set by `automation.icon` only: images in `IconStore`, for the normal state.
     public var icon: RowIcon?
+    /// The folder of the Automations list the job is shown in, not `dir`. Set by `automation.folder` only.
+    public var folder: String?
 
     public init(id: String, schedule: String, kind: Kind, command: String? = nil, prompt: String? = nil, model: String? = nil,
                 permissionMode: String? = nil, args: [String] = [], dir: String, env: [String: String] = [:], secretEnv: [String: String] = [:],
                 timeout: Int = AutomationJob.defaultTimeout, enabled: Bool = true, catchUp: Bool = true, restart: AutomationRestart? = nil,
-                note: String = "", updatedAt: TimeInterval? = nil, icon: RowIcon? = nil) {
+                note: String = "", updatedAt: TimeInterval? = nil, icon: RowIcon? = nil, folder: String? = nil) {
         self.id = id
         self.schedule = schedule
         self.kind = kind
@@ -68,10 +70,11 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
         self.note = note
         self.updatedAt = updatedAt
         self.icon = icon
+        self.folder = folder
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, schedule, kind, command, prompt, model, permissionMode, args, dir, env, secretEnv, timeout, enabled, catchUp, restart, note, updatedAt, icon
+        case id, schedule, kind, command, prompt, model, permissionMode, args, dir, env, secretEnv, timeout, enabled, catchUp, restart, note, updatedAt, icon, folder
     }
 
     public init(from decoder: any Decoder) throws {
@@ -93,7 +96,8 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
                   restart: try values.decodeIfPresent(AutomationRestart.self, forKey: .restart),
                   note: try values.decodeIfPresent(String.self, forKey: .note) ?? "",
                   updatedAt: try values.decodeIfPresent(TimeInterval.self, forKey: .updatedAt),
-                  icon: try values.decodeIfPresent(RowIcon.self, forKey: .icon))
+                  icon: try values.decodeIfPresent(RowIcon.self, forKey: .icon),
+                  folder: try values.decodeIfPresent(String.self, forKey: .folder))
     }
 
     public var updated: Date? { updatedAt.map(Date.init(timeIntervalSince1970:)) }
@@ -141,6 +145,15 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
         let isID = (1...64).contains(id.count) && id.first != "-" && id.last != "-" && id.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
         guard isID else { throw AutomationError("the name \"\(id)\": use 1 to 64 of a-z, 0-9 and '-', like \"weekly-deps-check\"") }
         guard id != ChatMention.assistant else { throw AutomationError("\(id) is the name of the assistant; give the job another one") }
+    }
+
+    /// The name of a folder of the Automations list, trimmed; nil for none.
+    public static func checked(folder: String?) throws -> String? {
+        guard let name = folder?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        guard name.count <= 64, !name.contains(where: { $0.isNewline || $0.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) } }) else {
+            throw AutomationError("the folder name \"\(name)\": use at most 64 characters on one line")
+        }
+        return name
     }
 
     /// Everything that decides what a run does with its secrets. The user allows a job with this; a change needs a new yes, but
