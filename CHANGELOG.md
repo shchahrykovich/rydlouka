@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.7.0 - 2026-12-12
+
+### New Features
+
+- **Files and pictures in a chat.** Attach files with the paperclip, drop them on the chat, or paste a picture with ⌘V. A picture shows in the message, other files show as cards, and a click opens Quick Look. Agents send files with `rydloukactl chat send N [TEXT] --file PATH`, and `chat read` lists them. The chat keeps its own copy of each file, up to 100 MB
+- **Unused workspaces move down.** A folded workspace that you have not used for 3 days moves to the bottom of the sidebar. It moves at launch or when the window loses focus, never while you look at the list, and it stays there until you drag it up. `rydloukactl tree` shows `usedAt` and `sunk` for each workspace. Windows of another Mac or of a server keep the order their host gives
+- **Copy a chat message.** Hover a message to see a copy button next to it
+- **The Claude spark on Claude sessions.** A session opened by the Claude button, a resume, a login or a folder's agent shows the spark instead of the terminal icon
+
+### Improved
+
+- a link in a chat opens on a plain click, and the pointer changes over it. Only web, mail and VibeViewer links open. Other links show as text, with the address in a tooltip
+- the chat title names its workspace, for example "micro-pe — # general"
+- chats, Automations, Usage, Router and the folder view are a little lighter than the sidebar
+- a long job prompt in Automations folds to 12 lines, with **Show more**
+- Rydlouka can add a job with a long prompt. Before, Claude Code refused the command as too long
+
+### Bug Fixes
+
+- Rydlouka gets the paths of files that you attached, and never of files an agent attached
+- a message of an agent can no longer look like your message to Rydlouka
+
 ## v1.6.0 - 2026-12-12
 
 ### New Features
