@@ -210,7 +210,6 @@ class SidebarCellView: NSTableCellView {
         let iconAlpha: CGFloat = selected ? 0.85 : 0.6
         imageView?.contentTintColor = tint?.shows(.icon) == true ? tintColor : color.withAlphaComponent(iconAlpha)
         addButton?.contentTintColor = color.withAlphaComponent(iconAlpha)
-        claudeButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
         channelButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
         folderButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
     }

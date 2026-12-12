@@ -1,32 +1,26 @@
 import AppKit
 
-/// The sidebar's sign for a Claude session: tapered rays around a small center, as a template image so the row tints
-/// it like its SF Symbols. No SF Symbol has this shape; `asterisk` read as a plain star.
+/// The sidebar's sign for a Claude session: the spark the status bar's Usage battery shows, in its clay color, so the
+/// row does not tint it like its SF Symbols.
 enum SparkGlyph {
-    static func image(side: CGFloat = 13) -> NSImage {
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            let center = NSPoint(x: rect.midX, y: rect.midY)
-            let radius = rect.width / 2
-            let rays = 10
-            for index in 0..<rays {
-                let angle = CGFloat(index) * 2 * .pi / CGFloat(rays) + .pi / 2
-                let length = radius * (index.isMultiple(of: 2) ? 1 : 0.8)
-                let halfBase = radius * 0.13
+    static func image(side: CGFloat = 14) -> NSImage {
+        // flipped, so the rays turn the way they do in a SwiftUI canvas
+        NSImage(size: NSSize(width: side, height: side), flipped: true) { rect in
+            let k = rect.width / 16
+            let center = NSPoint(x: 8 * k, y: 8 * k)
+            clay.setStroke()
+            for (index, length) in [7.4, 5.6, 7.0, 6.0, 7.6, 5.4, 6.8, 6.2, 7.5, 5.7, 7.1, 6.1].enumerated() {
+                let angle = Double(index * 30 + 12) * .pi / 180
                 let ray = NSBezierPath()
-                ray.move(to: NSPoint(x: -halfBase, y: 0))
-                ray.line(to: NSPoint(x: 0, y: length))
-                ray.line(to: NSPoint(x: halfBase, y: 0))
-                ray.close()
-                var turn = AffineTransform(translationByX: center.x, byY: center.y)
-                turn.rotate(byRadians: angle - .pi / 2)
-                ray.transform(using: turn)
-                ray.fill()
+                ray.lineWidth = 1.75 * k
+                ray.lineCapStyle = .round
+                ray.move(to: NSPoint(x: center.x + cos(angle) * 0.8 * k, y: center.y + sin(angle) * 0.8 * k))
+                ray.line(to: NSPoint(x: center.x + cos(angle) * length * k, y: center.y + sin(angle) * length * k))
+                ray.stroke()
             }
-            let core = radius * 0.24
-            NSBezierPath(ovalIn: NSRect(x: center.x - core, y: center.y - core, width: 2 * core, height: 2 * core)).fill()
             return true
         }
-        image.isTemplate = true
-        return image
     }
+
+    private static let clay = NSColor(srgbRed: 0.85, green: 0.47, blue: 0.34, alpha: 1)
 }
