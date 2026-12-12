@@ -2609,11 +2609,12 @@ All of them are app-global. agterm-server refuses them.
 Jobs on a timer. A program in the background runs them, so they go on while the app is closed, and every command but `session` works
 then too. A run that the Mac slept through is made up once. A job that is still busy when its next time comes skips that time.
 
-- `agtermctl automation add NAME --schedule S (--shell CMD | --claude PROMPT | --codex PROMPT) [OPTIONS]` - add a job. NAME is
+- `agtermctl automation add NAME --schedule S (--shell CMD | --claude PROMPT | --codex PROMPT | --claude-file FILE | --codex-file FILE) [OPTIONS]` - add a job. NAME is
   `a-z`, `0-9` and `-`. `--model M`, `--permission-mode MODE` (Claude Code) and `--arg ARG` (repeatable) are for an agent. `--dir DIR`
   defaults to the current folder, `--timeout T` to `1h`. `--env N=V` and `--secret N=SECRET` set variables and repeat. `--catch-up false`
   leaves out a missed run. `--note TEXT` says why the job exists. `--disabled` saves it turned off. `--replace` changes a job with this name.
   `--file JOB.json` reads the `job` object that `get --json` prints.
+  `--claude-file FILE` and `--codex-file FILE` read the prompt from a text file (`-` is stdin); use them for a prompt of more than a few lines.
 - Schedules: five cron fields in local time (`*/5 * * * *`, `30 8 * * mon-fri`), `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`,
   `@at 2026-11-05 09:00`, `@in 20m`, `@random 4/day gap 3h 09:00-21:00`, `@always`. A job that runs once is removed after its run.
 - `@always` keeps a program running: `--restart always|failure|success`, `--max-restarts N`, `--restart-delay T` (doubles each time),

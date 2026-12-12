@@ -44,6 +44,17 @@ struct AutomationCommandsTests {
         #expect(made == AutomationJob(id: "b", schedule: "@hourly", kind: .shell, command: "true", dir: "/tmp"))
         try Data("{}".utf8).write(to: file)
         #expect(throws: ValidationError.self) { try job(["--file", file.path]) }
+
+        let prompt = "Write the article.\n# Step 4: publish 'it' with \"gh pr create\" $HOME\n" + String(repeating: "More. ", count: 2000)
+        try Data(prompt.utf8).write(to: file)
+        let agent = try job(["c", "--schedule", "@daily", "--claude-file", file.path, "--model", "opus"])
+        #expect(agent.kind == .claude && agent.prompt == prompt)
+        let codex: AutomationCommands.Edit = try parse(["edit", "c", "--codex-file", file.path])
+        var changed = agent
+        try codex.job.apply(to: &changed)
+        #expect(changed.kind == .codex && changed.prompt == prompt && changed.model == nil)
+        try Data(" \n".utf8).write(to: file)
+        #expect(throws: ValidationError.self) { try job(["c", "--schedule", "@daily", "--claude-file", file.path]) }
     }
 
     @Test func anEditChangesOnlyWhatItNames() throws {
@@ -59,7 +70,7 @@ struct AutomationCommandsTests {
 
     @Test func badOptionsAreRefused() {
         #expect(message(["add", "a", "--shell", "true"]).contains("give a --schedule"))
-        #expect(message(["add", "a", "--schedule", "@daily"]).contains("give --shell, --claude or --codex"))
+        #expect(message(["add", "a", "--schedule", "@daily"]).contains("give --shell, --claude, --codex, --claude-file or --codex-file"))
         #expect(message(["add", "--schedule", "@daily", "--shell", "true"]).contains("give the job a name"))
         #expect(throws: ValidationError.self) { try job(["a", "--schedule", "@daily", "--shell", "true", "--codex", "x"]) }
         #expect(throws: ValidationError.self) { try job(["a", "--schedule", "61 * * * *", "--shell", "true"]) }

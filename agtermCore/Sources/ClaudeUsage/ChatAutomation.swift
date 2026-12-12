@@ -34,12 +34,13 @@ public struct ChatAutomation: Equatable, Sendable {
         - \(cli) automation edit \(name) OPTIONS: --schedule 'CRON', --claude 'PROMPT', --model NAME, --timeout 30m and more; \
         \(cli) help automation edit lists them
         - \(cli) automation run \(name), \(cli) automation enable \(name), \(cli) automation disable \(name)
-        Do not change files, and do not do the work of a run here: a run does it.
+        \(ChatPlace.longPrompt)
+        Do not change other files, and do not do the work of a run here: a run does it.
         """
     }
 
     func tools(cli: String) -> [String] {
-        ["Read", "Grep", "Glob", "Bash(\(cli) automation log:*)", "Bash(\(cli) automation preview:*)", "Bash(\(cli) help:*)"]
+        ["Read", "Grep", "Glob", ChatPlace.scratch, "Bash(\(cli) automation log:*)", "Bash(\(cli) automation preview:*)", "Bash(\(cli) help:*)"]
             // its own name only: the others answer for themselves
             + ["get", "runs", "edit", "run", "enable", "disable"].map { "Bash(\(cli) automation \($0) \(name):*)" }
     }
@@ -59,8 +60,7 @@ extension ChatPlace {
         NAME says what the job does, in a-z, 0-9 and '-': weekly-deps-check. PATH is the full path of the project's folder. SCHEDULE is local time: \
         '0 9 * * wed', '*/5 * * * *', @daily, '@at 2026-11-05 09:00' or '@in 20m' for once, '@random 4/day gap 3h 09:00-21:00', and @always for a \
         program that is kept running. Put it and the prompt in single quotes.
-        A prompt of more than a few lines makes the command too long to be allowed: write the job with Write to scratch/NAME.json, in the \
-        form \(cli) automation get NAME --json prints, and run \(cli) automation add --file scratch/NAME.json; options after it change it.
+        \(ChatPlace.longPrompt)
         The agent of a job remembers nothing of this chat, so PROMPT says everything: what to do, where, and where the result goes. Nobody sits \
         beside it; give --permission-mode acceptEdits or more only when the user agreed to what the job may do without a question. \
         A key or token goes in with --secret VARIABLE=SECRET-NAME. Its value the user enters in Automations, never in this chat; they also \
@@ -71,6 +71,18 @@ extension ChatPlace {
     }
 
     /// Every command that `automationRules` names. The value of a secret is not among them.
+    /// The one folder a chat's Claude may write: a long prompt makes a command too long for Claude Code to check.
+    static let scratch = "Edit(./scratch/**)"
+
+    static var longPrompt: String {
+        """
+        A prompt of more than a few lines makes a command too long to be allowed, so it goes in a file. Write it with Write to the folder \
+        scratch of your working folder, the only place you may write: the full path is your working folder, then scratch/NAME.md. \
+        Then give --claude-file PATH in place of --claude 'PROMPT', or --codex-file PATH in place of --codex. Write the whole prompt there; \
+        never build it with jq, a pipe or a heredoc.
+        """
+    }
+
     static func automationTools(cli: String) -> [String] {
         ["list", "get", "runs", "log", "status", "preview", "add", "edit", "enable", "disable", "run", "cancel", "remove", "pause", "resume", "secret list"]
             .map { "Bash(\(cli) automation \($0):*)" }

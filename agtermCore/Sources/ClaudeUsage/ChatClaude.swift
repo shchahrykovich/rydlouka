@@ -197,8 +197,7 @@ public struct ChatClaude: Sendable {
     }
 
     static func tools(cli: String) -> [String] {
-        // its own scratch folder only: a job's long prompt makes a command too long for Claude Code to check
-        ["Read", "Grep", "Glob", "Edit(./scratch/**)", "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
+        ["Read", "Grep", "Glob", ChatPlace.scratch, "Bash(\(cli) tree:*)", "Bash(\(cli) session text:*)"]
             // nothing here is lost for good: a removed folder stays on disk, and `chat remove` is left out
             + ["chat list", "chat read", "chat send", "chat new", "chat rename",
                "folder list", "folder show", "folder task", "folder add", "folder remove", "folder move", "folder session", "folder take",
@@ -214,8 +213,11 @@ public struct ChatClaude: Sendable {
     var arguments: String {
         var words = ["-p", "--output-format", "stream-json", "--verbose"]
         if let session { words += ["--resume", session] }
-        words += ["--append-system-prompt", automation?.answering(in: place) ?? place.answering, "--allowedTools"]
-        words += (automation?.tools(cli: place.cli) ?? Self.tools(cli: place.cli)) + allowed.map(\.rule)
+        words += ["--append-system-prompt", automation?.answering(in: place) ?? place.answering]
+        // not --allowedTools: Claude Code takes a long command of many lines there for a misplaced prompt, and stops
+        let rules = (automation?.tools(cli: place.cli) ?? Self.tools(cli: place.cli)) + allowed.map(\.rule)
+        let settings = try? JSONSerialization.data(withJSONObject: ["permissions": ["allow": rules]], options: [.withoutEscapingSlashes])
+        words += ["--settings", settings.map { String(decoding: $0, as: UTF8.self) } ?? "{}"]
         let folders = (automation.map { [$0.folder] } ?? place.paths) + allowed.flatMap(\.folders)
         if !folders.isEmpty { words += ["--add-dir"] + folders }
         return words.map(ClaudeConfiguration.quoted).joined(separator: " ")

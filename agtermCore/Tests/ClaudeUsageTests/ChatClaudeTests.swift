@@ -71,8 +71,28 @@ struct ChatClaudeTests {
         #expect(denials.map(\.wider) == [nil, "files in /w", nil, "any command like it, with any text at each *", "any file like /a/*.txt", "mcp__s__t with any input"])
         #expect(ChatClaude.reply([line])?.reply.denials == denials)
         let arguments = ChatClaude(configuration: try fake(""), place: place(), session: "abc", allowed: denials).arguments
-        #expect(arguments.contains("'Bash(tool disable x)' 'Bash(mkdir '\\''/w/new one'\\'' /w/b)' 'Edit(//a/b.txt)' 'Bash(rm -rf *)' 'Edit(//a/*.txt)' mcp__s__t"))
         #expect(arguments.contains("--add-dir '/work/my app' /w") && arguments.contains("--resume abc"))
+        #expect(try allowedRules(try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#), denials).suffix(6) == denials.map(\.rule))
+    }
+
+    /// Claude Code 2.1 stops when a long `--allowedTools` value looks like a prompt.
+    @Test func aLongCommandOfManyLinesIsAllowedWhole() throws {
+        let command = "cli automation get a --json | jq '.prompt += $p' --arg p '\n4. Publish. This replaces step 10.\n" + String(repeating: "More words. ", count: 500) + "'"
+        let denial = ChatDenial(shown: command, rule: "Bash(\(command))")
+        let rules = try allowedRules(try fake(#"{"type":"result","result":"ok","session_id":"abc"}"#), [denial])
+        #expect(rules.last == denial.rule)
+        #expect(!(try written("arguments")).contains("--allowedTools"))
+    }
+
+    /// The rules Claude Code is given, as the fake `claude` received them.
+    private func allowedRules(_ configuration: ClaudeConfiguration, _ allowed: [ChatDenial]) throws -> [String] {
+        _ = try ChatClaude(configuration: configuration, place: place(), session: nil, allowed: allowed)
+            .answer("go on", directory: root.path, environment: ["SHELL": "/bin/sh", "PATH": "/usr/bin:/bin"], onActivity: { _ in })
+        let words = try written("arguments").components(separatedBy: "\n")
+        guard let at = words.firstIndex(of: "--settings"), at + 1 < words.count else { return [] }
+        // the settings are one line of JSON: a newline in a rule is escaped
+        let settings = try JSONSerialization.jsonObject(with: Data(words[at + 1].utf8)) as? [String: [String: [String]]]
+        return settings?["permissions"]?["allow"] ?? []
     }
 
     @Test func claudeArrangesTheSidebarButClosesAndRunsNothing() {

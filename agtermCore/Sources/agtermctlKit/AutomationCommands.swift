@@ -48,6 +48,8 @@ struct JobOptions: ParsableArguments {
     @Option(name: .long, help: "Run this command with your shell.") var shell: String?
     @Option(name: .long, help: "Give this prompt to Claude Code.") var claude: String?
     @Option(name: .long, help: "Give this prompt to Codex.") var codex: String?
+    @Option(name: .long, help: "Give Claude Code the prompt in this text file; - is the standard input.") var claudeFile: String?
+    @Option(name: .long, help: "Give Codex the prompt in this text file; - is the standard input.") var codexFile: String?
     @Option(name: .long, help: "The model of claude or codex, for example opus.") var model: String?
     @Option(name: .long, help: "The permission mode of Claude Code, for example acceptEdits.") var permissionMode: String?
     @Option(name: .customLong("arg"), parsing: .unconditionalSingleValue, help: "One more argument for claude or codex, for example --arg=--full-auto. Repeatable; they replace the old ones.")
@@ -84,9 +86,13 @@ struct JobOptions: ParsableArguments {
         }
     }
 
+    /// A long prompt in a command is more than an agent's permission check reads, so it comes from a file.
+    var givesWork: Bool { [shell, claude, codex, claudeFile, codexFile].contains { $0 != nil } }
+
     private func applyWork(to job: inout AutomationJob) throws {
-        let given = [(AutomationJob.Kind.shell, shell), (.claude, claude), (.codex, codex)].compactMap { kind, text in text.map { (kind, $0) } }
-        guard given.count <= 1 else { throw ValidationError("give one of --shell, --claude and --codex") }
+        let given = try [(AutomationJob.Kind.shell, shell), (.claude, claude), (.codex, codex),
+                         (.claude, claudeFile.map(Self.prompt)), (.codex, codexFile.map(Self.prompt))].compactMap { kind, text in text.map { (kind, $0) } }
+        guard given.count <= 1 else { throw ValidationError("give one of --shell, --claude, --codex, --claude-file and --codex-file") }
         guard let (kind, text) = given.first else { return }
         if job.kind != kind { (job.model, job.permissionMode, job.args) = (nil, nil, []) }
         job.kind = kind
@@ -104,6 +110,16 @@ struct JobOptions: ParsableArguments {
         if let restartDelay { rule.delay = try Self.seconds(restartDelay, "--restart-delay") }
         if !stopCodes.isEmpty { rule.stopCodes = stopCodes }
         job.restart = rule
+    }
+
+    private static func prompt(_ file: String) throws -> String {
+        let data: Data
+        do {
+            data = try file == "-" ? FileHandle.standardInput.readToEnd() ?? Data() : Data(contentsOf: URL(fileURLWithPath: (file as NSString).expandingTildeInPath))
+        } catch { throw ValidationError("cannot read \(file): \(error.localizedDescription)") }
+        guard let text = String(data: data, encoding: .utf8) else { throw ValidationError("\(file) is not UTF-8 text") }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ValidationError("\(file) is empty") }
+        return text
     }
 
     private static func set(_ text: String, in variables: inout [String: String]) throws {
@@ -166,7 +182,7 @@ struct AutomationCommands: ParsableCommand {
         func validate() throws {
             guard file != nil || name != nil else { throw ValidationError("give the job a name") }
             guard file != nil || job.schedule != nil else { throw ValidationError("give a --schedule") }
-            guard file != nil || job.shell != nil || job.claude != nil || job.codex != nil else { throw ValidationError("give --shell, --claude or --codex") }
+            guard file != nil || job.givesWork else { throw ValidationError("give --shell, --claude, --codex, --claude-file or --codex-file") }
         }
 
         func command() throws -> AutomationCommand { .add(try build(), replace: replace) }
