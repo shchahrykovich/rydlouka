@@ -141,7 +141,7 @@ struct AutomationCommands: ParsableCommand {
         discussion: "A job has a name, such as weekly-deps-check; in the common chat the user asks it as @weekly-deps-check. Jobs run on "
             + "this Mac, also while the app is closed, and a run that the Mac slept through is caught up once.",
         subcommands: [List.self, Get.self, Add.self, Edit.self, Remove.self, Enable.self, Disable.self, Run.self, Cancel.self, Runs.self, Log.self,
-                      Session.self, Preview.self, Status.self, Pause.self, Resume.self, Set.self, Secret.self, Message.self, Report.self]
+                      Session.self, Preview.self, Status.self, Pause.self, Resume.self, Set.self, Secret.self, Message.self, Report.self, Icon.self]
     )
 
     struct List: AutomationRequestCommand {
@@ -176,6 +176,7 @@ struct AutomationCommands: ParsableCommand {
         @Option(name: .long, help: "Read the job from a JSON file, as automation get --json prints one; - is the standard input. Options change it.") var file: String?
         @Flag(name: .long, help: "Change the job that has the name already.") var replace = false
         @Flag(name: .long, help: "Save it without starting its schedule.") var disabled = false
+        @Option(name: .long, help: "An SVG or PNG for the job in the Automations view, as automation icon sets it.") var icon: String?
         @OptionGroup var job: JobOptions
         @OptionGroup var options: BasicOptions
 
@@ -186,6 +187,15 @@ struct AutomationCommands: ParsableCommand {
         }
 
         func command() throws -> AutomationCommand { .add(try build(), replace: replace) }
+
+        func run() throws {
+            let image = try icon.map { try IconRequestOptions.image($0) }
+            let job = try build()
+            let reply = try send(.add(job, replace: replace))
+            guard let image, reply.response.ok else { return try show(reply) }
+            let iconReply = try send(.icon(job.id, RowIconRequest(image: image)))
+            try show(iconReply.response.ok ? reply : iconReply)
+        }
 
         func build(directory: String = FileManager.default.currentDirectoryPath) throws -> AutomationJob {
             var new = try file.map(Self.read) ?? AutomationJob(id: name ?? "", schedule: "", kind: .shell, dir: directory)
@@ -223,6 +233,33 @@ struct AutomationCommands: ParsableCommand {
         }
 
         func text(_ reply: AutomationReply) -> String { AutomationFormatter.saved(reply) }
+    }
+
+    struct Icon: AutomationRequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Give a job an image in the Automations view, or take it away.",
+            discussion: """
+            automation icon weekly-deps-check set rust.svg
+            automation icon weekly-deps-check set rust-dark.svg --theme dark
+            automation icon weekly-deps-check clear
+
+            An SVG or PNG file, or - for the standard input; a large PNG is scaled down. Without --theme the image is for both themes. \
+            The icon stays when the job is changed or replaced.
+            """)
+        @Argument(help: "The name of the job.") var job: String
+        @OptionGroup var icon: IconRequestOptions
+        @OptionGroup var options: BasicOptions
+
+        func validate() throws {
+            guard icon.state == nil else { throw ValidationError("a job's icon has no --state") }
+        }
+
+        func command() throws -> AutomationCommand {
+            switch RowIconRequest.parse(try icon.args(), command: "automation icon") {
+            case .success(let request): return .icon(job, request)
+            case .failure(let rejection): throw ValidationError(rejection.message)
+            }
+        }
     }
 
     struct Remove: AutomationRequestCommand {

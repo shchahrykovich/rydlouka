@@ -138,6 +138,23 @@ struct AutomationEngineTests {
         }
     }
 
+    @Test func anIconStaysWhenItsJobIsReplacedAndRestarted() async throws {
+        try await offPool {
+            let fixture = try EngineFixture()
+            try fixture.add(fixture.shell("job", "true"))
+            let svg = Data(#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>"#.utf8)
+            _ = try fixture.ask(.icon("job", RowIconRequest(image: svg)))
+            let icon = try #require(try fixture.node().job.icon)
+            #expect(IconStore.standard(stateDir: fixture.state).data(named: icon.normalLight ?? "") == svg)
+            try fixture.add(fixture.shell("job", "false"), replace: true)
+            fixture.stop()
+            try fixture.start()
+            #expect(try fixture.node().job.icon == icon)
+            _ = try fixture.ask(.icon("job", RowIconRequest(image: nil)))
+            #expect(try fixture.node().job.icon == nil)
+        }
+    }
+
     @Test func aRunLostInACrashIsFailedAndItsProcessesStop() async throws {
         try await offPool {
             let fixture = try EngineFixture()

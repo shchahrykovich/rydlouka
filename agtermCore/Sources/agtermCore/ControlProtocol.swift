@@ -224,6 +224,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case automationMessage = "automation.message"
     case automationReport = "automation.report"
     case automationSession = "automation.session"
+    case automationIcon = "automation.icon"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an

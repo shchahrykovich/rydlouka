@@ -2908,7 +2908,9 @@ agtermctl folder task site "deploy"          # give a folder a task</code></pre>
 <pre><code>agtermctl automation add weekly-deps-check --schedule '0 9 * * wed' --claude 'Check the dependencies, and open a pull request' --model opus
 agtermctl automation add sync --schedule '*/5 * * * *' --shell './sync.sh'
 agtermctl automation edit sync --schedule '*/10 * * * *'
-agtermctl automation run sync</code></pre>
+agtermctl automation run sync
+agtermctl automation icon sync set ~/Pictures/sync.svg</code></pre>
+<p>A job can have its own icon, an SVG or PNG, shown in the list of jobs and beside its name in place of the letters of its kind. Ask for one in a chat, “give @sync the logo of the site”, or set it with <code>automation icon</code>.</p>
 <p>See <a href="/commands#automation">automation</a> in the command reference for every option.</p>
 <h3 id="automations-schedules">Schedules</h3>
 <p>Times are in the time zone of the Mac. <code>agtermctl automation preview '0 9 * * wed'</code> says in words what a schedule means and when it runs next.</p>

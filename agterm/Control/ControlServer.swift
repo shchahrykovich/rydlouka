@@ -837,7 +837,7 @@ final class ControlServer {
                 .folderMove, .folderSession, .folderTake, .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits,
                 .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel,
                 .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
-                .automationSecretRemove, .automationMessage, .automationReport, .automationSession:
+                .automationSecretRemove, .automationMessage, .automationReport, .automationSession, .automationIcon:
             return ControlResponse(ok: false, error: "control dispatcher did not handle \(request.cmd.rawValue)")
         case .debugAppearance:
             return debugAppearance()

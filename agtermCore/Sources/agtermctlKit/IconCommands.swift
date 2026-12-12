@@ -42,12 +42,17 @@ struct IconRequestOptions: ParsableArguments {
             if let data {
                 args.iconData = data
             } else if let file {
-                let image = IconImage.fitted(file == "-" ? stdin() : try Self.read(file), maxPixels: RowIconFormat.maxPixels, maxBytes: RowIconFormat.maxBytes)
-                if case .failure(let rejection) = RowIconFormat.detect(image) { throw ValidationError(rejection.message) }
-                args.iconData = image.base64EncodedString()
+                args.iconData = try Self.image(file, stdin: stdin).base64EncodedString()
             }
         }
         return args
+    }
+
+    /// The image of a file, or of the standard input for -, scaled down to what an icon may be.
+    static func image(_ file: String, stdin: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() }) throws -> Data {
+        let image = IconImage.fitted(file == "-" ? stdin() : try read(file), maxPixels: RowIconFormat.maxPixels, maxBytes: RowIconFormat.maxBytes)
+        if case .failure(let rejection) = RowIconFormat.detect(image) { throw ValidationError(rejection.message) }
+        return image
     }
 
     private static func read(_ path: String) throws -> Data {

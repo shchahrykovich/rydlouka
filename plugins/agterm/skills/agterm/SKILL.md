@@ -767,7 +767,7 @@ agent does the task) · `folder session FOLDER` (a shell in it) · `folder take 
 **automation** — `automation list` · `automation get JOB` · `automation add NAME --schedule S --shell CMD|--claude PROMPT|--codex PROMPT` ·
 `automation edit JOB [OPTIONS]` · `automation remove JOB` · `automation enable|disable JOB` · `automation run JOB` · `automation cancel RUN` ·
 `automation runs [JOB]` · `automation log RUN` · `automation session RUN` · `automation preview SCHEDULE` · `automation status` ·
-`automation pause|resume` · `automation set` · `automation secret set|list|remove`. This Mac only; see
+`automation pause|resume` · `automation set` · `automation icon JOB set FILE|clear` · `automation secret set|list|remove`. This Mac only; see
 [Jobs on a timer](#jobs-on-a-timer).
 
 **notify** — `notify <body> [--title T]` — post a desktop notification attributed to a session. To signal that you need the user, prefer `session status` (`blocked`/`completed`), a persistent typed attention state rather than a one-shot banner; keep `notify` for a one-off nudge.

@@ -2627,6 +2627,8 @@ then too. A run that the Mac slept through is made up once. A job that is still 
 - `agtermctl automation runs [NAME] [--limit N]` / `log RUN|NAME [--limit BYTES]` - the runs, newest first, and the end of an output.
 - `agtermctl automation session RUN|NAME` - open a session: the live terminal while Claude Code works, its conversation after the run, and
   else a shell in the job's folder. Prints the id of the session. Needs the app.
+- `agtermctl automation icon NAME set FILE [--theme light|dark]` / `icon NAME clear` - the job's own SVG or PNG in Automations, Jobs, in place
+  of the letters of its kind; `automation add --icon FILE` sets it with the job. It stays when the job is changed or replaced.
 - `agtermctl automation preview SCHEDULE [--count N]` - the schedule in words and its next times.
 - `agtermctl automation status` / `pause` / `resume` / `set [--max-concurrent N] [--log-budget MB]` - 2 jobs at once and 1024 MB of logs
   by default.

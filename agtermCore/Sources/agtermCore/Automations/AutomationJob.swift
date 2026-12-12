@@ -43,11 +43,13 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
     public var note: String
     /// When the job was saved or turned on. Times before it are never caught up.
     public var updatedAt: TimeInterval?
+    /// Set by `automation.icon` only: images in `IconStore`, for the normal state.
+    public var icon: RowIcon?
 
     public init(id: String, schedule: String, kind: Kind, command: String? = nil, prompt: String? = nil, model: String? = nil,
                 permissionMode: String? = nil, args: [String] = [], dir: String, env: [String: String] = [:], secretEnv: [String: String] = [:],
                 timeout: Int = AutomationJob.defaultTimeout, enabled: Bool = true, catchUp: Bool = true, restart: AutomationRestart? = nil,
-                note: String = "", updatedAt: TimeInterval? = nil) {
+                note: String = "", updatedAt: TimeInterval? = nil, icon: RowIcon? = nil) {
         self.id = id
         self.schedule = schedule
         self.kind = kind
@@ -65,10 +67,11 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
         self.restart = restart
         self.note = note
         self.updatedAt = updatedAt
+        self.icon = icon
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, schedule, kind, command, prompt, model, permissionMode, args, dir, env, secretEnv, timeout, enabled, catchUp, restart, note, updatedAt
+        case id, schedule, kind, command, prompt, model, permissionMode, args, dir, env, secretEnv, timeout, enabled, catchUp, restart, note, updatedAt, icon
     }
 
     public init(from decoder: any Decoder) throws {
@@ -89,7 +92,8 @@ public struct AutomationJob: Codable, Equatable, Identifiable, Sendable {
                   catchUp: try values.decodeIfPresent(Bool.self, forKey: .catchUp) ?? true,
                   restart: try values.decodeIfPresent(AutomationRestart.self, forKey: .restart),
                   note: try values.decodeIfPresent(String.self, forKey: .note) ?? "",
-                  updatedAt: try values.decodeIfPresent(TimeInterval.self, forKey: .updatedAt))
+                  updatedAt: try values.decodeIfPresent(TimeInterval.self, forKey: .updatedAt),
+                  icon: try values.decodeIfPresent(RowIcon.self, forKey: .icon))
     }
 
     public var updated: Date? { updatedAt.map(Date.init(timeIntervalSince1970:)) }

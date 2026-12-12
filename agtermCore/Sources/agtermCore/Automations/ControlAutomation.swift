@@ -162,11 +162,13 @@ public enum AutomationCommand: Equatable, Sendable {
     case report(run: String, AutomationRun.Report)
     /// Opens the terminal of a run, or the session of its agent when it is over.
     case session(run: String)
+    /// A job's image in the Automations view; it has no marked state.
+    case icon(String, RowIconRequest)
 
     public static let all: [Command] = [.automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun,
                                         .automationCancel, .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet,
                                         .automationSecrets, .automationSecretSet, .automationSecretRemove, .automationMessage, .automationReport,
-                                        .automationSession]
+                                        .automationSession, .automationIcon]
     public static let defaultRuns = 50
     public static let maxRuns = 5000
     public static let defaultLog = 64 * 1024
@@ -212,6 +214,14 @@ public enum AutomationCommand: Equatable, Sendable {
             guard args.paused != nil || args.maxConcurrent != nil || args.logBudget != nil else { throw AutomationError("\(name) requires a setting") }
             self = .set(paused: args.paused, maxConcurrent: args.maxConcurrent, logBudget: args.logBudget)
         case .automationMessage: self = .message(run: try target("a run"), text: try AutomationMessage.checked(args.text ?? ""))
+        case .automationIcon:
+            let icon: RowIconRequest
+            switch RowIconRequest.parse(request.args, command: name) {
+            case .success(let request): icon = request
+            case .failure(let rejection): throw AutomationError(rejection.message)
+            }
+            guard icon.marked != true else { throw AutomationError("a job's icon has no marked state") }
+            self = .icon(try target("a job"), icon)
         case .automationReport:
             guard let hasFailed = args.failed else { throw AutomationError("\(name) requires success or error") }
             self = .report(run: try target("a run"), .init(failed: hasFailed, note: try AutomationMessage.checked(note: args.text ?? "")))
@@ -245,11 +255,18 @@ public enum AutomationCommand: Equatable, Sendable {
         case .message(let run, let text): (command, target, args.text) = (.automationMessage, run, text)
         case .report(let run, let report):
             (command, target, args.failed, args.text) = (.automationReport, run, report.failed, report.note.isEmpty ? nil : report.note)
+        case .icon(let job, _): (command, target) = (.automationIcon, job)
         }
         var all: ControlArgs?
         if args != AutomationArgs() {
             all = ControlArgs()
             all?.automation = args
+        }
+        if case .icon(_, let icon) = self {
+            all = ControlArgs(mode: icon.image == nil ? "clear" : "set")
+            all?.iconData = icon.image?.base64EncodedString()
+            all?.iconState = icon.marked.map { $0 ? "marked" : "normal" }
+            all?.iconTheme = icon.dark.map { $0 ? "dark" : "light" }
         }
         return ControlRequest(cmd: command, target: target, args: all)
     }

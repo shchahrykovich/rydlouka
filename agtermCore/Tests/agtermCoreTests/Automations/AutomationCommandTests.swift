@@ -11,7 +11,8 @@ struct AutomationCommandTests {
          .run("a", early: false), .cancel("a.1", force: true), .runs(job: nil, limit: 50), .runs(job: "a", limit: 3), .log("a.1", limit: 100),
          .preview("@daily", count: 5), .status, .set(paused: true, maxConcurrent: 3, logBudget: nil), .secrets,
          .setSecret("token", value: "v", description: nil), .removeSecret("token"), .message(run: "a.1", text: "done"),
-         .report(run: "a.1", .init(failed: true, note: "why")), .report(run: "a.1", .init(failed: false)), .session(run: "a.1")]
+         .report(run: "a.1", .init(failed: true, note: "why")), .report(run: "a.1", .init(failed: false)), .session(run: "a.1"),
+         .icon("a", RowIconRequest(image: Data(#"<svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8), dark: true)), .icon("a", RowIconRequest(image: nil))]
     }
 
     @Test func everyCommandSurvivesTheWire() async throws {

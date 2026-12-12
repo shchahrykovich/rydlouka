@@ -33,7 +33,7 @@ struct AutomationsJobs: View {
         let (line, time) = (AutomationText.summary(node, now: now), AutomationText.time(node, now: now))
         return Button { place.job = node.id } label: {
             HStack(spacing: 10) {
-                Text(node.job.kind.glyph).font(.system(size: 11, weight: .bold, design: .monospaced))
+                AutomationJobGlyph(job: node.job)
                     .frame(width: 30, height: 30)
                     .background { RoundedRectangle(cornerRadius: 7).opacity(0.08) }
                     .accessibilityHidden(true)
@@ -60,6 +60,23 @@ struct AutomationsJobs: View {
         .opacity(node.job.enabled ? 1 : 0.6)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("automations-job-\(node.id)")
+    }
+}
+
+/// A job's own icon (`automation icon`), else the letters of its kind.
+private struct AutomationJobGlyph: View {
+    let job: AutomationJob
+
+    static func image(of job: AutomationJob) -> NSImage? {
+        job.icon?.imageName(marked: false, dark: GhosttyApp.shared.terminalThemeIsDark).flatMap(RowIconImages.shared.image(named:))
+    }
+
+    var body: some View {
+        if let icon = Self.image(of: job) {
+            Image(nsImage: icon)
+        } else {
+            Text(job.kind.glyph).font(.system(size: 11, weight: .bold, design: .monospaced))
+        }
     }
 }
 
@@ -103,6 +120,7 @@ private struct AutomationJobDetails: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
+                    if let icon = AutomationJobGlyph.image(of: job) { Image(nsImage: icon).accessibilityHidden(true) }
                     Text(node.id).font(.system(size: 15, weight: .bold)).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                     AutomationChip(AutomationText.kind(job))
                 }
