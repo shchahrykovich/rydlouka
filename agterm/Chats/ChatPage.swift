@@ -242,7 +242,7 @@ private struct ChatMessageRow: View {
 
     var body: some View {
         ChatRow(author: message.author, name: message.name, at: message.at, chromeText: chromeText, openSession: openSession,
-                isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon) {
+                isAutomation: isAutomation, isFirst: run.isFirst, isLast: run.isLast, icon: icon, copyText: message.text) {
             if message.author != .user { note }
             if message.author == .user { ChatText(text: typed, color: chromeText) } else { ChatMarkdownView(text: message.text, chromeText: chromeText) }
             if message.author == .user { note }
@@ -298,7 +298,11 @@ private struct ChatRow<Content: View>: View {
     var icon: NSImage?
     /// A bubble that asks for something, drawn in this color.
     var tint: Color?
+    /// What the copy button beside the bubble puts on the clipboard; nil for a bubble without one.
+    var copyText: String?
     @ViewBuilder let content: Content
+    @State private var isHovered = false
+    @State private var copied = false
 
     private var isMine: Bool { author == .user }
 
@@ -311,9 +315,15 @@ private struct ChatRow<Content: View>: View {
                     .frame(width: 32, height: 32)
                     .accessibilityHidden(true)
             }
-            bubble.frame(maxWidth: ChatLayout.bubble, alignment: isMine ? .trailing : .leading)
+            bubble
+                // on the bubble itself, not on its frame, which is wider than a short message
+                .overlay(alignment: isMine ? .bottomLeading : .bottomTrailing) {
+                    copyButton.offset(x: isMine ? -Self.copyWidth - 4 : Self.copyWidth + 4)
+                }
+                .frame(maxWidth: ChatLayout.bubble, alignment: isMine ? .trailing : .leading)
             if !isMine { Spacer(minLength: 64) }
         }
+        .onHover { isHovered = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
     }
@@ -335,6 +345,33 @@ private struct ChatRow<Content: View>: View {
         .padding(.bottom, ChatLayout.bubbleBottom)
         .background(shape.fill(tint.map { $0.opacity(0.1) } ?? (isMine ? ChatColor.mine : chromeText.opacity(0.08))))
         .overlay { if let tint { shape.strokeBorder(tint.opacity(0.45)) } }
+    }
+
+    private static var copyWidth: CGFloat { 24 }
+
+    /// Shown while the pointer is over the row, beside the bubble's lower corner.
+    @ViewBuilder private var copyButton: some View {
+        if let copyText {
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(copyText, forType: .string)
+                copied = true
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12))
+                    .frame(width: Self.copyWidth, height: Self.copyWidth).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovered || copied ? 0.7 : 0)
+            .allowsHitTesting(isHovered)
+            .toolTip("Copy the message")
+            .accessibilityLabel("Copy the message")
+            .accessibilityIdentifier("chat-copy")
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                copied = false
+            }
+        }
     }
 
     @ViewBuilder private var title: some View {
