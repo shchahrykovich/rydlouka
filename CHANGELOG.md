@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.5 - 2026-12-12
+
+### New Features
+
+- **Open a folder in its app.** Point at a folder in the sidebar and click the arrow icon beside the asterisk to open the folder in Finder, or in the app chosen in Settings ▸ Interface ▸ Open folders in, such as Zed. The folder's right-click menu has the same **Open in** item, and the **Open folder** toggle in Settings ▸ Interface hides the icon. `rydloukactl folder open FOLDER [--app APP]` does it from a script
+
 ## v1.7.4 - 2026-12-12
 
 ### New Features
