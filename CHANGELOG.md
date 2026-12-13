@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.7 - 2026-12-13
+
+### Bug Fixes
+
+- a long chat, such as # general with a hundred messages, opens at once. Before, the page drew every message before it showed and paused for about a second
+
 ## v1.7.6 - 2026-12-12
 
 ### New Features
