@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.9 - 2026-12-13
+
+### New Features
+
+- **A reading style for Markdown pages.** Markdown pages are calmer and easier to read: a narrow column, softer body text, inline code without boxes, and tables with a line only under each row. Settings ▸ Pages sets the page colors (terminal theme, warm or paper), the text width (narrow or wide), the font (sans-serif or serif) and the text size. The page colors also apply to code and text files. HTML pages, web pages and PDFs keep their look. `rydloukactl page style --tone paper --font serif` does it from a script
+
 ## v1.7.8 - 2026-12-13
 
 ### Bug Fixes
