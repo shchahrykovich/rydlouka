@@ -110,8 +110,8 @@ private struct ChatMessages: View {
 
     private func list(_ messages: [ChatMessage], waits: [(session: UUID, wait: Chats.Wait)], names: [String]) -> some View {
         ScrollView {
-            // not a lazy stack: it guesses the heights of long messages and scrolls past the end
-            VStack(alignment: .leading, spacing: 0) {
+            // lazy: an eager stack laid out every loaded message, about a second for a chat of 100, before the page showed
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if chats.hasEarlier[channel.number] == true {
                     Button("Show earlier messages") { try? chats.loadEarlier(channel.number) }
                         .frame(maxWidth: .infinity)
