@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.10 - 2026-12-13
+
+### Bug Fixes
+
+- in Automations ▸ Calendar, a click anywhere on a job's row shows that job in the side panel: the run in progress, else the last run, else the next planned one. Before, only a click on a day's bar did, and a click on the job name or on an empty day did nothing
+
 ## v1.7.9 - 2026-12-13
 
 ### New Features
