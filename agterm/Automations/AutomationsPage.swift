@@ -74,7 +74,8 @@ struct AutomationsPage: View {
         .font(.system(size: 13))
         .sheet(item: $place.secret) { AutomationSecretSheet(entry: $0, center: center).terminalSheetWindow() }
         .alert("New Folder", isPresented: Binding { place.newFolderJob != nil } set: { if !$0 { place.newFolderJob = nil } }) {
-            TextField("Name", text: $newFolder)
+            // the system draws the alert in its own appearance, not the terminal theme the page's text color follows
+            TextField("Name", text: $newFolder).foregroundStyle(Color(nsColor: .textColor))
             Button("Move") {
                 if let job = place.newFolderJob, let name = try? AutomationJob.checked(folder: newFolder) { deeds.perform(.folder(job, name)) }
                 newFolder = ""

@@ -16,8 +16,9 @@ struct AutomationsJobs: View {
         }
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                PageSearchField(prompt: "Filter", query: $place.jobQuery, label: "Filter the jobs", identifier: "automations-jobs-filter")
-                    .padding(.horizontal, 16)
+                PageSearchField(prompt: "Filter", query: $place.jobQuery, label: "Filter the jobs", identifier: "automations-jobs-filter",
+                                fillsWidth: true)
+                    .padding(.horizontal, 8)
                     .padding(.top, 12)
                     .padding(.bottom, 4)
                 ScrollView {

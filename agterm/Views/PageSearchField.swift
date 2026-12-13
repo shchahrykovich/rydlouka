@@ -6,6 +6,8 @@ struct PageSearchField: View {
     @Binding var query: String
     let label: String
     let identifier: String
+    /// In a list's own column rather than a header row beside other controls.
+    var fillsWidth = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -24,7 +26,7 @@ struct PageSearchField: View {
                 .accessibilityIdentifier(identifier)
         }
         .padding(.horizontal, 10)
-        .frame(minWidth: 100, maxWidth: 220, minHeight: 28, maxHeight: 28)
+        .frame(minWidth: 100, maxWidth: fillsWidth ? .infinity : 220, minHeight: 28, maxHeight: 28)
         .background(RoundedRectangle(cornerRadius: 7).opacity(0.08))
         .contentShape(Rectangle())
         .onTapGesture { isFocused = true }
