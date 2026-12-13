@@ -48,8 +48,12 @@ struct AutomationsCalendar: View {
         // a monitor always runs, so it would hide everything else
         let monitors = Set(snapshot.jobs.filter { $0.monitor != nil }.map(\.id))
         let others = all.filter { !monitors.contains($0.job) }
-        let marks = others.isEmpty ? all : others
-        return marks.first { $0.state == .running } ?? marks.filter { $0.state != .planned }.max { $0.start < $1.start } ?? marks.min { $0.start < $1.start }
+        return Self.main(others.isEmpty ? all : others)
+    }
+
+    /// The run in progress, else the last one that ran, else the first one planned.
+    static func main(_ marks: [AutomationMark]) -> AutomationMark? {
+        marks.first { $0.state == .running } ?? marks.filter { $0.state != .planned }.max { $0.start < $1.start } ?? marks.min { $0.start < $1.start }
     }
 
     // MARK: - The bar
@@ -259,6 +263,9 @@ private struct AutomationStrip: View {
             .font(.system(size: 11))
             .lineLimit(1)
             .padding(.leading, AutomationsCalendar.hoursWidth + 6)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { AutomationsCalendar.main(marks).map(choose) }
             HStack(spacing: 0) {
                 Color.clear.frame(width: AutomationsCalendar.hoursWidth)
                 ForEach(days, id: \.self) { day in
@@ -272,6 +279,8 @@ private struct AutomationStrip: View {
         .padding(.vertical, 6)
         .padding(.trailing, 10)
         .background { Rectangle().opacity(0.03) }
+        .contentShape(Rectangle())
+        .onTapGesture { AutomationsCalendar.main(marks).map(choose) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("automations-strip-\(job)")
     }
@@ -305,7 +314,7 @@ private struct AutomationStrip: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture { point in Self.nearest(to: point.x, in: marks, place).map(choose) }
+            .onTapGesture { point in (Self.nearest(to: point.x, in: marks, place) ?? AutomationsCalendar.main(self.marks)).map(choose) }
         }
         .toolTip(tip)
         .accessibilityElement()
