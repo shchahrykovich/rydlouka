@@ -88,6 +88,8 @@ public struct ControlDispatcher {
             return dispatchRecentCommand(request)
         case .browserClear, .browserLinks:
             return await dispatchBrowserCommand(request)
+        case .pageStyle:
+            return dispatchPageStyle(request)
         case .updateCheck:
             return await dispatchUpdateCheck(request)
         case .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust:

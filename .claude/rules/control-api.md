@@ -262,7 +262,7 @@ renumbering. Do not reintroduce a count anywhere.
 - `window.new`, `.list`, `.select`, `.go`, `.close`, `.rename`, `.delete`, `.resize`, `.move`, `.zoom`,
   `.fullscreen`, `.minimize`, `.view`, `.remote.open`, `.remote.dismiss`
 - `session.detach`, `session.reattach`, `workspace.detach`, `workspace.reattach`: a remote window's rows only
-- `keymap.reload`, `keymap.list`, `keymap.run`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `config.reload`, `theme.set`, `theme.list`,
+- `keymap.reload`, `keymap.list`, `keymap.run`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `page.style`, `config.reload`, `theme.set`, `theme.list`,
   `restore.capture`,
   `restore.clear`, `restore.mode`, `version`, `update.check`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
@@ -1008,6 +1008,11 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   No mode reads, and the reply's `text` is the effective mode either way. It writes through
   `SettingsModel.setLinkOpenMode`, the Settings picker's setter. Read back as top-level `tree.linkOpenMode`.
   Poll-only: no event reports a change, and nothing is restored but the setting itself.
+- `page.style` sets or reads `AppSettings.effectivePageStyle` the same way, app-global, its parts in the nested
+  `ControlArgs.pageStyle` so a part left out keeps its value; it writes through `SettingsModel.setPageStyle`.
+  Read back as top-level `tree.pageStyle`. `HtmlOverlayTheme.style` carries it; only a reading page (markdown or
+  text, `stylesheet(reading:)`) gets the `--agterm-page-*` properties and a tone's colors, so an HTML, document
+  or URL page keeps the terminal theme. A viewing Mac renders replica pages with its own style.
 - A URL page opened with `--browse` (`HtmlOverlay.browse`, read back as `browse`) may take its main frame to
   any HTTP(S) origin; without it the origin-pinned policy stands. Its identity, reported `page`, Open in
   Browser and Copy Link never follow `webView.url`, which names a pending load while the old document is
@@ -1356,7 +1361,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   for its own overlay commands, its window as `target` for the window-object commands and as `args.window`
   otherwise. An explicit target, `active`, window or batch resolves as over the socket; `zmx.attach`,
   `zmx.attach.group`, `dashboard` and `recent.open` keep their ids and get the page's window when they name none, and `hooks.*`, which
-  refuse any window, and `browser.clear`, `browser.links`, `recent.list`, `recent.clear` and `update.check` get none.
+  refuse any window, and `browser.clear`, `browser.links`, `page.style`, `recent.list`, `recent.clear` and `update.check` get none.
   `sidebar` and `sidebar.mode` read no window, so a page drives the frontmost one.
   `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve` and
   `session.companion.page.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.

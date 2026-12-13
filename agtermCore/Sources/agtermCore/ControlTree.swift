@@ -42,6 +42,9 @@ public struct ControlTree: Codable, Sendable, Equatable {
     /// `overlay95` | `overlay75` | `overlay50`), the effective value, so the default reads `browser`. APP-WIDE, the read side of `browser.links`; nil
     /// in a host-produced tree and from an older server.
     public let linkOpenMode: String?
+    /// pageStyle is the effective reading-page style, every part present; APP-WIDE, the read side of `page.style`,
+    /// nil in a host-produced tree and from an older server.
+    public var pageStyle: ControlPageStyle?
     /// The projected window's sidebar divider position in points - the read side of `sidebar.width`, and the
     /// only place it is reported. LIVE and `tree`-only, like every field below and like `sidebarMode`: the
     /// tree is the live per-window read surface, and nothing needs width discovery ACROSS windows, which is

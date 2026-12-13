@@ -572,6 +572,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// htmlOverlayZoom is the page zoom every HTML overlay shows at, nil for actual size; read it through
     /// `effectiveHtmlOverlayZoom`.
     public var htmlOverlayZoom: Double?
+    /// Raw `PageStyle` parts, each nil for its default; read them through `effectivePageStyle`.
+    public var pageTone: String?
+    public var pageWidth: String?
+    public var pageFont: String?
+    public var pageSize: String?
     /// Whether the first-launch pointer at the Help menu extras has been shown; nil/false = not yet.
     /// Written once, by the launch that shows it. See `FirstRunWelcome`.
     public var welcomeShown: Bool?
@@ -729,6 +734,24 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The resolved link-open mode: the explicit `linkOpenMode` when a KNOWN raw value, else `browser`.
     public var effectiveLinkOpenMode: LinkOpenMode {
         linkOpenMode.flatMap(LinkOpenMode.init(rawValue:)) ?? .browser
+    }
+
+    /// effectivePageStyle resolves each part to its default when it is nil or a value this build does not know.
+    public var effectivePageStyle: PageStyle {
+        get {
+            let fallback = PageStyle()
+            return PageStyle(tone: pageTone.flatMap(PageStyle.Tone.init(rawValue:)) ?? fallback.tone,
+                             width: pageWidth.flatMap(PageStyle.Width.init(rawValue:)) ?? fallback.width,
+                             font: pageFont.flatMap(PageStyle.Font.init(rawValue:)) ?? fallback.font,
+                             size: pageSize.flatMap(PageStyle.Size.init(rawValue:)) ?? fallback.size)
+        }
+        set {
+            let fallback = PageStyle()
+            pageTone = newValue.tone == fallback.tone ? nil : newValue.tone.rawValue
+            pageWidth = newValue.width == fallback.width ? nil : newValue.width.rawValue
+            pageFont = newValue.font == fallback.font ? nil : newValue.font.rawValue
+            pageSize = newValue.size == fallback.size ? nil : newValue.size.rawValue
+        }
     }
 
     /// effectiveHtmlOverlayZoom is `htmlOverlayZoom` bounded to `HtmlZoom`'s range, the only read of the setting.

@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 
 private let logger = Logger(subsystem: "com.umputun.agterm", category: "SettingsView")
 
-/// The Settings window (Cmd+,): eight tabs — General (mouse, sessions, ghostty config), Appearance
-/// (font/theme/cursor + window translucency + mute), Interface (per-element title-bar and sidebar chrome
+/// The Settings window (Cmd+,): nine tabs — General (mouse, sessions, ghostty config), Appearance
+/// (font/theme/cursor + window translucency + mute), Pages (how markdown and text pages look), Interface (per-element title-bar and sidebar chrome
 /// visibility), Notifications (banner / badge / attention toggles), Agent Status (sidebar glyph colors and
 /// shapes + blocked sound + auto-follow), Claude (the Claude Code configurations), Key Mapping (config directory +
 /// keymap diagnostics + Reload), and Phones (paired phones and the inactivity timer).
@@ -19,7 +19,7 @@ struct SettingsView: View {
 
     /// Identifies each tab. The explicit selection binding keeps the window opening on General: without it
     /// SwiftUI's Settings scene persists the last tab to `selectedTabIndex` in defaults and restores it.
-    private enum Tab: Hashable { case general, appearance, interface, notifications, agentStatus, claude, keyMapping, phones }
+    private enum Tab: Hashable { case general, appearance, pages, interface, notifications, agentStatus, claude, keyMapping, phones }
     @State private var selection: Tab = .general
 
     var body: some View {
@@ -30,6 +30,9 @@ struct SettingsView: View {
             AppearanceSettingsView(model: model)
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
                 .tag(Tab.appearance)
+            PagesSettingsView(model: model)
+                .tabItem { Label("Pages", systemImage: "doc.richtext") }
+                .tag(Tab.pages)
             InterfaceSettingsView(model: model)
                 .tabItem { Label("Interface", systemImage: "macwindow") }
                 .tag(Tab.interface)

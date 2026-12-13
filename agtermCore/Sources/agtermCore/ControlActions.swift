@@ -162,6 +162,9 @@ public protocol ControlActions {
     /// `browser.links` sets where a clicked web link opens, or with nil only reads it; the reply's text is
     /// the effective mode either way.
     func linkOpenMode(_ mode: LinkOpenMode?) -> ControlResponse
+    /// `page.style` changes the given parts of the reading-page style, or with an empty change only reads it; the
+    /// reply's text is the effective style either way.
+    func pageStyle(_ change: PageStyle.Change) -> ControlResponse
     func appIdentity() -> ControlResponse
     /// `update.check` asks the app's updater to check now; a host with no updater refuses.
     func checkForUpdates() async -> ControlResponse

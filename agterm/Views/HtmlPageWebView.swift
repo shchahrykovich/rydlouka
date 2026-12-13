@@ -171,7 +171,7 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     func installScripts() {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
-        controller.addUserScript(WKUserScript(source: theme.script(themed: styled), injectionTime: .atDocumentStart,
+        controller.addUserScript(WKUserScript(source: theme.script(themed: styled, reading: reading), injectionTime: .atDocumentStart,
                                               forMainFrameOnly: true, in: Self.themeWorld))
         #if os(iOS)
         // the phone takes no files into a page, and before iOS 18.4 WebKit offers no open panel to refuse
@@ -183,10 +183,11 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         #endif
         guard styled else { return }
+        let page = reading ? theme.reading : theme
         #if os(macOS)
-        webView.underPageBackgroundColor = NSColor(agtermHex: theme.background)
+        webView.underPageBackgroundColor = NSColor(agtermHex: page.background)
         #else
-        webView.underPageBackgroundColor = UIColor(agtermHex: theme.background)
+        webView.underPageBackgroundColor = UIColor(agtermHex: page.background)
         #endif
         if overlay.source.kind == .markdown {
             controller.addUserScript(WKUserScript(source: MarkdownAssets.shared.script, injectionTime: .atDocumentEnd,
@@ -245,6 +246,8 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     private var styled: Bool { Self.styled(overlay.source, linked: replica != nil) }
+    /// reading pages are the ones agterm renders itself, so `page.css` and the page style apply to them.
+    private var reading: Bool { [.markdown, .text].contains(overlay.source.kind) }
     var bridged: Bool { Self.bridged(overlay.source, linked: replica != nil) }
 
     private static func styled(_ source: HtmlSource, linked: Bool) -> Bool {

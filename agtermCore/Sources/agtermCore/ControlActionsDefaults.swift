@@ -204,6 +204,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("browser.links"))
     }
 
+    func pageStyle(_: PageStyle.Change) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("page.style"))
+    }
+
     func runCustomCommand(name _: String, target _: String?, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("keymap.run"))
     }

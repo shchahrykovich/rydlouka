@@ -815,7 +815,7 @@ final class ControlServer {
                 .sessionResize, .surfaceZoom, .surfaceCursor,
                 .sessionStatus, .sessionFlag, .sessionContext, .sessionInfo, .sessionProgress, .sessionTint, .workspaceTint, .sessionSeen,
                 .sessionIcon, .workspaceIcon, .iconGet, .sessionRestore, .notify,
-                .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear, .browserLinks,
+                .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .hooksReload, .hooksList, .browserClear, .browserLinks, .pageStyle,
                 .configReload, .themeSet, .themeList,
                 .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarExpand, .sidebarCollapse,
                 .sidebarWidth, .windowView, .sessionType, .sessionCopy,
@@ -942,6 +942,7 @@ final class ControlServer {
         )
         tree.remote = windowID.flatMap(library.remoteNode(for:))
         tree.catalogViewers = windowID.flatMap(originViewers)
+        tree.pageStyle = ControlPageStyle(settingsModel.settings.effectivePageStyle)
         return tree
     }
 

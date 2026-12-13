@@ -452,7 +452,8 @@ public enum HtmlNavigation: String, CaseIterable, Sendable {
 /// uses them; a themed page, one agterm shows from a file, also gets the scheme and text color as its default
 /// look. All of it sits at zero specificity. A file page's background is painted behind its transparent web view
 /// instead of set in CSS, because a CSS background on `html` would stop an authored `body` background filling
-/// the canvas.
+/// the canvas. A reading page, a markdown or text file agterm renders itself, also gets `style`; its tone replaces
+/// the colors, and `page.css` paints that background on `html`, since no author's `body` is there to lose.
 public struct HtmlOverlayTheme: Equatable, Sendable {
     public let background: String
     public let foreground: String
@@ -460,31 +461,42 @@ public struct HtmlOverlayTheme: Equatable, Sendable {
     /// palette holds the 16 ANSI colors by slot, an invalid entry kept empty so the others keep their index;
     /// empty when the theme did not supply exactly 16.
     public let palette: [String]
+    public let style: PageStyle
 
     /// init takes `#rrggbb` colors; anything else falls back to a plain dark or light pair, since the values
     /// end up inside a stylesheet.
-    public init(background: String, foreground: String, dark: Bool, palette: [String] = []) {
+    public init(background: String, foreground: String, dark: Bool, palette: [String] = [], style: PageStyle = PageStyle()) {
         let valid = WatermarkConfig.isValidColorHex(background) && WatermarkConfig.isValidColorHex(foreground)
         self.background = valid ? background : (dark ? "#1e1e1e" : "#ffffff")
         self.foreground = valid ? foreground : (dark ? "#d4d4d4" : "#1e1e1e")
         self.dark = dark
         self.palette = palette.count == 16 ? palette.map { WatermarkConfig.isValidColorHex($0) ? $0 : "" } : []
+        self.style = style
     }
 
-    func stylesheet(themed: Bool) -> String {
-        let look = themed ? "color-scheme: \(dark ? "dark" : "light"); color: \(foreground); " : ""
-        let slots = palette.enumerated().compactMap { $1.isEmpty ? nil : "--agterm-color-\($0): \($1); " }.joined()
-        return ":where(html) { \(look)--agterm-background: \(background); --agterm-foreground: \(foreground); \(slots)}"
+    /// reading is the theme a reading page wears: the tone's colors in place of the terminal's.
+    public var reading: HtmlOverlayTheme {
+        guard let tone = style.tone.colors else { return self }
+        return HtmlOverlayTheme(background: tone.background, foreground: tone.foreground, dark: tone.dark,
+                                palette: tone.palette, style: style)
+    }
+
+    func stylesheet(themed: Bool, reading: Bool = false) -> String {
+        let shown = reading ? self.reading : self
+        let look = themed || reading ? "color-scheme: \(shown.dark ? "dark" : "light"); color: \(shown.foreground); " : ""
+        let page = reading ? style.properties : ""
+        let slots = shown.palette.enumerated().compactMap { $1.isEmpty ? nil : "--agterm-color-\($0): \($1); " }.joined()
+        return ":where(html) { \(look)\(page)--agterm-background: \(shown.background); --agterm-foreground: \(shown.foreground); \(slots)}"
     }
 
     /// script prepends the stylesheet as element `agterm-theme`; it runs at document start, before the page's
-    /// own styles.
-    public func script(themed: Bool) -> String {
+    /// own styles. `reading` implies `themed`.
+    public func script(themed: Bool, reading: Bool = false) -> String {
         """
         (() => {
           const style = document.createElement('style');
           style.id = 'agterm-theme';
-          style.textContent = '\(stylesheet(themed: themed))';
+          style.textContent = '\(stylesheet(themed: themed, reading: reading))';
           document.documentElement.prepend(style);
         })();
         """

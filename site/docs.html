@@ -1308,7 +1308,7 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
           <section id="settings" class="doc-v2" style="scroll-margin-top: 88px; padding-top: 56px">
 <h2>Customization &amp; settings</h2>
 <p><strong>Themes.</strong> View ▸ Select Theme… (also in the action palette) previews each of the 512 bundled themes on the open terminals as you move through the list. Enter keeps the theme and saves it to Settings; Esc goes back to the one you started on.</p>
-<p><strong>Settings (⌘,)</strong> has seven tabs. Most changes apply at once; a change of restore mode applies at the next launch. Hovering a setting's label explains what it does.</p>
+<p><strong>Settings (⌘,)</strong> has nine tabs. Most changes apply at once; a change of restore mode applies at the next launch. Hovering a setting's label explains what it does.</p>
 <h3 id="settings-general">General</h3>
 <ul>
 <li>Mouse scroll speed and right-click to paste.</li>
@@ -1341,6 +1341,15 @@ The Appearance tab.
 <li><strong>Inactive pane and backdrop mute</strong>: how much the terminal behind a floating panel dims, which covers the inactive half of a split and the session around a floating overlay or the quick terminal.</li>
 </ul>
 <p><strong>Reduce Transparency and Reduce Motion.</strong> With macOS Reduce Transparency on, translucent windows, palettes and switchers show opaque and unblurred; your saved opacity and blur are kept and come back when it is off. <strong>Ignore Reduce Transparency</strong> (off by default) keeps the window's opacity and blur anyway; palettes and switchers stay opaque. Reduce Motion keeps status colors and glyphs but stops their pulsing in the sidebar and the dashboard.</p>
+<h3 id="settings-pages">Pages</h3>
+<p>How markdown and text pages look, in a page over a session and in a folder's file view alike. A change shows on open pages at once.</p>
+<ul>
+<li><strong>Page colors</strong>: the terminal theme (default), Warm (a dark brown page) or Paper (a light page). Warm and Paper color code files too.</li>
+<li><strong>Text width</strong>: Narrow (default, about 75 characters a line) or Wide (about 105). Markdown only; a code file keeps its full width.</li>
+<li><strong>Font</strong>: sans-serif (default) or serif for markdown text. Code keeps its monospaced font.</li>
+<li><strong>Text size</strong>: Small, Medium (default) or Large for markdown text. ⌘+ and ⌘− still zoom the whole page.</li>
+</ul>
+<p>HTML pages, web pages and PDFs keep their own look. <code>agtermctl page style</code> sets the same four values.</p>
 <h3 id="settings-interface">Interface</h3>
 <figure>
 <img src="/assets/docs-settings-interface.webp" alt="Settings Interface tab with title bar and sidebar toggles, including Back and forward" width="360" height="559" loading="lazy">
@@ -2404,7 +2413,7 @@ A clicked <code>.patch</code>: the bar steps between changes and between files.
 <figure>
 <img src="/assets/docs-page-markdown.webp" alt="A markdown file rendered as a page in the terminal theme" width="1112" height="490" loading="lazy">
 <figcaption>
-A clicked <code>.md</code> file, rendered in the terminal's theme.
+A clicked <code>.md</code> file, rendered in the terminal's theme. <a href="#settings-pages">Settings ▸ Pages</a> changes its colors, width, font and size.
 </figcaption>
 </figure>
 <p><strong>Markdown pages</strong> show a leading YAML frontmatter block as code, pictures kept in the file's own folder, and the alt text of any other picture. They run none of the file's script and hand a web link to the browser only after asking. A relative link to another <code>.md</code> or <code>.markdown</code> file in the same folder or below opens in the same page, with Back and Forward. A file directly in <code>/</code> or your home folder keeps its links as text and shows no Back or Forward.</p>

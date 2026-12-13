@@ -398,7 +398,8 @@ struct WindowContentView: View {
                 } else if store.windowView == .automations, let center = actions.automations {
                     AutomationsPage(center: center, place: automationsPlace, store: store, actions: actions)
                 } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {
-                    FolderPage(browser: .of(folder), store: store, chromeText: chromeText, onClose: closeWindowView)
+                    FolderPage(browser: .of(folder), store: store, chromeText: chromeText,
+                               pageStyle: actions.settingsModel?.settings.effectivePageStyle ?? PageStyle(), onClose: closeWindowView)
                 } else if let center = actions.chatCenter, let channel = store.shownChat.flatMap({ center.chats.channel($0.number) }) {
                     ChatPage(center: center, channel: channel, chromeText: chromeText, actions: actions,
                              keyboardFree: palette.mode == nil && !pick.modalPending, onClose: closeWindowView)

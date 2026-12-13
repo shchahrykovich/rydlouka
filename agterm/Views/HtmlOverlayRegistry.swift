@@ -13,6 +13,9 @@ final class HtmlOverlayRegistry {
     var sharing: any HtmlSharing = SystemHtmlSharing()
     /// zoom is the page zoom every page shows at, pushed by `SettingsModel`.
     private(set) var zoom = 1.0
+    /// pageStyle reads how reading pages look from `SettingsModel`; the appearance broadcast that follows every
+    /// settings apply rebuilds the pages.
+    var pageStyle: () -> PageStyle = { PageStyle() }
     /// dispatch runs the requests pages send; `ControlServer` supplies it, and pages read it when a request arrives.
     var dispatch: HtmlBridgeDispatch?
     /// windowID names the window a store belongs to, so a page's untargeted request stays in its own window.
@@ -109,8 +112,9 @@ final class HtmlOverlayRegistry {
         for page in pages.values { page.webView.pageZoom = zoom }
     }
 
-    /// theme is the terminal theme's colors as a page's default style, the overlay's own background first.
-    func theme(backgroundColor: String?) -> HtmlOverlayTheme {
+    /// theme is the terminal theme's colors as a page's default style, the overlay's own background first;
+    /// `style` replaces the pushed page style for a view that observes the setting itself.
+    func theme(backgroundColor: String?, style: PageStyle? = nil) -> HtmlOverlayTheme {
         let background = backgroundColor.flatMap { NSColor(agtermHex: $0) } ?? GhosttyApp.shared.terminalBackgroundColor
             ?? NSColor(srgbRed: 0.157, green: 0.173, blue: 0.204, alpha: 1)
         let foreground = GhosttyApp.shared.terminalForegroundColor ?? .white
@@ -118,7 +122,7 @@ final class HtmlOverlayRegistry {
         return HtmlOverlayTheme(background: background.agtermHexString ?? "", foreground: foreground.agtermHexString ?? "",
                                 dark: ThemeBrightness.isDark(red: srgb.redComponent, green: srgb.greenComponent,
                                                              blue: srgb.blueComponent),
-                                palette: GhosttyApp.shared.terminalPalette)
+                                palette: GhosttyApp.shared.terminalPalette, style: style ?? pageStyle())
     }
 
     private func refreshThemes() {

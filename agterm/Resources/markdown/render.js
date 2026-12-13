@@ -87,4 +87,9 @@
     first.parentNode.insertBefore(box, first);
     item.classList.add('task');
   }
+
+  // a short inline code stays on one line; a long one may still wrap rather than run past the column
+  for (const code of page.querySelectorAll('code')) {
+    if (!code.closest('pre, table') && code.textContent.length <= 40) code.classList.add('agterm-whole');
+  }
 })();

@@ -216,13 +216,15 @@ private struct FolderWebView: NSViewRepresentable {
                 controller.addUserScript(WKUserScript(source: source, injectionTime: time, forMainFrameOnly: true, in: Self.world))
             }
             let file = URL(fileURLWithPath: shown.file)
-            view.appearance = NSAppearance(named: theme.dark ? .darkAqua : .aqua)
-            view.underPageBackgroundColor = NSColor(agtermHex: theme.background)
+            let reading = if case .page(_, let script) = shown.document { script != .none } else { false }
+            let page = reading ? theme.reading : theme
+            view.appearance = NSAppearance(named: page.dark ? .darkAqua : .aqua)
+            view.underPageBackgroundColor = NSColor(agtermHex: page.background)
             switch shown.document {
             case .waiting, .failure, .media, .preview:
                 break
             case .page(let html, let script):
-                add(theme.script(themed: true), .atDocumentStart)
+                add(theme.script(themed: true, reading: reading), .atDocumentStart)
                 if script == .markdown { add(MarkdownAssets.shared.script, .atDocumentEnd) }
                 if script == .text { add(MarkdownAssets.shared.textScript, .atDocumentEnd) }
                 view.loadHTMLString(html, baseURL: file)

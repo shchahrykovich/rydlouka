@@ -505,4 +505,12 @@ struct HtmlOverlayTests {
         #expect(store.closeViewerOnEscape(pane.id))
         #expect(session.paneOverlay(.right) == nil)
     }
+
+    @Test func aPageToneRecolorsOnlyThePagesAgtermRenders() {
+        let theme = HtmlOverlayTheme(background: "#101010", foreground: "#e0e0e0", dark: true, style: PageStyle(tone: .paper))
+        let authored = theme.stylesheet(themed: true)
+        #expect(authored.contains("--agterm-background: #101010") && !authored.contains("--agterm-page-paint"))
+        let reading = theme.stylesheet(themed: true, reading: true)
+        #expect(reading.contains("color-scheme: light") && reading.contains("--agterm-page-paint: #f3f0e8"))
+    }
 }

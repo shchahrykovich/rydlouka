@@ -138,6 +138,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case hooksList = "hooks.list"
     case browserClear = "browser.clear"
     case browserLinks = "browser.links"
+    case pageStyle = "page.style"
     case configReload = "config.reload"
     case themeSet = "theme.set"
     case themeList = "theme.list"
@@ -621,12 +622,11 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var chat: Int?
     /// automation holds what `automation.*` take besides the target.
     public var automation: AutomationArgs?
-    /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first
-    /// place where a folder or a workspace is looked for.
+    /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first place where a folder or a workspace is looked for.
     public var session: String?
-    /// job is the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session.
-    public var job: String?
+    public var job: String? // the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session
     public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
+    public var pageStyle: ControlPageStyle? // the parts `page.style` sets
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,

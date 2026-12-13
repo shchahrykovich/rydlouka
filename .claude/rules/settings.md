@@ -105,10 +105,11 @@ paths:
   contract, so freeing it risks a crash and the rare leak is accepted.
 - `.agtermAppearanceChanged` is required because terminal color is not observable; it updates
   `terminalColor`, quick-terminal backing, title/window appearance, and non-observable chrome mirrors.
-- Settings is a 620x770 eight-tab SwiftUI scene with explicit selection defaulting General, preventing
+- Settings is a 620x770 nine-tab SwiftUI scene with explicit selection defaulting General, preventing
   `com_apple_SwiftUI_Settings_selectedTabIndex` persistence. General holds Mouse and Sessions; the
   global-Ghostty-config toggle and its hint close Sessions, since a third section made the tab scroll.
-  Appearance holds Terminal and Window. Interface groups `InterfaceElement`s two per row, the Multiple Windows
+  Appearance holds Terminal and Window. Pages (`PagesSettingsView`) holds the four `PageStyle` pickers.
+  Interface groups `InterfaceElement`s two per row, the Multiple Windows
   toggle filling the half-cell an odd Sidebar element count leaves and otherwise sharing the last row with the
   Session info picker (`sessionInfoDisplay`, owned by [[sidebar]]), which takes that row alone at an odd count.
   The tab is full at 540x770: the quick terminal's panel size moved to General's Sessions section to make room
@@ -385,5 +386,9 @@ paths:
   commands through `SettingsModel.stepHtmlOverlayZoom`, which saves and mirrors to `HtmlOverlayRegistry`
   without `persistAndApply`: nothing else renders it, so a keypress must not broadcast an appearance change.
   No Settings control.
+- `pageTone`, `pageWidth`, `pageFont` and `pageSize` are raw `PageStyle` parts, nil for each default (terminal
+  theme, narrow, sans, medium), read and written only through `effectivePageStyle`. `HtmlOverlayRegistry.pageStyle`
+  reads the model live and the appearance broadcast rebuilds the pages; `FolderPage` takes the style as an input so
+  the folder view re-renders. The iPhone renders the default. The control catalog carries it as `page.style`.
 - These settings are GUI-only unless the control catalog explicitly says otherwise. Do not add settings
   commands merely to mirror chrome; user actions already have control coverage.

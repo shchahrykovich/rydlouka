@@ -75,6 +75,7 @@ final class SettingsModel {
         applyFlaggedViewLayout()
         GhosttyApp.shared.setSessionInfoDisplay(settings.effectiveSessionInfoDisplay)
         FolderOpener.chosenID = settings.folderOpenerApp
+        HtmlOverlayRegistry.shared.pageStyle = { [weak self] in self?.settings.effectivePageStyle ?? PageStyle() }
         applyHtmlOverlayZoom()
         TerminalInputSource.shared.setTarget(settings.terminalInputSource, mode: settings.effectiveInputSourceMode)
         ensureStarterKeymap()
@@ -286,8 +287,7 @@ final class SettingsModel {
         persistAndApply()
     }
 
-    /// Persist where a clicked web link opens; `browser` is the nil case, keeping `settings.json` minimal. Not a
-    /// ghostty key and nothing renders from it: each click reads the setting.
+    /// Persist where a clicked web link opens; `browser` is the nil case. Not a ghostty key: each click reads it.
     func setLinkOpenMode(_ mode: LinkOpenMode) {
         guard mode != settings.effectiveLinkOpenMode else { return }
         settings.linkOpenMode = mode == .browser ? nil : mode.rawValue
@@ -780,7 +780,8 @@ final class SettingsModel {
         """
     }
 
-    private func persistAndApply() {
+    func persistAndApply(_ change: (inout AppSettings) -> Void = { _ in }) {
+        change(&settings)
         try? save()
         apply()
     }

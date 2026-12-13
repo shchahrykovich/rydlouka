@@ -383,7 +383,7 @@ window's sidebar is currently shown — the read side of the write-only `sidebar
 can restore it, e.g. a tmux-style zoom that hides the sidebar and must re-show it only when it was
 visible before), `sidebarMode` (`tree` or `flagged` — the sidebar view mode, the read side of
 `sidebar mode`), `canGoBack`/`canGoForward` (whether `session go --to back|forward` has a session to go to; live,
-omitted by an agterm-server host), `linkOpenMode` (`browser`, `overlay`, `overlay95`, `overlay75` or `overlay50`, app-wide, the read side of `browser links`),
+omitted by an agterm-server host), `linkOpenMode` (`browser`, `overlay`, `overlay95`, `overlay75` or `overlay50`, app-wide, the read side of `browser links`), `pageStyle` (`tone`, `width`, `font`, `size`, app-wide, the read side of `page style`),
 `sidebarFlaggedLayout` (`flat`, `plain` or `tree` — how the flagged view is arranged, the read side
 of `sidebar flagged-layout`; app-wide, so every window reports the same value, under the ordinary tree
 too), `sidebarDensity` (`default` or `compact` — the sidebar row spacing, the read side of `sidebar density`;
@@ -2560,6 +2560,13 @@ only for a host the page could load: an unqualified name such as `localhost`, a 
 and later, a `.local` name, or a loopback, private or link-local IP address; `http` to any other host opens in
 the browser. `mailto`, `ftp` and `file` links are unaffected. The setting is the one in Settings > General > Open links in. App-global; refuses a target or
 `--window`. Read back `linkOpenMode` at the top of `tree --json`. No event reports a change.
+
+`agtermctl page style [--tone theme|warm|paper] [--width narrow|wide] [--font sans|serif] [--size small|medium|large]` - set
+how markdown and text pages look, or with no option print the current style; an option left out keeps its value. `tone theme`
+(default) uses the terminal theme's colors; `warm` (dark brown) and `paper` (light) replace them on markdown and code pages.
+`width` (`narrow` default), `font` (`sans` default) and `size` (`medium` default) apply to markdown text only. Open pages,
+folder views included, change at once; HTML, web and PDF pages keep their own look. Same setting as Settings ▸ Pages.
+App-global; refuses a target or `--window`. Read back `pageStyle` at the top of `tree --json`.
 
 ## router
 

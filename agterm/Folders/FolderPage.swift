@@ -7,6 +7,7 @@ struct FolderPage: View {
     let browser: FolderBrowser
     let store: AppStore
     let chromeText: Color
+    let pageStyle: PageStyle
     let onClose: () -> Void
 
     var body: some View {
@@ -23,7 +24,7 @@ struct FolderPage: View {
             Group {
                 if let file = browser.selected {
                     FolderFileView(file: file, root: browser.root, revision: browser.revision,
-                                   theme: HtmlOverlayRegistry.shared.theme(backgroundColor: nil),
+                                   theme: HtmlOverlayRegistry.shared.theme(backgroundColor: nil, style: pageStyle),
                                    onShow: { browser.show($0) }, onClose: onClose)
                 } else {
                     Text(hint).opacity(0.5)
