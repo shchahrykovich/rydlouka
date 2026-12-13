@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.8 - 2026-12-13
+
+### Bug Fixes
+
+- tables in Markdown pages keep their words whole. A short column, such as a column of file names, no longer shrinks to two letters wide while a long column takes all the width
+- in Automations ▸ Jobs, the filter is as wide as the list, and the name typed in the New Folder dialog is readable
+
 ## v1.7.7 - 2026-12-13
 
 ### Bug Fixes
