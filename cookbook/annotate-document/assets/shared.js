@@ -333,7 +333,7 @@ const submitKey = submitBtn.querySelector('.key').outerHTML;
 const restSubmit = () => {
   const n = blocking().length;
   submitBtn.classList.toggle('held', n > 0);
-  submitBtn.innerHTML = 'Submit' + (n ? '<span class="open">' + n + '</span>' : '') + submitKey;
+  submitBtn.innerHTML = '<span class="lbl">Submit</span>' + (n ? '<span class="open">' + n + '</span>' : '') + submitKey;
   if (n) submitBtn.setAttribute('aria-label', 'Submit, ' + n + ' unanswered'); else submitBtn.removeAttribute('aria-label');
 };
 let blocked = null;
@@ -351,6 +351,7 @@ const refuseSubmit = (open) => {
 // the rendered page disables Submit until its saved notes and cards are in, or an early press would submit without them
 const submit = () => {
   if (submitBtn.disabled) return;
+  disarmCancel();
   if (editing) editing.commit();
   const open = blocking();
   if (open.length) { refuseSubmit(open); return; }
@@ -392,6 +393,7 @@ const liftRefusal = () => {
 };
 const cancelBtn = document.getElementById('cancel-btn');
 const cancelLabel = cancelBtn.innerHTML;
+const phone = matchMedia('(max-width: 600px) and (pointer: coarse)');
 let cancelArmed = null;
 const disarmCancel = () => {
   if (!cancelArmed) return;
@@ -399,6 +401,17 @@ const disarmCancel = () => {
   cancelArmed = null;
   cancelBtn.innerHTML = cancelLabel;
   cancelBtn.classList.remove('danger');
+  submitBtn.style.flex = submitBtn.style.minWidth = submitBtn.style.overflow = '';
+};
+// on a phone the question hides the other buttons and the two left grow to fill the bar, which slides Submit
+// over Cancel's place, so a second tap there would submit; Submit keeps the left edge it had instead
+const pinSubmit = () => {
+  const left = submitBtn.getBoundingClientRect().left;
+  const bar = submitBtn.parentElement;
+  const end = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+  submitBtn.style.flex = '0 0 ' + Math.max(0, end - left) + 'px';
+  submitBtn.style.minWidth = '0';
+  submitBtn.style.overflow = 'hidden';
 };
 const cancel = () => {
   disarmSubmit();
@@ -406,6 +419,7 @@ const cancel = () => {
   const draft = editing && !editing.counted() && editing.ta.value.trim() ? 1 : 0;
   const pending = notes.size + draft + agentNotes.filter(userAnswered).length;
   if (pending && !cancelArmed) {
+    if (phone.matches) pinSubmit();
     cancelBtn.textContent = 'Discard ' + pending + (pending === 1 ? ' note?' : ' notes?');
     cancelBtn.classList.add('danger');
     cancelArmed = setTimeout(disarmCancel, 3000);
@@ -496,7 +510,9 @@ const openPick = (items, home, placeholder) => {
   filterPick('');
   tocEl.hidden = false;
   selectToc(tocHome);
-  tocQuery.focus();
+  // a touch screen would raise its keyboard over half the list, so the list takes the focus there, which also keeps
+  // a hardware keyboard's Space and Enter off a choice behind it; a typed letter moves to the search box in tocKeys
+  if (matchMedia('(pointer: coarse)').matches) tocList.focus({preventScroll: true}); else tocQuery.focus();
 };
 const closeToc = () => { tocEl.hidden = true; tocQuery.blur(); };
 const jumpPick = (it) => { closeToc(); it.go(); };
@@ -534,6 +550,10 @@ const wirePickers = () => {
 };
 // letters type into the search box, so only navigation keys are taken; editing chords like cmd-a stay
 const tocKeys = (ev) => {
+  if (ev.key.length === 1 && ev.key !== ' ' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && document.activeElement !== tocQuery) {
+    tocQuery.focus();
+    return;
+  }
   const step = {ArrowDown: 1, ArrowUp: -1};
   if (ev.ctrlKey && (ev.key === 'n' || ev.key === 'p')) { ev.preventDefault(); selectToc(tocSel + (ev.key === 'n' ? 1 : -1)); return; }
   if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey || ev.altKey)) { ev.preventDefault(); return; }
