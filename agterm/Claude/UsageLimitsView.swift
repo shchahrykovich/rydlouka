@@ -44,13 +44,15 @@ struct UsageLimitsView: View {
 
     @ViewBuilder private func bars(_ configuration: ClaudeConfiguration) -> some View {
         let failure = model.limitFailures[configuration.id]
+        let now = Date()
         if let week = model.weeks[configuration.id] {
-            bar("This week", part: week.usedPart, isNearlyUsed: week.weekIsNearlyUsed,
+            bar("This week", part: week.usedPart, color: UsageColor.week(LimitTone(used: week.usedPart, resetsAt: week.end, now: now)),
                 note: "About \(dollars(week.weekMicros - week.usedMicros)) left until \(week.end.formatted(.dateTime.weekday(.wide))), \(UsageTime.clock(week.end))")
-            bar("Today", part: week.todayPart, isNearlyUsed: week.todayIsNearlyUsed,
+            bar("Today", part: week.todayPart, color: UsageColor.limit(week.todayIsNearlyUsed),
                 note: "About \(dollars(week.todayLimitMicros - week.todayMicros)) left for today")
         } else if let limit = model.snapshots[configuration.id]?.plan?.limits.week {
-            bar("This week", part: limit.usedPercent / 100, isNearlyUsed: limit.usedPercent >= 90,
+            let part = limit.usedPercent / 100
+            bar("This week", part: part, color: UsageColor.week(LimitTone(used: part, resetsAt: limit.resetsAt, now: now)),
                 note: limit.resetsAt.map { "Resets \(UsageTime.reset($0))" } ?? "")
         } else if failure == nil {
             Text(model.present.contains(configuration.id) ? "The limits were not read yet." : "There is no folder \(configuration.folder).").usageSecondary()
@@ -60,14 +62,14 @@ struct UsageLimitsView: View {
         }
     }
 
-    private func bar(_ name: String, part: Double, isNearlyUsed: Bool, note: String) -> some View {
+    private func bar(_ name: String, part: Double, color: Color, note: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).fontWeight(.medium)
                 Spacer()
                 Text(Self.percent(part)).font(.system(size: 20, weight: .semibold)).monospacedDigit()
             }
-            UsageBar(part: part, color: UsageColor.limit(isNearlyUsed))
+            UsageBar(part: part, color: color)
             Text(note).usageSecondary()
                 .help("Claude Code gives only the percent. The dollars come from the cost of your sessions.")
         }

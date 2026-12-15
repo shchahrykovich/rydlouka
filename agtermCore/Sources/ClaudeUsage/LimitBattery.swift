@@ -7,7 +7,15 @@ public enum LimitTone: Sendable, Equatable {
 
     /// `elapsed` is the part of the week that has passed; nil when the reset time is unknown.
     public init(used: Double, elapsed: Double?) {
-        if used >= WeekStatus.nearlyUsed { self = .bad } else if let elapsed, used > elapsed { self = .warn } else { self = .ok }
+        if used >= 1 {
+            self = .bad
+        } else if let elapsed, used <= elapsed {
+            self = .ok
+        } else if used >= WeekStatus.nearlyUsed {
+            self = .bad
+        } else {
+            self = elapsed == nil ? .ok : .warn
+        }
     }
 
     public init(used: Double, resetsAt: Date?, now: Date) {

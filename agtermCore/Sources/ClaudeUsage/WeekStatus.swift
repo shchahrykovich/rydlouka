@@ -36,7 +36,7 @@ public struct WeekStatus: Codable, Equatable, Sendable {
     }
 
     public static let length: TimeInterval = 7 * 24 * 3600
-    /// From this part of a limit on, its number is shown in orange.
+    /// From this part on a limit is nearly used; `LimitTone` also looks at how much of the week has passed.
     static let nearlyUsed = 0.9
 
     public var start: Date
@@ -96,5 +96,4 @@ public struct WeekStatus: Codable, Equatable, Sendable {
     }
 
     public var todayIsNearlyUsed: Bool { todayPart >= Self.nearlyUsed }
-    public var weekIsNearlyUsed: Bool { usedPart >= Self.nearlyUsed }
 }
