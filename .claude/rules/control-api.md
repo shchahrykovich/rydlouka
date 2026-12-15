@@ -264,7 +264,7 @@ renumbering. Do not reintroduce a count anywhere.
 - `session.detach`, `session.reattach`, `workspace.detach`, `workspace.reattach`: a remote window's rows only
 - `keymap.reload`, `keymap.list`, `keymap.run`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `page.style`, `config.reload`, `theme.set`, `theme.list`,
   `restore.capture`,
-  `restore.clear`, `restore.mode`, `version`, `update.check`
+  `restore.clear`, `restore.mode`, `version`, `update.check`, `remote.list`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
 - `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`, `folder.take`,
@@ -543,7 +543,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   token is refused even beside `--pane`, unlike `session.restore`. Non-live and scratch panes are refused; a server
   window's row goes to its server as `RemoteOperation.restart`, and a row attached from another host to its origin
   (Remote sessions), which then publishes the respawn as `ownerRespawned` does, through `publishRespawn`. A confirmed receipt (`result.restart`) for a pane the window lays out ends with `leadRestartedPane`'s claiming
-  attach on both routes: the old attachment can still report leader, so its role proves nothing about the new shell. It clears the pane's status, ask, HUD and pane overlay through `AppStore.clearPaneOwnedState`
+  attach on both routes: the old attachment can still report leader, so its role proves nothing about the new shell. It clears the pane's status, ask, HUD, pane overlay and captured command through `AppStore.clearPaneOwnedState`
   and leaves `initialCommand` and restore pins alone. Control-native, with no menu item. It leaves the
   accept thread like `zmx.tree`, because the shell it starts calls this socket while the reply is pending.
 - Every daemon kill in `ZmxClient` hangs up the shell's FOREGROUND JOB, and nothing else. `zmx kill`
@@ -1361,7 +1361,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   for its own overlay commands, its window as `target` for the window-object commands and as `args.window`
   otherwise. An explicit target, `active`, window or batch resolves as over the socket; `zmx.attach`,
   `zmx.attach.group`, `dashboard` and `recent.open` keep their ids and get the page's window when they name none, and `hooks.*`, which
-  refuse any window, and `browser.clear`, `browser.links`, `page.style`, `recent.list`, `recent.clear` and `update.check` get none.
+  refuse any window, and `browser.clear`, `browser.links`, `page.style`, `recent.list`, `recent.clear`, `update.check` and `remote.list` get none.
   `sidebar` and `sidebar.mode` read no window, so a page drives the frontmost one.
   `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve` and
   `session.companion.page.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.
@@ -1576,8 +1576,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - Resolve targets in order and deduplicate by session+pane, then cap panes app-side at
   `DashboardLayout.maxCells` 9. Append dropped-pane text to unresolved text with `;`. Guard emptiness on the
   EXPANDED members, never the resolved ids: with pane refs they diverge, and opening on an empty set clears
-  zoom and silently closes a live dashboard. MRU takes up to nine valid recency entries before expansion and
-  errors on an empty window.
+  zoom and silently closes a live dashboard. MRU takes up to nine valid terminal recency entries in the
+  window's `navigableSessions` scope before expansion and errors when that scope has none.
 - `closePrimaryPane` promotes a split survivor into the primary slot, so `DashboardController`
   `promoteSplitMember` rewrites that session's `.split` cell to `.primary` from `agtermApp.handlePaneExit`.
   Reconcile cannot do this: `closeSplit` and `closePrimaryPane` leave identical `hasSplit == false` state,
@@ -2106,7 +2106,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   classifier behind both the tree read and the restore capture, so it would change what restore re-runs too.
   The basename comes from `stripLoginDash(argv)[0]`, in that order: `basename` splits on `/`, so it drops the
   login mark from `-/bin/zsh` but keeps it on the bare `-zsh`.
-- `remoteHost` names the machine a teleported session is attached to and is omitted for a local one. It is
+- `remoteHost` names the machine an attached session comes from and is omitted for a local one. It is
   saved with an attached row and set again at relaunch (Remote sessions owns that), while a remote window rebuilds
   its rows from the server's catalog with both remote fields set.
   `remoteSessionID`, on the node and on `remote.opened` / `remote.closed`, is the origin's id the row shows.
@@ -2160,10 +2160,11 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   actually WROTE in `result.count` plus its own `result.text`; counting the slots afterwards instead would
   read a stale split capture as a fresh one. It runs only when `rerun` is configured for the next launch;
   configured `none` and `live` refuse and name that mode. This is the one place the API does not follow
-  `session.restore`'s note-and-succeed behavior: see [[settings]] for why the two differ and for the exits
-  the command exists for.
+  `session.restore`'s note-and-succeed behavior: see [[settings]] for why the two differ. Unlike a
+  `ForegroundAutosave` sample, it keeps a program running outside its pane's directory.
 - `restore.clear` clears captured main/split foreground commands across open windows and saves immediately.
   It never clears durable `initialCommand`; it is app-global and works in every mode.
+  In `rerun` and `live` it lasts only until the next `ForegroundAutosave` pass or exit capture; see [[settings]].
 - The captured slots are deliberately NOT a read surface: neither command exposes what is armed, and the
   tree's `foreground`/`splitForeground` answer from the LIVE process, never from the slot. They read nil for
   an armed capture whose command has since exited, and nil again in the pre-mount launch gap where the
@@ -2226,7 +2227,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   print a future mode as `none` — the mode whose next launch reaps every daemon. The dispatcher parses
   strictly instead and refuses an unknown mode by name. Same reason the zmx states are strings: a strict
   enum would make one future value fail the WHOLE response.
-- Setting the mode changes nothing this launch, and that is not a shortcut: a pane is wrapped in a daemon
+- Setting the mode changes no running pane, only what captures follow, and that is not a shortcut: a pane is wrapped in a daemon
   or not at the moment it is created, so no setting can retrofit a running shell. The host rolls memory
   back on a failed write, following `AppStore.setRestoreCommand` — acknowledging a policy the disk
   rejected promises a next launch that is not coming.
@@ -2328,7 +2329,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 
 - `zmx.tree` lists another Mac's attachable sessions and `zmx.attach` opens one of them here. `zmx.attach`
   imports one session, its split included, and `zmx.attach.group` a top-level session with its companions;
-  whole-workspace teleport is out of scope, and several remote
+  attaching a whole workspace is out of scope, and several remote
   rows may sit side by side.
 - `session.remote.new` creates a session on another host and attaches it into the destination window's current
   workspace; it is its own wire command for the older-app reason companions are. `RemoteSessionCreate` parses it and
@@ -2339,6 +2340,17 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   `createRemoteSession`, shared by the GUI and control, runs the create once; an unattached session is named with
   `zmx attach HOST ID`, and an undecodable reply is reported as an unknown outcome, never resent. It is in `localOnlyCommands` and `waitsOnNetwork`, and agterm-server
   refuses it as a command that makes a Mac viewer.
+  `noSelect` lands the row unselected through `RemotePlacement.select`. `workspace` names an existing ORIGIN workspace
+  by id or `root` in place of `workspaceName`, never with it, and the origin argv then carries no `--create-workspace`.
+  An older app refuses both fields, since its parse rejected them.
+- `remote.list` reads `remotes.conf` and marks this Mac's entry `self`: `RemoteSelf.isSelf` matches the `ssh -G`
+  hostname, or an address it resolves to, against this Mac's names, interface addresses and loopback, and requires
+  the `ssh -G` port to be one this Mac's sshd listens on, so a forwarded loopback port stays remote.
+  `RemotesWatcher` runs the gatherer on a thread off the main actor at each file change and on `RemoteLinkObserver`'s retry,
+  publishing entries with their flags, and `configuredRemotes` drops self entries for the File-menu pickers.
+  App-global (`ControlDispatcher+Update`), in neither remote routing list, so a remote window frontmost still gets
+  this Mac's file. It is in `waitsOnNetwork` because its reply waits for a pass still running. agterm-server
+  refuses it by approved exception: a server has no `remotes.conf`.
 - Every Mac path that can start a program in an origin pane it then attaches sends `ControlArgs.attachPending`
   (CLI `--attach-pending`): a remote session or terminal companion create with a command, Duplicate as Companion,
   and `RemoteOperation.attachesPane` and `AttachedForward.attachesPane` (restart, a scratch with a command); paths
@@ -2968,6 +2980,9 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   A viewer's hello sets `CatalogHello.pageRows`; `CatalogHub` sends any other viewer the catalog without page rows,
   diffing the filtered catalogs and padding the revisions it skips with `catalog.skip` frames, an unknown kind an older
   viewer steps past. A companion of a filtered page row loses its `parent` there and shows top-level.
+  The iPhone app sets it too, and opens a page row as a `PageSession` through the same `page-attach`.
+  Backgrounding the phone ends its ssh link, so there a lost channel keeps the loaded page and the next claim replaces
+  only the channel (`PanePages.rejoin`); a URL page claims no channel, the catalog alone ending it.
 - A remote window builds a page row as `.page` content with no presentation stream (`catalogRowAdded`):
   `ControlServer+CatalogPage` claims a view through the server's `page-attach` and shows it with the shared replica
   builder. Waiting for the catalog connection, an unreachable server and a channel end retry, and each shows the

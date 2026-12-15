@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, make markdown pages easier to read (warm or paper page, narrow column, serif, larger text), show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -193,11 +193,13 @@ reconnect. `agtermctl version` adds an
 from Fresh shells or Re-run commands to Live sessions, the current shells end at the first clean quit. The
 first Live launch starts captured foreground commands again where possible; shell state is lost.
 
-On a clean quit, agterm leaves live daemons running and captures each open pane's foreground command as a
-fallback. A surviving daemon ignores that payload on the next launch. If an orderly machine restart removed
+In Re-run commands and Live sessions agterm captures each open pane's foreground command every 5 minutes and
+again at a clean quit. A pane whose program is gone at the next launch, after a crash or a power loss too, starts the
+last captured command. The 5-minute capture takes only a program running in its pane's own directory. A surviving
+daemon ignores that payload. If a machine restart removed
 the daemon, zmx creates it with the captured command and the pane remains live. A pane starts a fresh shell
-instead when its window was closed before quit, a hard power loss or force quit skipped capture, or the
-command is denylisted or carries a control character. SIGTERM leaves live daemons running but skips capture.
+instead when its window was closed before quit, nothing was captured yet, its directory no longer exists, or the
+command is denylisted or carries a control character. SIGTERM leaves live daemons running and the last capture in place.
 `tree --json` is the only backing indicator: primary and split entries report `surfaces[].backedByZmx`, and
 the session-level `backedByZmx` is true only when every existing primary or split is backed. The sidebar has
 no zmx glyph.
@@ -221,8 +223,9 @@ agtermctl session new --cwd ~/proj --name worker \
 The session closes when this command exits unless `--wait` holds the final output. In Live sessions mode the
 command is a create-only zmx payload, which bypasses the 1,024-byte PTY input cap. A surviving daemon ignores
 the payload; a new daemon runs it. A command that ends within a moment of the pane's creation can lose its
-output and leave only `agterm: session is gone`. After a clean quit, a missing daemon
-replays the captured running command inside a new persistent shell. The exclusions above start a fresh shell.
+output and leave only `agterm: session is gone`. A missing daemon
+replays the captured running command inside a new persistent shell, or runs this command when none was captured or
+the pane's directory is gone. The other exclusions above start a fresh shell.
 
 `session type` drives an ALREADY-RUNNING program — it is not a launcher. Its keystrokes land in a line
 buffer you do not own: a newline submits (a multi-line brief becomes N premature Enters), and the user
@@ -676,7 +679,8 @@ enters/exits only this zoom mode, not macOS window zoom.
 
 **dashboard** — `dashboard <ids…> [--font-size N | --auto-size] [--window W]` opens a view-only grid
 showing the named sessions' live panes; `dashboard --mru [--font-size N | --auto-size] [--window W]`
-opens the window's most-recently-used sessions instead of naming ids; `dashboard --close [--window W]`
+opens the window's most-recently-used sessions instead of naming ids (within the flagged view or the workspace
+filter while one is on); `dashboard --close [--window W]`
 closes it. The cell unit is a session+pane: a non-split session is one cell, and a SPLIT session shows as
 TWO cells (its left/primary pane and its right/split pane) — unless the id carries a `:left`/`:right` pane
 suffix (`dashboard <a>:left <b>:right`), which places THAT PANE ALONE; the suffix is the same form
@@ -808,12 +812,11 @@ appearance automatically; `theme set --dark none` stops tracking. The app defaul
 **agterm** theme; omit the name for ghostty's built-in default ("default ghostty"); an unknown name errors.
 
 **restore** - `restore capture` - capture every pane's running command now, into the slot the quit-time
-capture fills, so an exit that never reaches a clean quit (a force quit, a crash, a hard reset) still
-restores; prints how many panes were captured and runs only in `rerun` mode, otherwise refusing and naming
-the active mode · `restore clear` - clear every session's saved foreground command in any mode so the next
-restart restores plain shells in rerun mode · `restore mode [none|rerun|live]` - read the policy (what
+capture fills; prints how many panes were captured, and refuses unless `rerun` is configured for the next launch ·
+`restore clear` - clear every session's saved foreground command in any mode, until the next automatic capture ·
+`restore mode [none|rerun|live]` - read the policy (what
 settings hold, what this launch requested, what it got, whether a restart is needed) or write it for the
-NEXT launch; setting it changes nothing in the running app, because a pane is wrapped in a daemon or not
+NEXT launch; setting it changes no running pane, because a pane is wrapped in a daemon or not
 at the moment it is created.
 
 **recent** - `recent list` - the File ▸ Open Recent entries, newest first, each with its full id, kind,
@@ -870,8 +873,10 @@ pane's `remote` in `tree` says where its next one goes. The overlay's program st
 the far side needs `agtermctl` installed by the cask or the Help action: a machine merely running agterm
 has no CLI an ssh command can find. Every zmx command needs a running agterm.
 `session new --remote HOST` creates a new session on another Mac in Live sessions mode or an agterm-server
-host and attaches it into the window's current workspace (File ▸ New Remote Session…); see reference.md under
-`session new --remote`.
+host and attaches it into the window's current workspace (File ▸ New Remote Session…), unselected with `--no-select`,
+in an existing host workspace with `--workspace ID|root`; see reference.md under `session new --remote`.
+`remote list [--json]` prints `remotes.conf` in file order with `self: true` on the entry that is this Mac (one
+file can list every Mac; the File-menu host pickers leave this Mac out); details under `remote list` in reference.md.
 
 **clipboard** — `clipboard set [TEXT]` — copy text to the clipboard of every terminal showing the pane
 the command runs in; the text is the argument, or stdin when omitted (`git diff | agtermctl clipboard set`).
@@ -1305,8 +1310,8 @@ the read-back and what the server refuses. `session overlay open --page|--compan
 from a file on the host or a URL, which a Mac's remote window shows as a page row.
 `agtermctl server install HOST`, run on the Mac, installs or upgrades the server release matching that app's own
 bundle (reference.md "server").
-The agterm iPhone app is one more viewer of the same streams: paired with `phone pair`, it lists a host's sessions
-and leads one pane at a time; Claude's own questions wait on its list while no Mac is in use and, on agterm-server, nothing is attached to the pane (`ask open --agent-question`).
+The agterm iPhone app is one more viewer of the same streams: paired with `phone pair`, it lists a host's sessions,
+page sessions included, and leads one pane at a time; Claude's own questions wait on its list while no Mac is in use and, on agterm-server, nothing is attached to the pane (`ask open --agent-question`).
 A session that turns `blocked` or holds a question for the phone, while nobody views its pane, alerts the phone once per
 wait, held back while the host or an attached Mac is in use (`HOST: SESSION needs you`) through agterm's push relay; `phone list --json` shows `push` per phone.
 The same `window remote open` also opens one window of another Mac in Live sessions mode (`--origin-window W`

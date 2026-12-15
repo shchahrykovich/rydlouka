@@ -17,6 +17,9 @@ C-boundary concurrency before changing the bridge.
   name it with its fix as a question, never as out of scope.
   A control that already exists elsewhere in the app (a search bar, a button, a picker) looks and behaves the same
   in the new place: reuse its component, and show the user the rendered result before writing tests.
+- The iPhone app follows the Mac's visual rules: order, icons, labels, colors and status marks.
+  A difference needs a reason that comes from iOS or from data the phone is not sent; a phone or sidebar change
+  checks the other side.
 - Judge any change that can leave a long-standing visual artifact by what the user is left looking at,
   never by whether the mechanism is sound. A panel, badge, marker or overlay that outlives the thing it
   describes is a defect however correct the code that posted it. Give it a way to clear itself, and put
@@ -295,6 +298,9 @@ function, branch or parameter, or a coverage percentage.
   Edge cases, minor bugs, and other small findings never block the PR: approve and merge, leaving a note
   for the contributor. That note is where a recipe finding ends: never file it in `docs/backlog/`, which
   is for code the project owns, and never edit a recipe's prose unprompted.
+- A custom command or recipe ends every outcome the user would wonder about (success, refusal, failure) in a HUD or
+  notification. Its output goes nowhere, so a printed error or an exit status is a silent failure.
+  When the session it reports to may be gone, fall back to a notification that needs no session.
 - A recipe's Limits list only what the recipe causes or cannot do, never general agent behavior.
   State what the recipe guarantees before a side effect, so the side effect never reads as misrouting.
 - agterm runs only on macOS, so POSIX portability is never a finding by itself. A shellcheck SC3xxx on a

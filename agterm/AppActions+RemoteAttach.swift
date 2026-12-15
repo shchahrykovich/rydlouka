@@ -78,33 +78,41 @@ extension AppActions {
     /// forwardAttached sends a GUI action on a row attached from another host to its origin, showing the ssh wait and a
     /// failure in a HUD over the row; false when `id` is not such a row, which then runs here as before.
     func forwardAttached(_ request: ControlRequest, row id: UUID, in store: AppStore, action: String) -> Bool {
+        guard let forward = attachedForwarding(request, row: id, in: store, action: action) else { return false }
+        Task { _ = await forward() }
+        return true
+    }
+
+    /// attachedForwarding resolves `forwardAttached`'s route now and runs it when called, answering whether the whole
+    /// route succeeded; nil when the action runs on this Mac.
+    func attachedForwarding(_ request: ControlRequest, row id: UUID, in store: AppStore, action: String) -> (() async -> Bool)? {
         guard let remoteAttacher, let row = store.session(withID: id), let origin = AttachedOrigin(row),
-              let route = remoteAttacher.attachedRoute(request) else { return false }
-        guard let windowID = library.windowID(for: store) else { return true }
-        let hud = RemoteAttachHud(attacher: remoteAttacher, session: id.uuidString, window: windowID.uuidString, action: action)
-        if case .refused(let refusal) = route {
-            hud.fail(refusal.error ?? "\(action) is not available here")
+              let route = remoteAttacher.attachedRoute(request) else { return nil }
+        guard let windowID = library.windowID(for: store) else { return { false } }
+        return {
+            let hud = RemoteAttachHud(attacher: remoteAttacher, session: id.uuidString, window: windowID.uuidString, action: action)
+            if case .refused(let refusal) = route {
+                hud.fail(refusal.error ?? "\(action) is not available here")
+                return false
+            }
+            hud.progress("asking \(origin.host)…")
+            let reply = await remoteAttacher.runRemoteRoute(route, recordsHistory: true)
+            guard reply.ok else {
+                hud.fail(reply.error ?? "\(action) did not reach \(origin.host)")
+                return false
+            }
+            hud.close()
+            store.noteUserActivity()
             return true
         }
-        hud.progress("asking \(origin.host)…")
-        Task {
-            let reply = await remoteAttacher.runRemoteRoute(route, recordsHistory: true)
-            if reply.ok {
-                hud.close()
-                store.noteUserActivity()
-            } else {
-                hud.fail(reply.error ?? "\(action) did not reach \(origin.host)")
-            }
-        }
-        return true
     }
 
     static let remoteAttachErrorSeconds: Double = 5
     /// remoteAttachProgressSeconds makes a progress panel timed, so a soft-closed session drops it.
     static let remoteAttachProgressSeconds: Double = 30
 
-    /// configuredRemotes is what `remotes.conf` lists; an unreadable file reads as none.
-    var configuredRemotes: [RemoteEntry] { settingsModel?.remotes.entries ?? [] }
+    /// configuredRemotes is what `remotes.conf` lists other than this Mac; an unreadable file reads as none.
+    var configuredRemotes: [RemoteEntry] { settingsModel?.remotes.others ?? [] }
 
     /// attachRemote asks which configured machine to attach from, in the window's picker; a single entry
     /// needs no question.
@@ -221,15 +229,18 @@ extension AppActions {
     }
 
     /// pickRemote asks for one `remotes.conf` entry in `windowID`'s picker, skipping the question for one entry.
+    /// It waits for a self check still running, since the menu keeps the previous list until it lands.
     private func pickRemote(prompt: String, in windowID: WindowInfo.ID, then use: @escaping (String) -> Void) {
-        let remotes = configuredRemotes
-        guard uiActionsEnabled(for: windowID), let first = remotes.first,
-              let controller = PickRegistry.shared.controller(for: windowID) else { return }
-        guard remotes.count > 1 else { return use(first.destination) }
-        let items = remotes.map {
-            ControlPickItem(id: $0.destination, label: $0.label, subtitle: $0.label == $0.destination ? nil : $0.destination)
-        }
+        guard uiActionsEnabled(for: windowID), let watcher = settingsModel?.remotes else { return }
         Task {
+            await watcher.settled()
+            let remotes = watcher.others
+            guard uiActionsEnabled(for: windowID), let first = remotes.first,
+                  let controller = PickRegistry.shared.controller(for: windowID) else { return }
+            guard remotes.count > 1 else { return use(first.destination) }
+            let items = remotes.map {
+                ControlPickItem(id: $0.destination, label: $0.label, subtitle: $0.label == $0.destination ? nil : $0.destination)
+            }
             let pick = PendingPick(id: UUID().uuidString, items: items, prompt: prompt)
             guard let picked = await controller.pick(pick), picked.result == .picked, let destination = picked.id else { return }
             use(destination)

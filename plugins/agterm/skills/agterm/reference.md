@@ -569,9 +569,9 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   `commandWait`. Live sessions mode passes the command as a create-only zmx payload, which bypasses the
   1,024-byte PTY input cap. A surviving daemon ignores the payload; a new daemon runs it, and the pane closes or,
   with `--wait`, holds when the command exits, as in the other modes. A command that ends within a moment of the
-  pane's creation can lose its output: the pane then shows only `agterm: session is gone`. After a clean quit, a missing daemon
-  is recreated running whatever that pane's foreground command was; if the command had already exited, or the
-  quit never happened, the pane comes back as a fresh shell.
+  pane's creation can lose its output: the pane then shows only `agterm: session is gone`. A missing daemon
+  is recreated running that pane's last captured foreground command (see [restore modes](#restore-modes)), or this
+  command when none was captured.
   The command is persisted (`SessionSnapshot.initialCommand`) and starts again on restore in Re-run commands
   mode; a captured foreground takes precedence over it. Fresh shells mode restores a plain shell. `--name`
   seeds the session's custom name (the sidebar label; blank/omitted leaves the auto basename),
@@ -624,18 +624,20 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   A page companion shows an HTML page instead of a terminal and never starts a shell; it is created with
   `session overlay open --html FILE --companion` or `--url URL --companion` (see that entry). A top-level page
   session (`--page`) can be a parent too.
-- `session new --remote HOST [--origin-window W] [--workspace-name NAME] [--cwd DIR] [--command CMD] [--window W]` -
+- `session new --remote HOST [--origin-window W] [--workspace-name NAME | --workspace ID|root] [--cwd DIR] [--command CMD] [--no-select] [--window W]` -
   create a session on HOST (an ssh destination running agterm in Live sessions mode, or agterm-server) and attach it
   here at the end of the window's current workspace, selected; prints the new row's id. On HOST it goes into the
   workspace named `--workspace-name`, default the current workspace's name, the first when several share it,
   created when missing, and selects
   nothing there. When the current container here is the top-level sessions and no `--workspace-name` is given, it
   goes among HOST's top-level sessions, and a HOST predating them refuses before creating anything; a
-  `--workspace-name` still names HOST's workspace while the row here lands among the top-level sessions. `--origin-window` names a Mac's window by id or unique prefix, needed when it has several open;
+  `--workspace-name` still names HOST's workspace while the row here lands among the top-level sessions. `--workspace`
+  names an existing HOST workspace by id, or `root`, and creates nothing; it excludes `--workspace-name`. `--no-select`
+  attaches the row without selecting it. `--origin-window` names a Mac's window by id or unique prefix, needed when it has several open;
   agterm-server refuses it. `--cwd` and `--command` are HOST's. A host that does not answer or does not report Live
   sessions or agterm-server is refused before anything is created. The create is sent once: a session created but
   not attached is named in the error for `zmx attach HOST ID`, and a lost reply is reported as an unknown outcome. Refuses `--parent`,
-  `--workspace`, `--create-workspace`, `--after`, `--before`, `--wait`, `--name`, `--no-select`, `--tint` and
+  `--create-workspace`, `--after`, `--before`, `--wait`, `--name`, `--tint` and
   `--op-id`; refused in a remote window. Too old an app: `the running app is too old for remote sessions`. GUI twin:
   File ▸ New Remote Session…, a palette row, keyless `new_remote_session`. Read back `remoteHost` and
   `remoteSessionID`. Wire command `session.remote.new`.
@@ -1799,6 +1801,12 @@ A remote window mirrors agterm-server's catalog on a Linux host (docs: agterm.co
 window of another Mac in Live sessions mode (docs: agterm.com/docs#remote-window-mac). The window commands run on
 the Mac showing it; `catalog` is served by agterm-server and by that other Mac.
 
+- `remote list [--json]`: the `remotes.conf` entries in file order as `result.remotes.entries`, each `destination`,
+  `label` and `self: true` on the entry that is this Mac (omitted otherwise). An entry is this Mac when its destination,
+  as `ssh -G` resolves it, names this Mac, one of its addresses or loopback, on a port this Mac's sshd listens on, so
+  a loopback port forwarded to a container or VM stays remote. Human form: `destination  label  (this Mac)`, the label
+  only when it differs. App-global, answered by this Mac with a remote window in front; target and `--window` are
+  refused; agterm-server refuses it. Wire command `remote.list`.
 - `window remote open HOST [--origin-window W]`: open a window mirroring HOST's agterm-server or a window of the
   Mac HOST (an ssh destination), or raise the one already showing it; prints the window id. `--origin-window` names
   the Mac's window by id or unique prefix: a Mac with one open window needs none, one with several is refused with
@@ -1932,9 +1940,9 @@ leaves any open dashboard untouched. The 9-cell cap counts PANES (laid out `ceil
 each session expands into its pane cells: if the panes exceed 9 the first 9 are kept and the dropped-pane
 count is reported in the response text (`dropped N pane(s) beyond the 9-cell limit`, appended to any
 `unresolved:` note with `; `). `--window` targets a specific window's dashboard (default: the frontmost).
-`--mru` draws its members from the window's recency (most-recent first); it is mutually exclusive with
-explicit ids and `--close`, composes with the font flags and `--window`, and errors with `no recent
-sessions` when the window has none.
+`--mru` draws its members from the window's recency (most-recent first), limited to the flagged view or the
+workspace filter while one is on; it is mutually exclusive with explicit ids and `--close`, composes with the
+font flags and `--window`, and errors with `no recent sessions` when that scope has no recent terminal session.
 
 A cell placed by a `:right` ref FOLLOWS its pane through promotion: when a split session's main shell
 exits, agterm promotes the survivor into the primary slot, and the grid rewrites that cell to `<id>:left`
@@ -2158,8 +2166,8 @@ the ⌃⇧P palette "Toggle Sidebar", and the ⌃⌘S keymap action (`toggle_sid
 workspace tree and the flagged working set (the durable per-session `flag`; in the default flat layout
 each flagged row is labeled `session : workspace`, even across workspaces). `toggle` is the default; idempotent
 (delta-computed); an unknown mode is an error, and `no open window` when none is open. Persisted
-per-window. While in `flagged` mode, `session go` navigation (and the Ctrl-Tab MRU switcher) is scoped
-to the flagged sessions only; back in `tree` it spans the marked workspaces' sessions (while the focus
+per-window. While in `flagged` mode, `session go` navigation (and the Ctrl-Tab MRU switcher and `dashboard --mru`) is
+scoped to the flagged sessions only; back in `tree` it spans the marked workspaces' sessions (while the focus
 filter is applied) or all sessions. The GUI half is the bottom-bar flag button, View ▸ Show Flagged / Show All, and the
 ⌃⇧P palette. Use with `session flag` to build and view a cross-workspace working set.
 
@@ -2470,7 +2478,7 @@ so `{AGT_SESSION_NAME}` and `{AGT_SESSION_PWD}` are as untrusted as `{AGT_SELECT
 
 - `{AGT_SESSION_NAME}` / `$AGT_SESSION_NAME` — the session's display name (the focused pane's terminal title, remote-settable via OSC).
 - `{AGT_SESSION_PWD}` / `$AGT_SESSION_PWD` — the working directory of the pane the command fired from,
-  the scratch terminal included. For a session opened by `zmx attach` the path can be remote: the session starts with local HOME and follows subsequent cwd
+  the scratch terminal included. For a session opened by `zmx attach` the path can be remote: the session starts with the origin's directory and follows subsequent cwd
   reports. See Remote sessions. On any session the command itself starts in that path only when it
   exists here as a directory, else in local HOME, so a deleted directory does not stop it; the variable
   keeps the reported path either way.
@@ -2777,12 +2785,18 @@ started with, so a change applies after restarting agterm.
 - **Live sessions** wraps primary and split panes with zmx and reattaches to their running processes. Zsh or
   fish must be the macOS login shell. Scratch, overlay, and quick terminals remain temporary.
 
-Closing agterm or sending it SIGTERM ends the attach clients and leaves live daemons running. A clean quit
-also captures each live pane's foreground command, so a daemon missing after an orderly machine restart is
-recreated under the same name running that command. Four cases still come back as a
-fresh shell: a pane in a window closed before the quit, a hard power loss or force quit that never reached
-capture, a command refused by `restore-denylist.conf` or carrying control bytes, and SIGTERM, which leaves
-the daemons running but skips the clean-quit capture. A session or split that is explicitly deleted has its
+In Re-run commands and Live sessions agterm captures each open pane's foreground command every 5 minutes and
+again at a clean quit, with no setting. After a crash, a force quit, SIGTERM or a power loss the next launch uses
+the last 5-minute capture for a program that is gone: one started since then is missing, and one that ended since then
+may run once more.
+The 5-minute capture takes only a program running in its pane's own directory; a clean quit takes any. Neither takes
+a split hidden in Re-run commands. The captured arguments are stored in the state directory.
+
+Closing agterm or sending it SIGTERM ends the attach clients and leaves live daemons running. A daemon missing after
+a machine restart is recreated under the same name running the captured command. A pane comes back as a fresh shell
+when its window was closed before the quit, nothing was captured, its directory no longer exists, or the command is
+refused by `restore-denylist.conf` or carries control bytes. A pane created with `--command` starts that command
+when nothing was captured or its directory is gone. A session or split that is explicitly deleted has its
 daemon killed after the undo grace period.
 Switching to Fresh shells or Re-run commands and restarting ends every detached live process in the state
 directory. A launch that still requests Live sessions but cannot use it preserves those processes.
@@ -2796,29 +2810,26 @@ after reattach behaves normally.
 ## restore
 
 `agtermctl restore capture` — capture every open pane's live foreground command NOW, into the same slot the
-quit-time capture fills, and persist it. For the exit that never reaches `applicationWillTerminate`: a force
-quit, a crash, a hard reset, a power loss, all of which today leave every pane restoring a plain shell. (A
-shutdown, restart or logout is not one of them: that path quits the app normally and captures by itself.)
-Run it from a scheduled job or bind it, and an exit nobody was there for restores like a deliberate
-quit. Consumption is unchanged — the next launch arms each captured command once and clears it. App-global
-(no `--window`), prints `count`, the number of panes it captured a command for (main and shown split count
+automatic captures fill, and persist it. agterm already does this every 5 minutes and at quit; run it when the
+commands must be saved now. It also takes a program that changed to another directory, which the next 5-minute
+capture drops again. The next launch arms each captured command once and clears it.
+App-global (no `--window`), prints `count`, the number of panes it captured a command for (main and shown split count
 one each). It runs only when `rerun` is configured for the next launch. Configured fresh-shell and live
-modes return `restore.capture requires rerun mode; configured restore mode is MODE`. A capture is only as
-fresh as its last run: a pager or a build that has finished since still re-runs after a crash, which
-`restore clear` drops wholesale and `restore-denylist.conf` prevents per program. Typed at a prompt the
-command records ITSELF, since while it runs it is that pane's foreground process and the pane comes back
-running `agtermctl restore capture` (which
+modes return `restore.capture requires rerun mode; configured restore mode is MODE`. A command that
+finished since the last capture may run again after a crash; `restore-denylist.conf` blocks that per program.
+Typed at a prompt the command records ITSELF, since while it runs it is that pane's foreground process and
+the pane comes back running `agtermctl restore capture` (which
 prints its count and captures itself again). Bind it or schedule it rather than running it by hand:
 `restore clear` is app-global, so it is no per-pane undo.
 
-`agtermctl restore clear` — clear every session's saved CAPTURED foreground command and persist, so the
-next restart restores plain shells for those panes (not whatever each pane was running). It does NOT clear
+`agtermctl restore clear` — clear every session's saved CAPTURED foreground command and persist. It does NOT clear
 a `session.new --command` session's own command (`initialCommand`, the durable creation identity), which
-still re-runs in `rerun` mode. This command works in every mode. `rerun` captures each pane's foreground
-command at a clean quit and starts it again on relaunch; `restore clear` wipes those saved commands now
-(also closing the force-quit re-fire window). App-global (no `--window`), prints `ok`. Like `restore capture`
-it acknowledges only a save that landed: if any window's write fails it reports that at least one window
-failed to save, since those captures are still on disk and nothing reads those slots back.
+still re-runs in `rerun` mode. This command works in every mode. In `rerun` and `live` it lasts until the next
+automatic capture, which records again what is still running; `restore-denylist.conf` keeps a captured program from
+replaying for good.
+App-global (no `--window`), prints `ok`. Like `restore capture` it acknowledges only a save that landed: if any
+window's write fails it reports that at least one window failed to save, since those captures
+are still on disk and nothing reads those slots back.
 
 `agtermctl restore mode [none|rerun|live]` — read the restore policy, or write it for the NEXT launch.
 Bare, it reports five things: `configured` (what settings hold, so what the next launch asks for),
@@ -2826,7 +2837,7 @@ Bare, it reports five things: `configured` (what settings hold, so what the next
 `unavailableReason` when live was requested and refused. The two requested values differ once the mode has
 changed since this instance started, which is exactly when a caller wonders why nothing happened.
 
-Setting it changes nothing in the running app, and no flag makes it: a pane is wrapped in a zmx daemon or
+Setting it changes no running pane, and no flag makes it: a pane is wrapped in a zmx daemon or
 not at the moment it is created, so a running shell cannot be retrofitted either way. A failed write is
 reported as a failure rather than acknowledged.
 
@@ -2951,7 +2962,8 @@ error naming the parent and what is missing; `membershipKnown: false` means the 
 A top-level attached row then follows its origin session: a companion created or moved under it there later attaches under the row without changing the selection or the origin's lead, unless this Mac already shows it, and one closed here is never attached again by itself. With two rows attached from one origin session a new companion gets one row, under either. A listed companion that is not attachable yet (ended, its daemon not up) waits for the next membership change or reconnect, so one restarted on the origin is picked up then, not at the restart. A page root attached from another Mac follows through a membership-only stream. An origin that predates the `companions` kind follows nothing; `followsCompanions` in `tree` reads it back.
 
 File ▸ Attach Remote… is the same flow in the GUI and has no command of its own: it offers the machines in
-`<config dir>/remotes.conf` (one `destination [label]` per line, `#` comments), asks which in the picker
+`<config dir>/remotes.conf` (one `destination [label]` per line, `#` comments) other than this Mac (`remote list`
+marks it), asks which in the picker
 when there are several, then lists that machine's sessions and attaches the picked one, with its
 companions when it is a top-level session. It is the
 `attach_remote` keymap action, on Cmd-Shift-R unless `keymap.conf` maps another chord. A script composes
@@ -3267,7 +3279,7 @@ agterm-server host. A Mac's Settings ▸ Phones does the same.
   phone paired by an older agterm updates its own line the first time it needs a forward, after which an older agterm
   build there neither lists nor removes it. The code works once; Ctrl-C removes it. No code is
   printed, only the reason, when no ssh server answers with this host's ed25519 or ECDSA keys, sshd is older than
-  OpenSSH 9.3, or it runs a `ForceCommand`, allows tunnel forwarding or reads another `AuthorizedKeysFile` for this
+  OpenSSH 9.3 or cannot read its config as this account, or it runs a `ForceCommand`, allows tunnel forwarding or reads another `AuthorizedKeysFile` for this
   account. Only the sshd on the code's port is checked, so any other sshd reading the same keys file must also honor
   the code's command and refuse it tunnels. For an ssh server other than the system one (Homebrew's OpenSSH, Remote
   Login off), `--sshd` names its program by absolute path and `--sshd-config` the config it runs with, by default that

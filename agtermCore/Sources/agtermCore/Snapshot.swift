@@ -203,9 +203,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var tint: SidebarTint?
     /// The sidebar row's icon (`session.icon`); nil = the built-in glyph.
     public var icon: RowIcon?
-    /// The main pane's foreground command (full argv) as of the last clean quit or the last
-    /// `restore.capture`, re-run on restore in `rerun` launch mode. nil at a shell prompt, or in another
-    /// mode, which gates every capture site.
+    /// The main pane's last captured foreground command (full argv), which the next launch runs again in `rerun`
+    /// mode, or in `live` when the pane's daemon is gone.
     public var foregroundCommand: [String]?
     /// The split (right) pane's foreground command (full argv), the split analogue of `foregroundCommand`.
     public var splitForegroundCommand: [String]?
@@ -292,6 +291,11 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         self.context = context
         self.lastSelectedAt = lastSelectedAt
         self.tint = tint
+    }
+
+    mutating func dropCapturedCommands() {
+        foregroundCommand = nil
+        splitForegroundCommand = nil
     }
 
     enum CodingKeys: String, CodingKey {

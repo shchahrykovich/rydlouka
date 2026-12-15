@@ -36,6 +36,7 @@ struct WindowContentView: View {
     let sessionSwitcher: SessionSwitcher
     /// Mirrors `WindowAppearance`'s other opaque-forcing condition; SwiftUI keeps it current by itself.
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.openSettings) private var openSettings
     /// The app's one quick terminal, which lives in its own detached panel rather than in any window. Read
     /// here so the deck's gates still follow its visibility — a panel with key steals it from every window,
     /// not just this one. `agtermApp` owns its providers.
@@ -732,26 +733,12 @@ struct WindowContentView: View {
             }
 
             if shows(.newSession) {
-                Menu {
-                    Button("New Session") { actions.newSession() }
-                    Button("Open Directory…") { actions.openDirectory() }
-                        .disabled(store.isRemoteWindow)
-                    Divider()
-                    NewClaudeSessionMenu(actions: actions)
-                } label: {
-                    Image(systemName: InterfaceElement.newSession.symbolName!)
-                        .frame(width: 24, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .menuStyle(.borderlessButton)
-                // a borderless Menu ignores foregroundStyle on its glyph but follows the accent tint.
-                .tint(chromeText)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .disabled(store.serverActionsBlocked)
-                .toolTip(helpHint("New Session", .newSession), isShown: tipsShown)
-                .accessibilityLabel("Add session")
-                .accessibilityIdentifier("add-session")
+                FooterAddSessionButton(tint: NSColor(chromeText), openDirectoryEnabled: !store.isRemoteWindow,
+                                       newSession: { actions.newSession() }, openDirectory: { actions.openDirectory() },
+                                       extraItems: { NewClaudeSessionMenu.items(actions: actions, openSettings: { openSettings() }) })
+                    .frame(width: 24, height: 22)
+                    .disabled(store.serverActionsBlocked)
+                    .toolTip(helpHint("New Session", .newSession), isShown: tipsShown)
             }
 
             Spacer()

@@ -102,6 +102,8 @@ public struct ControlDispatcher {
                 .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
                 .automationSecretRemove, .automationMessage, .automationReport, .automationSession, .automationIcon, .automationFolder:
             return await dispatchAutomationCommand(request)
+        case .remoteList:
+            return await dispatchRemoteList(request)
         case .quickType, .quickText:
             return await dispatchQuickCommand(request)
         case .windowNew, .windowList, .windowSelect, .windowGo, .windowClose, .windowRename,

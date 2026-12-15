@@ -179,6 +179,8 @@ public protocol ControlActions {
     func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse
     /// `automation.*`; a host without scheduled jobs refuses.
     func perform(_ command: AutomationCommand) async -> ControlResponse
+    /// `remote.list` answers `remotes.conf` with this Mac's entry marked, once the pending self check settles.
+    func listRemotes() async -> ControlResponse
     func reloadGhosttyConfig() -> ControlResponse
     func sendNotification(_ target: String?, window: String?, title: String?, body: String) -> ControlResponse
     func setTheme(args: ControlArgs?) -> ControlResponse

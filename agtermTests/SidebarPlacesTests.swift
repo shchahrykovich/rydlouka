@@ -355,7 +355,7 @@ final class SidebarPlacesTests: ChatTestCase {
     func testSeveralSessionsMoveIntoAFolderTogether() throws {
         let inside = try session(in: docs), last = try session(in: docs), first = try session(), second = try session()
         buildSidebar()
-        XCTAssertTrue(try drop([first.id, second.id], onto: inside.id))
+        XCTAssertTrue(try drop([first.id, second.id], onto: docs.id, childIndex: 1))
         XCTAssertEqual(sessions(in: docs), [inside.id, first.id, second.id, last.id])
     }
 

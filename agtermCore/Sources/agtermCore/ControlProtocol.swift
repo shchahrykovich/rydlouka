@@ -156,6 +156,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case restoreClear = "restore.clear"
     case version = "version"
     case updateCheck = "update.check"
+    /// remoteList reads `remotes.conf` and marks the entry that is this Mac.
+    case remoteList = "remote.list"
     case restoreCapture = "restore.capture"
     case restoreMode = "restore.mode"
     case zmxList = "zmx.list"
@@ -541,8 +543,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// For `dashboard`, size the cells RELATIVE to the Settings default font size, shrinking as the grid
     /// grows so dense grids stay readable (the CLI's `--auto-size`). Mutually exclusive with `fontSize`.
     public var autoSize: Bool?
-    /// For `dashboard`, populate the grid from the target window's most-recently-used sessions (up to 9,
-    /// fewer if the window has fewer) instead of explicit ids (the CLI's `--mru`). Mutually exclusive with
+    /// mru fills a `dashboard` grid with up to 9 recent terminal sessions in the target window's navigation scope
+    /// instead of explicit ids (the CLI's `--mru`). Mutually exclusive with
     /// `targets`/`close`, composes with the font flags; resolved app-side, which needs the store's recency.
     public var mru: Bool?
     /// html is the absolute path of the page `session.overlay.open --html` shows instead of running `command`; `cwd`
@@ -618,8 +620,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var icon: String?
     /// route is the route `router.add` adds.
     public var route: LocalRoute?
-    /// chat is the number of a chat.
-    public var chat: Int?
+    public var chat: Int? // the number of a chat
     /// automation holds what `automation.*` take besides the target.
     public var automation: AutomationArgs?
     /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first place where a folder or a workspace is looked for.
@@ -915,16 +916,14 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var remoteGroup: ControlRemoteGroup?
     /// updates is the Sparkle schedule on `version`, omitted by a build with no update feed.
     public var updates: ControlUpdateStatus?
-    /// routes are every route for `router.list`, and the one added or removed for the other two.
-    public var routes: [ControlRouteNode]?
-    /// router is the state `router.status`, `router.trust` and `router.list` answer with.
-    public var router: ControlRouterStatus?
+    public var routes: [ControlRouteNode]? // every route for `router.list`, and the one added or removed for the other two
+    public var router: ControlRouterStatus? // the state `router.status`, `router.trust` and `router.list` answer with
     /// folders answer `folder.*`, chats and chatMessages answer `chat.*`.
     public var folders: [ControlFolderNode]?
     public var chats: [ControlChatNode]?
     public var chatMessages: [ControlChatMessage]?
-    /// automation answers `automation.*`.
-    public var automation: AutomationReply?
+    public var automation: AutomationReply? // answers `automation.*`
+    public var remotes: ControlRemoteList?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
                 windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,
@@ -946,8 +945,9 @@ public struct ControlResult: Codable, Sendable, Equatable {
                 messageID: String? = nil, delivered: [String]? = nil, rejected: [MessageRejection]? = nil,
                 messages: [BusMessage]? = nil, remaining: Int? = nil, acked: [String]? = nil,
                 remoteGroup: ControlRemoteGroup? = nil, macCatalog: CatalogVersions? = nil,
-                updates: ControlUpdateStatus? = nil) {
+                updates: ControlUpdateStatus? = nil, remotes: ControlRemoteList? = nil) {
         self.updates = updates
+        self.remotes = remotes
         self.macCatalog = macCatalog
         self.messageID = messageID
         self.delivered = delivered

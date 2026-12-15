@@ -254,10 +254,17 @@ struct SocketClient {
         poll <= 10 ? 0.1 : 0.5
     }
 
-    private static func formatRouterResult(_ response: ControlResponse) -> String? {
+    /// The results of `router.*`, `folder.*` and `chat.*`.
+    private static func formatForkResult(_ response: ControlResponse, echoID: Bool) -> String? {
         // router.add and router.remove name their one route in `id`
         if let routes = response.result?.routes { return formatRoutes(routes, status: response.result?.router, isList: response.result?.id == nil) }
-        return response.result?.router.map { formatRouterStatus($0) }
+        if let router = response.result?.router { return formatRouterStatus(router) }
+        #if os(macOS)
+        // the commands that change one folder or chat name it in `id`
+        return formatChatResult(response, echoID: echoID)
+        #else
+        return nil
+        #endif
     }
 
     /// Render a response as its human-readable summary (no trailing newline): an `error:` line, the tree
@@ -286,6 +293,9 @@ struct SocketClient {
         if let hooks = response.result?.hooks {
             return formatHooks(hooks)
         }
+        if let remotes = response.result?.remotes {
+            return formatRemotes(remotes)
+        }
         if let remote = response.result?.remote {
             return formatRemoteTree(remote)
         }
@@ -298,11 +308,7 @@ struct SocketClient {
         if let recent = response.result?.recent {
             return formatRecent(recent)
         }
-        if let router = formatRouterResult(response) { return router }
-        #if os(macOS)
-        // the commands that change one folder or chat name it in `id`
-        if let chat = formatChatResult(response, echoID: echoID) { return chat }
-        #endif
+        if let fork = formatForkResult(response, echoID: echoID) { return fork }
         if let open = response.result?.recentOpen {
             let reopened = "reopened \(open.item.kind) \(open.item.title)"
             return open.complete ? reopened : reopened + " (incomplete: the entry stays in the list)"
@@ -502,6 +508,16 @@ struct SocketClient {
             let companions = item.kind == "session" && item.sessionIDs.count > 1
                 ? " +\(item.sessionIDs.count - 1) companion(s)" : ""
             return "\(item.id)  \(item.kind)  \(item.title)\(subtitle)\(companions)"
+        }.joined(separator: "\n")
+    }
+
+    static func formatRemotes(_ remotes: ControlRemoteList) -> String {
+        guard !remotes.entries.isEmpty else { return "(no remotes)" }
+        return remotes.entries.map { entry in
+            var line = entry.destination
+            if entry.label != entry.destination { line += "  " + entry.label }
+            if entry.isSelf == true { line += "  (this Mac)" }
+            return line
         }.joined(separator: "\n")
     }
 

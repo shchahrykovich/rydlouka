@@ -40,6 +40,9 @@ paths:
   Eugene.
   An entry without `relatedCoalitionPIDs` right after a run can be transient; check again after a minute
   before acting, and report it to Eugene if it persists.
+  If a stopped Debug instance this session started still shows `exited-with-subordinates` with no live process,
+  check its `loadedJobs` for `com.umputun.agterm.debug.session-host.*`.
+  If `launchctl list` shows no PID for that exact label, run `launchctl remove <label>`.
 - Debug Swift code lives in `agterm.debug.dylib`; inspect it or object files, not the stub executable.
 - For throwaway launch-time probes, append to a temp file. `NSLog` from `open -n` is unreliable; production
   logging uses `os.Logger`.
@@ -55,6 +58,11 @@ paths:
 - `make deploy` copies Release to `~/Applications`, whose app, PATH CLI, and installed hooks shadow Debug.
   Test fresh CLI/hooks with the Debug binary or redeploy and reinstall them. Debug uses
   `com.shchahrykovich.rydlouka.debug`, distinct from Release.
+- `make deploy` signs with the keychain's Developer ID through `scripts/sign.sh`, as `release.sh` does, and installs
+  ad-hoc without one. The Accessibility and Screen Recording grants a released build earned require that team
+  signature, so an ad-hoc deploy fails them with `Failed to match existing code requirement` though the toggles
+  show on. tccd checks the bundle on disk, so a signed redeploy satisfies them at once, with no relaunch.
+  A signed deploy needs Apple's timestamp server; unreachable, signing fails before the installed app is touched.
 - A Debug build launched with `AGTERM_STATE_DIR` unset or empty adopts
   `~/Library/Application Support/rydlouka-debug` (`DebugStateDirectory`), exporting it so its shells and
   their `agtermctl` resolve the same socket. A non-empty value always wins, the live directory included.
@@ -92,6 +100,17 @@ paths:
   The archive's own .app is development-signed (`aps-environment` development), which the push relay rejects.
   An "Unable to Verify App" that a retry does not clear was once a stuck Secure Enclave attestation,
   fixed by restarting the phone.
+- A TestFlight archive is built from the release tag's commit after `scripts/setup-ios.sh` and `xcodegen generate` in
+  `ios/`, with `ios/Package.resolved` swapped into `agtermCore/Package.resolved` and restored after, as
+  `scripts/test-ios.sh` does. Archive Release for `generic/platform=iOS` with `-onlyUsePackageVersionsFromResolvedFile`,
+  `-allowProvisioningUpdates`, the ad-hoc signing overrides above, `MARKETING_VERSION` set to the release and a
+  date-based `CURRENT_PROJECT_VERSION` (`202612151`).
+  Upload only after `release.sh --publish`: a phone on the new build can rewrite its key line on an older host, which
+  then cannot list or remove it, so hosts must be able to update first.
+- After the upload, Claude finishes external distribution with `agent-browser --headed` on App Store Connect:
+  Eugene signs in there once, then Claude adds the build to the `Beta testers` group, fills What to Test from the
+  release's iPhone changelog entries and submits it for review.
+  Computer use cannot do it: it grants browsers view-only access.
 - A TestFlight upload (`-exportArchive` with method `app-store-connect`, destination `upload`) runs with
   `PATH=/usr/bin:/bin:/usr/sbin:/sbin`: Homebrew's `rsync` earlier in PATH fails the export with `Copy failed`.
   `Failed to Use Accounts` with Xcode ▸ Settings ▸ Accounts signed in means the command line sees no account

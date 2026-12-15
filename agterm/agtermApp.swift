@@ -132,11 +132,9 @@ struct agtermApp: App {
         // here, not in the scene `.task`: the menu's first evaluation reads remotes through it, and a later
         // assignment invalidates nothing, leaving File ▸ Attach Remote disabled until an unrelated rebuild.
         actions.settingsModel = settingsModel
-        let claudeUsage = ClaudeUsageModel.live(state: stateDirectory)
-        _claudeUsage = State(initialValue: claudeUsage)
-        actions.claudeUsage = claudeUsage
-        captureOnExit = AppDelegate.makeExitCapture(
-            settingsModel: settingsModel, zmxForeground: restored.daemonForeground)
+        _claudeUsage = State(initialValue: ClaudeUsageModel.live(state: stateDirectory))
+        actions.claudeUsage = _claudeUsage.wrappedValue
+        captureOnExit = AppDelegate.makeExitCapture(settingsModel: settingsModel, zmxForeground: restored.daemonForeground)
         welcomeDue = FirstRunWelcome.isDue(welcomeShown: settingsModel.settings.welcomeShown,
                                            hasPriorState: hadPriorState)
         let controlServer = ControlServer(library: library, actions: actions, settingsModel: settingsModel,
@@ -213,10 +211,12 @@ struct agtermApp: App {
         _wakeObserver = State(initialValue: SystemWakeObserver())
         _linkObserver = State(initialValue: RemoteLinkObserver { [weak controlServer] in
             controlServer?.retryRemoteLinksNow()
+            settingsModel.remotes.recheck()
         })
         // the library restored the model and ran the reap inside its init, and no window has mounted yet;
         // arm records expectations only, so nothing here waits on a view.
         if !Self.isHostedUnitTest {
+            ForegroundAutosave(library: library, zmxForeground: restored.daemonForeground, restoreMode: { settingsModel.settings.effectiveRestoreMode }).start()
             let plan = library.launchSpawnPlan()
             spawnRegistry.pacer.arm(order: plan.order, burst: plan.burst)
             spawnRegistry.pacer.onDrain = { drained in

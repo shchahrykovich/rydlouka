@@ -1,6 +1,7 @@
 ---
 paths:
   - "scripts/release.sh"
+  - "scripts/sign.sh"
   - "packaging/rydlouka.rb"
 ---
 
@@ -26,11 +27,11 @@ paths:
 - `release.sh` copies `packaging/rydlouka.rb` into the tap only when the tap has no cask, then rewrites
   just `version` and `sha256`. Any other cask edit is made by hand in `shchahrykovich/homebrew-apps` too, and the
   two files must stay identical apart from those two lines. `packaging/agterm.rb` is upstream's and unused here.
-- Developer ID signing is inside-out: `agtermctl`, zmx, `agterm-session-host` and `agterm-automations` are signed first with no
-  entitlements, then Sparkle's XPC services, `Autoupdate`, `Updater.app` and the framework, then every
-  `Contents/Frameworks/*.dylib` (Swift back-deployment libraries Xcode embeds ad-hoc), then the app is sealed
-  with its TCC entitlements from `agterm.entitlements`. The script rejects any helper carrying them and an app carrying
-  a `com.apple.security.cs.` exception.
+- Developer ID signing, `sign_app` in `scripts/sign.sh` (shared with `make deploy`), is inside-out: `agtermctl`, zmx,
+  `agterm-session-host` and `agterm-automations` are signed first with no entitlements, then Sparkle's XPC services,
+  `Autoupdate`, `Updater.app` and the framework, then every `Contents/Frameworks/*.dylib` (Swift back-deployment
+  libraries Xcode embeds ad-hoc), then the app is sealed with its TCC entitlements from `agterm.entitlements`.
+  `sign_app` rejects any helper carrying them and an app carrying a `com.apple.security.cs.` exception.
 - Sparkle: `release.sh` builds with `AGTERM_UPDATE_FEED` set to the `releases/latest/download/appcast.xml` URL, the only
   build that gets an updater. After the DMG staple, `sign_update --account rydlouka` signs the DMG and the script writes
   `build/appcast.xml` with the version, `sparkle:minimumSystemVersion`, the CHANGELOG section as Markdown and the

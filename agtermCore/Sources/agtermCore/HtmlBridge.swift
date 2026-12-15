@@ -62,7 +62,7 @@ public enum HtmlBridge {
                                                        .windowResize, .windowMove, .windowZoom, .windowFullscreen,
                                                        .windowMinimize]
     // app-global commands that refuse any window
-    private static let windowless: Set<Command> = Set<Command>(AutomationCommand.all).union([.hooksReload, .hooksList, .browserClear, .browserLinks, .pageStyle,
+    private static let windowless: Set<Command> = Set<Command>(AutomationCommand.all).union([.hooksReload, .hooksList, .remoteList, .browserClear, .browserLinks, .pageStyle,
                                                    .recentList, .recentClear, .updateCheck,
                                                    .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust])
     // their ids name something else (a remote session, dashboard cells), and they still land in a local window
