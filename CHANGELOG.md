@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.8.0 - 2026-12-15
+
+### New Features
+
+- **Running commands come back after a crash.** With Re-run commands or Live sessions, Rydlouka records every 5 minutes the programs that run in their pane's own directory. After a crash, a force quit or a power loss, the next launch reconnects the Live programs that survived, and starts the last recorded command where the program is gone. A command that finished after the last record may run once more; `restore-denylist.conf` blocks that for a program
+- **Drag several sessions at once.** Select several top-level sessions, or several companions, and drop them on a top-level session: they become its companions. Several companions dropped on a workspace, or between top-level sessions, become top-level sessions in sidebar order. To move several sessions into a folder, drop them on the folder or between its sessions; dropped on a session inside the folder, they become its companions, as one session already did
+- **List the hosts.** `rydloukactl remote list` prints the hosts in `remotes.conf` and marks this Mac with `(this Mac)`, or with `self: true` under `--json`. The host pickers in the File menu leave this Mac out, and `session new --remote` takes `--no-select` and `--workspace`
+- `teleport-session` cookbook recipe: it moves a running Claude Code session, with its git worktree, unpushed commits and conversation, to a Mac in Live sessions mode or to an agterm-server host, and back
+
+### Improved
+
+- the recent-sessions dashboard (⇧⌘G) follows the flagged view and the workspace filter, and fills its nine cells with terminal sessions only. Its title-bar button and menu item are disabled when it has nothing to show. Enter on a cell no longer turns the workspace filter off
+- a session attached from another Mac or a server, whose origin has no name, is named after its folder on the origin. Before, it showed this Mac's home folder
+- when a companion cannot be attached with its group, Rydlouka says "unavailable on HOST" for it and gives one hint at the end
+- the iPhone app, when you build it from this version: a session or companion that holds an HTML file or a web address is in the list and opens full screen, statuses have the shapes, colors and blinking set on the Mac, and a split session has the sidebar's split icon
+
+### Bug Fixes
+
+- the "+" menu at the bottom of the sidebar jumped and stopped taking clicks when the button was above another display, with "Displays have separate Spaces" on
+- the Attach Remote picker lists a window's top-level sessions first, as the sidebar does. Before, they came last
+- `rydloukactl phone pair` says why sshd could not report the account's settings, for example a file in `sshd_config.d` that cannot be read
+
 ## v1.7.10 - 2026-12-13
 
 ### Bug Fixes
