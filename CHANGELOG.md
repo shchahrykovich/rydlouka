@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.8.1 - 2026-12-15
+
+### Bug Fixes
+
+- the week's limit is red only when it is used faster than the week passes, or when it is used up. Before, it was red from 90%, so 93% used with 96% of the week gone looked like a problem; now it is green. From 90% it is still red when more is used than has passed, and orange below that. The same colors are now in the status bar, in the card and in **Usage ▸ Limits**
+
 ## v1.8.0 - 2026-12-15
 
 ### New Features
