@@ -904,6 +904,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   output, and exits with captured status.
 - `overlay.resize` requires an open overlay and a valid percent, `--full`, or point sizes; mutate the same
   surface host. Read `overlaySizePercent`, gated by overlay-active because nil means either full or absent.
+  A page strip's size button is the same resize through `AppStore.togglePageSize`; `HtmlOverlay.floatingSize` keeps the
+  size a full page goes back to, whichever of the two made it full. It stays visible and disabled where
+  `pageSizeToggle` is nil. A replica page is one of those by the owner's approval: its origin sizes it, and no frame
+  carries a resize back.
 - `--width`/`--height` (`Session.overlayPoints`) override the percent per axis for a floating program or page.
   `OverlayPointSize.panelSize` is the one sizing function: `OverlayPanelStyle` lays out with it and the tree's
   `overlayWidth`/`overlayHeight` read back through it from `hudPaneFrames.detail`, so the two cannot disagree.

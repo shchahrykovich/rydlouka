@@ -503,7 +503,8 @@ agtermctl session overlay open --html report.html --page</code></pre>
 </ul>
 <p><strong>Pages.</strong> With <code>--html</code> the overlay shows a local HTML page, such as a report or chart an agent just made; with <code>--url</code>, a web page such as a running dev server.</p>
 <ul>
-<li>A strip above the page names the file or site, then the page's title dimmed, with a close button, and a hide button while the title-bar hide-overlays button is enabled. ⌘W closes it like any overlay.</li>
+<li>A strip above the page names the file or site, then the page's title dimmed, with a size button, a close button, and a hide button while the title-bar hide-overlays button is enabled. ⌘W closes it like any overlay.</li>
+<li>The size button makes a floating page fill its session, as <code>agtermctl session overlay resize --full</code> does, and a second click gives back the size it had. It is disabled where the page has only one size: a page opened full, a page in one split pane, a page session, and a page shown for a session on another Mac or host.</li>
 <li><code>--navigation</code> adds back, forward, reload, open in browser, and Show in Finder for a file or Copy Link for a URL.</li>
 <li><code>--chromeless</code> drops the strip from a file page, so a dashboard fills its session or pane like a native view. A web page may drop it too when served from <code>127.0.0.1</code>, <code>::1</code> or <code>localhost</code>, and then loads frames from its own site only.</li>
 <li>⌘+, ⌘− and ⌘0 zoom the page, and every later page opens at that zoom. On a picture they magnify that picture alone, up to three times.</li>

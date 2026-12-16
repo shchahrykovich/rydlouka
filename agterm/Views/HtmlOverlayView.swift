@@ -70,6 +70,7 @@ struct HtmlOverlayView: View {
                     EmptyView()
                 }
             }
+            sizeButton
             if hideShown {
                 button("minus", "Hide", "htmlOverlay.hide", enabled: true) {
                     store.hideHtmlOverlay(overlay.id)
@@ -161,6 +162,16 @@ struct HtmlOverlayView: View {
         case .file(let path, _), .replica(let path, _), .image(let path), .markdown(let path), .text(let path, _), .document(let path), .pdf(let path): path
         case .url(let url): url.absoluteString
         case .unreadable(let reason): reason
+        }
+    }
+
+    // always in the strip, and disabled where the panel has one size
+    private var sizeButton: some View {
+        let toggle = store.pageSizeToggle(overlay.id)
+        let fills = toggle == .fill
+        return button(fills ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+                      fills ? "Full Size" : "Previous Size", "htmlOverlay.size", enabled: toggle != nil) {
+            store.togglePageSize(overlay.id)
         }
     }
 

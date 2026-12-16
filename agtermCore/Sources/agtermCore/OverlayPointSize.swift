@@ -79,6 +79,18 @@ public enum OverlayPointResizeFailure: Equatable, Sendable {
     }
 }
 
+/// OverlayFloatingSize is a floating panel's whole size: its percent and the point axes that override it.
+public struct OverlayFloatingSize: Equatable, Sendable {
+    public let sizePercent: Int
+    public let points: OverlayPointSize
+}
+
+/// PageSizeToggle is what a page strip's size button does next.
+public enum PageSizeToggle: Equatable, Sendable {
+    case fill
+    case restore(OverlayFloatingSize)
+}
+
 extension AppStore {
     /// resizeOverlayInPoints replaces the overrides with a percent, or merges only the supplied axes without one.
     public func resizeOverlayInPoints(_ sessionID: UUID, sizePercent: Int?,

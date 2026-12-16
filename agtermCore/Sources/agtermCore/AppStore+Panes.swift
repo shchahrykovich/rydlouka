@@ -551,6 +551,11 @@ extension AppStore {
         // a page companion's page is the row, so it stays full size
         guard session.content == .terminal || sizePercent == nil else { return false }
         guard let spec = session.hudSpec, session.hudActive else {
+            if session.htmlOverlayActive, var page = session.htmlOverlay {
+                let floating = session.overlaySizePercent.map { OverlayFloatingSize(sizePercent: $0, points: session.overlayPoints) }
+                page.floatingSize = sizePercent == nil ? floating ?? page.floatingSize : nil
+                session.htmlOverlay = page
+            }
             session.overlaySizePercent = sizePercent.map { min(100, max(1, $0)) }
             session.overlayPoints = sizePercent == nil ? OverlayPointSize() : points
             return true

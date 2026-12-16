@@ -296,6 +296,9 @@ public struct HtmlOverlay: Equatable, Sendable {
     public internal(set) var textWrap = false
     /// textExpand is whether a JSON Lines page lays each record out over indented rows.
     public internal(set) var textExpand = false
+    /// floatingSize is the size a full session-wide page floated at before, which its strip's size button gives
+    /// back; nil while it floats and for a page that opened full.
+    public internal(set) var floatingSize: OverlayFloatingSize?
     /// imagePixels is an image page's probed size, which it needs to be handed to another Mac.
     public let imagePixels: ImagePixels?
     public var loadState: HtmlLoadState = .loading

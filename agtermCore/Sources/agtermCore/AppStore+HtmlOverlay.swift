@@ -373,6 +373,25 @@ extension AppStore {
         return slot.pane.map { closePaneOverlay(slot.session.id, pane: $0) } ?? closeOverlay(slot.session.id)
     }
 
+    /// pageSizeToggle is what the strip's size button does for page `id`, nil when its panel has one size: a pane
+    /// page and a page row are always full, a page shown for another Mac is sized there, and a page that opened
+    /// full has no size to go back to.
+    public func pageSizeToggle(_ id: UUID) -> PageSizeToggle? {
+        guard let slot = htmlOverlaySlot(id), slot.pane == nil, slot.session.content == .terminal,
+              let page = slot.session.htmlOverlay, page.replicaOf == nil else { return nil }
+        if slot.session.overlaySizePercent != nil { return .fill }
+        return page.floatingSize.map(PageSizeToggle.restore)
+    }
+
+    /// togglePageSize makes page `id`'s floating panel full size, or gives a full one the size it floated at.
+    @discardableResult public func togglePageSize(_ id: UUID) -> Bool {
+        guard let slot = htmlOverlaySlot(id), let toggle = pageSizeToggle(id) else { return false }
+        switch toggle {
+        case .fill: return resizeOverlay(slot.session.id, sizePercent: nil)
+        case .restore(let size): return resizeOverlay(slot.session.id, sizePercent: size.sizePercent, points: size.points)
+        }
+    }
+
     /// closeViewerOnEscape closes page `id` for an Esc it left unhandled, only while it is the viewer on top of a
     /// terminal session. A web page keeps Esc for its own forms, and a page companion is its session, which Esc never ends.
     @discardableResult public func closeViewerOnEscape(_ id: UUID) -> Bool {

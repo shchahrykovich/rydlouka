@@ -32,6 +32,23 @@ struct HtmlOverlayTests {
         HtmlOverlay(source: .url(try #require(URL(string: url))))
     }
 
+    @Test func aFullPageGoesBackToTheSizeAndPointsItFloatedAt() {
+        let picture = page()
+        let points = OverlayPointSize(width: 640, height: 360)
+        #expect(store.openHtmlOverlay(session.id, pane: nil, overlay: picture, sizePercent: 95, points: points) == nil)
+
+        #expect(store.togglePageSize(picture.id))
+        #expect(session.overlaySizePercent == nil)
+        #expect(store.togglePageSize(picture.id))
+        #expect(session.overlaySizePercent == 95)
+        #expect(session.overlayPoints == points)
+
+        store.closeOverlay(session.id)
+        let shownForAnotherMac = HtmlOverlay(source: .replica(path: "/origin/a.html", content: .html), replicaOf: UUID())
+        #expect(store.openHtmlOverlay(session.id, pane: nil, overlay: shownForAnotherMac, sizePercent: 50) == nil)
+        #expect(store.pageSizeToggle(shownForAnotherMac.id) == nil)
+    }
+
     private func split() {
         store.toggleSplit(session.id)
         session.surface = SpySurface(paneToken: "left")
