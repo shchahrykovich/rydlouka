@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.0 - 2026-12-16
+
+### New Features
+
+- **Magnify a picture.** Pinch on the trackpad, or press ⌘+ and ⌘−, to magnify a picture inside its panel, up to three times with the keys. Scroll with two fingers to move around, and press ⌘0 to fit the picture again. It also works for pictures in the folder view. Before, ⌘+ and ⌘− on a picture changed the zoom of all other pages and not the picture
+- **A size button on pages.** The button beside the close button makes a page fill its session, and a second click gives back the size it had. It is disabled where the page has only one size, for example a page shown for a session on another Mac
+
 ## v1.8.1 - 2026-12-15
 
 ### Bug Fixes
