@@ -360,8 +360,8 @@ final class SettingsModel {
     func setNewSessionCustomDirectory(_ value: String?) { settings.newSessionCustomDirectory = value; try? save() }
     /// setNewSessionPlacement persists placement for future session creation; nil restores `end`.
     func setNewSessionPlacement(_ value: String?) { settings.newSessionPlacement = value; try? save() }
-    /// Persist whether a GUI session close first asks for confirmation (nil = off). `AppActions` reads it on
-    /// demand at close time, so it just saves.
+    func saveSshProgram(_ value: String?) { settings.sshProgram = value; try? save() }
+    /// Whether a GUI session close asks first (nil = off). `AppActions` reads it at close time, so it just saves.
     func setConfirmCloseSession(_ value: Bool?) { settings.confirmCloseSession = value; try? save() }
     /// Persist whether quitting asks first (nil = on). `AppDelegate` reads it at quit time.
     func setConfirmQuit(_ value: Bool?) { settings.confirmQuit = value; try? save() }

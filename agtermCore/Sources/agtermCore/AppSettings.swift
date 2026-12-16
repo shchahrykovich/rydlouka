@@ -586,6 +586,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// pairingSshd is the non-standard ssh server Add Phone pairs through, nil for the system sshd; read it through
     /// `resolved`, since a disabled entry keeps its fields.
     public var pairingSshd: PairingSshd?
+    /// sshProgram is the ssh used to reach other hosts, nil for the system one; `SshProgram` puts it on PATH.
+    public var sshProgram: String?
 
     public init(fontFamily: String? = nil, fontSize: Double? = nil, theme: String? = nil,
                 darkTheme: String? = nil, followSystemAppearance: Bool? = nil,

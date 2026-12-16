@@ -394,6 +394,10 @@ paths:
   and its invites keep that one identity.
   `phone pair` never reads it and takes `--sshd`/`--sshd-config` instead, so a GUI edit cannot change what a script
   pairs through. Deliberate control exemption, like `macIdleMinutes`.
+- `sshProgram` is General's ssh for connections to other hosts, nil = system. `SshProgram` keeps one link to it in
+  `<stateDir>/ssh-program`, which `SettingsModel.prepareLaunch` puts first on the app's PATH, so every `ssh` argv and shell
+  line stays a bare name: `RemoteCommand` recognizes those by it. A dangling link is skipped, leaving the system ssh.
+  Deliberate control exemption, like `macIdleMinutes`.
 - `htmlOverlayZoom` is the one page zoom every HTML overlay shows at, nil = 1, stepped only by the font
   commands through `SettingsModel.stepHtmlOverlayZoom`, which saves and mirrors to `HtmlOverlayRegistry`
   without `persistAndApply`: nothing else renders it, so a keypress must not broadcast an appearance change.

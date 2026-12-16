@@ -217,11 +217,11 @@ private struct GeneralSettingsView: View {
                     Text("Quick terminal size").help("The quick terminal's share of the screen. Default is 90% up to a comfortable maximum")
                 }
                 .accessibilityIdentifier("settings-quick-terminal-size")
+                SshProgramPicker(model: model)
                 Toggle(isOn: inheritGlobalGhosttyConfig) {
-                    Text("Use my global Ghostty config").help("Load your standalone Ghostty settings in \(AppIdentity.displayName) too")
+                    Text("Use my global Ghostty config").help("Also load your standalone Ghostty settings, ~/.config/ghostty/config")
                 }
                 .accessibilityIdentifier("settings-inherit-global-ghostty")
-                SettingHint("Also loads ~/.config/ghostty/config.")
             }
         }
         .formStyle(.grouped)

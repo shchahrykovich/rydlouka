@@ -113,7 +113,7 @@ struct agtermApp: App {
         // the seeded default theme lives only in memory, never in settings.json.
         let settingsStore = SettingsStore(directory: stateDirectory)
         let launchSettings = settingsStore.load()
-        _ = SettingsModel.writeGhosttyConfig(launchSettings)
+        SettingsModel.prepareLaunch(launchSettings, state: stateDirectory)
         // the pacer exists before the library so the model can discard the key of a pane it removes before
         // that pane's window ever mounts; the registry that routes grants comes after
         let pacer = SpawnPacer()

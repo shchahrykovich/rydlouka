@@ -814,6 +814,14 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <li>If the other Mac closes the session, the row here closes by itself with no panel, whether it is open now or comes back at the next launch. A session closed there with undo keeps its row here until the undo window passes; undo there leaves it as it was.</li>
 </ul>
 <p><strong>Keepalive.</strong> When your ssh config sets no <code>ServerAliveInterval</code> for the host, or sets 0, agterm adds <code>ServerAliveInterval 5</code> and <code>ServerAliveCountMax 2</code>, so a dead connection is noticed within about 15 seconds. Set a large value to opt out. A connection that joins an existing ControlMaster ignores these; the master's settings decide.</p>
+<h3 id="remote-sessions-ssh">Which ssh is used</h3>
+<p>The app connects with the ssh that comes with macOS, also when your shell finds another one first. An option in <code>~/.ssh/config</code> that only a newer ssh knows then works in the terminal and stops the app from connecting. Choose the same ssh for both in <strong>Settings ▸ General ▸ ssh program</strong>.</p>
+<ul>
+<li>The list offers the system ssh and the ones installed by Homebrew or MacPorts.</li>
+<li>New connections use the choice at once; an open one keeps its ssh until it reconnects.</li>
+<li>When the chosen program is removed, the system ssh is used.</li>
+<li><code>ssh</code> typed in a session is the one your shell finds, and <code>agtermctl</code> run there uses that one too.</li>
+</ul>
 </section>
 
           <section id="remote-server">
@@ -1124,6 +1132,7 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
 <li>Whether an inactive workspace collapses by itself (off by default). It is one with no sessions and nothing unread that you have not used for 5 minutes. The workspace of the folder or channel on screen stays open, and nothing folds while the pointer is over the sidebar.</li>
 <li><strong>Flagged view layout</strong> for every window: a flat list with or without each row's workspace name, or a workspace tree. The tree shares each workspace's fold state with the ordinary tree.</li>
 <li><strong>Quick terminal size</strong>: the quick terminal's share of the screen (<a href="#terminals-quick">Quick terminal</a>).</li>
+<li><strong>ssh program</strong>: the ssh that connects to other Macs and servers (<a href="#remote-sessions-ssh">Which ssh is used</a>).</li>
 <li>Where a new session opens: your home directory (default), the current session's directory, or a folder you pick; and whether New Session adds it at the end of the workspace or right after the current session.</li>
 <li><strong>Restore mode</strong>: fresh shells, re-run commands, or Live sessions (<a href="#restore">Restore &amp; persistence</a>).</li>
 <li>An optional confirmation before closing a session.</li>

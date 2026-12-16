@@ -328,7 +328,9 @@ public struct HostIdentity: Sendable {
         if name.hasPrefix("/") { return FileManager.default.isExecutableFile(atPath: name) ? name : nil }
         let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
         // the system copies first: a second sshd earlier on PATH would answer from its own config, not the listener's
-        let directories = ["/usr/sbin", "/usr/bin"] + path.split(separator: ":").map(String.init) + ["/usr/local/bin", "/opt/homebrew/bin"]
+        let onPath = path.split(separator: ":").map(String.init)
+        // but ssh as every connection finds it, or an alias is read by another version than the one that connects
+        let directories = name == "ssh" ? onPath + ["/usr/bin"] : ["/usr/sbin", "/usr/bin"] + onPath + ["/usr/local/bin", "/opt/homebrew/bin"]
         return directories.map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
