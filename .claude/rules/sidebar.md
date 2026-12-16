@@ -205,6 +205,8 @@ paths:
   the row highlighted while `windowView` is `folder` or `chat`; the selected session's row is then not highlighted.
 - One highlight per window: while a sidebar menu view is shown, `syncSelection` deselects the outline and `SidebarMenu` draws
   the same pill (`SidebarRowView.pillColor`) on its row. `lastRevealedSelection` stays, so the way back does not scroll.
+- A channel's status glyph is `ChatCenter.status(of:)`, also read by the common chat's menu entry and `chat.list`; a folded workspace
+  rolls it up with its sessions' (`foldedIndicator`).
 - The channels come from `Chats`, not from the store, so `reconcile` observes `actions.chats`.
 - A shell opened on a folder goes back there once (`GhosttySurfaceView.commandBackToFolder`) when its first OSC 7 report names
   another directory, because a start file of the user's shell ended with `cd`. Only a plain new shell: never one with a command.

@@ -42,14 +42,17 @@ public struct ControlChatNode: Codable, Sendable, Equatable {
     public var window: String?
     /// unread is how many messages came since the user looked at the chat; omitted at none.
     public var unread: Int?
+    /// `active` while an answer is written, `blocked` while the chat waits for the user; nil otherwise.
+    public var status: String?
 
-    public init(_ channel: ChatChannel, workspaceName: String? = nil, window: String? = nil, unread: Int? = nil) {
+    public init(_ channel: ChatChannel, workspaceName: String? = nil, window: String? = nil, unread: Int? = nil, status: AgentStatus = .idle) {
         number = channel.number
         name = channel.name
         workspace = channel.workspace?.uuidString
         self.workspaceName = workspaceName
         self.window = window
         self.unread = unread
+        self.status = status == .idle ? nil : status.rawValue
     }
 }
 

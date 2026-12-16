@@ -91,6 +91,8 @@ public final class AppStore {
     /// The row of the job `.automation` shows; see `showAutomation`.
     public internal(set) var shownAutomationID: UUID?
     public internal(set) var shownChat: ShownChat?
+    /// Counts every request to show a chat, the one already shown included: each puts the keyboard in its field.
+    public internal(set) var chatRequests = 0
 
     /// restoringSelection is true while `restore(from:)` runs: a reload is not a selection.
     var restoringSelection = false

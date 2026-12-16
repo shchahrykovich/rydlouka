@@ -38,7 +38,8 @@ extension WorkspaceSidebar.Coordinator {
         return Set((0 ..< outline.numberOfRows).compactMap { row in
             guard let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace, outline.isItemExpanded(node),
                   !shown.contains(node.id), let workspace = store.workspaces.first(where: { $0.id == node.id }),
-                  !workspace.hasRunningSessions, workspaceBadge(workspace).count == 0 else { return nil }
+                  !workspace.hasRunningSessions, workspaceBadge(workspace).count == 0,
+                  channelIndicators(of: workspace).allSatisfy({ $0.status == .idle }) else { return nil }
             return node.id
         })
     }

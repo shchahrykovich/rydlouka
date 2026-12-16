@@ -28,7 +28,7 @@ final class ChatPageTests: ChatTestCase {
     private func open(_ number: Int) throws -> NSScrollView {
         window?.close()
         let channel = try XCTUnwrap(chats.channel(number))
-        let host = NSHostingView(rootView: ChatPage(center: center, channel: channel, chromeText: .white, actions: actions, keyboardFree: false, onClose: {}))
+        let host = NSHostingView(rootView: ChatPage(center: center, channel: channel, chromeText: .white, actions: actions, keyboardFree: false, request: 0, onClose: {}))
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host

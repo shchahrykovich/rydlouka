@@ -344,7 +344,7 @@ struct WindowContentView: View {
                 SidebarMenu(store: store, chromeText: chromeText, fontSize: sidebarFontSize,
                             tipsShown: terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered,
                             router: actions.router, unreadInCommonChat: actions.chats?.unread[ChatChannel.commonNumber] ?? 0,
-                            automations: actions.automations)
+                            commonChatStatus: actions.chatCenter?.status(of: ChatChannel.commonNumber) ?? .idle, automations: actions.automations)
             }
             WorkspaceSidebar(store: store, actions: actions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -408,7 +408,7 @@ struct WindowContentView: View {
                                pageStyle: actions.settingsModel?.settings.effectivePageStyle ?? PageStyle(), onClose: closeWindowView)
                 } else if let center = actions.chatCenter, let channel = store.shownChat.flatMap({ center.chats.channel($0.number) }) {
                     ChatPage(center: center, channel: channel, chromeText: chromeText, actions: actions,
-                             keyboardFree: palette.mode == nil && !pick.modalPending, onClose: closeWindowView)
+                             keyboardFree: palette.mode == nil && !pick.modalPending, request: store.chatRequests, onClose: closeWindowView)
                         .id(channel.number)
                 } else {
                     EmptyWindowView(view: store.windowView)

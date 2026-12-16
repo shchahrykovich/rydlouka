@@ -109,6 +109,13 @@ final class ChatCenter {
                   folders: folders.map { .init(name: $0.name, path: $0.path) }, cli: agents.cli)
     }
 
+    /// What the sidebar shows for a chat: blocked while a card in it waits for the user, active while an answer is written.
+    /// The secrets of an automation are asked for in every chat, so only the Automations entry marks them.
+    func status(of number: Int) -> AgentStatus {
+        if permissions[number] != nil || !chats.waiting(in: number).isEmpty { return .blocked }
+        return chats.activity[number] == nil ? .idle : .active
+    }
+
     // MARK: - Writing
 
     func automation(_ name: String?) -> AutomationNode? { automations()?.jobs.first { $0.id == name } }

@@ -109,6 +109,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             })
         }
         _ = (RowIconImages.shared.revision, actions.router?.sessionNames, actions.automations?.snapshot)
+        _ = (actions.chatCenter?.permissions, actions.chats?.activity, actions.chats?.waits)
         _ = (actions.chats?.channels, actions.chats?.unread, store.windowView, store.shownFolderID, store.shownAutomationID, store.shownChat)
         _ = store.selectedSessionID
         _ = store.sidebarSelectionIDs

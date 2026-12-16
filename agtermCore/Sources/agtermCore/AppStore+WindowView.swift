@@ -50,6 +50,7 @@ extension AppStore {
         if shownFolderID != folder { shownFolderID = folder }
         if shownAutomationID != automation { shownAutomationID = automation }
         if shownChat != chat { shownChat = chat }
+        if view == .chat { chatRequests += 1 }
         guard windowView != view else { return }
         let wasTerminal = windowView == .terminal
         windowView = view

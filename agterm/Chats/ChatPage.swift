@@ -30,6 +30,8 @@ struct ChatPage: View {
     let actions: AppActions
     /// False while a palette or picker owns the keyboard; the field takes it back when that ends.
     let keyboardFree: Bool
+    /// `AppStore.chatRequests`.
+    let request: Int
     let onClose: () -> Void
 
     @State private var isDropTarget = false
@@ -55,7 +57,7 @@ struct ChatPage: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
             ChatField(center: center, channel: channel, workspace: workspace, chromeText: chromeText, keyboardFree: keyboardFree,
-                      onFailure: fail, onClose: onClose)
+                      request: request, onFailure: fail, onClose: onClose)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 14)
         }
@@ -510,12 +512,18 @@ private struct ChatField: View {
     let workspace: Workspace?
     let chromeText: Color
     let keyboardFree: Bool
+    let request: Int
     let onFailure: (any Error) -> Void
     let onClose: () -> Void
     @State private var picked = 0
     /// Esc closes the list for the name being typed.
     @State private var listIsClosed = false
     @FocusState private var focused: Bool
+
+    private struct FocusTrigger: Equatable {
+        let keyboardFree: Bool
+        let request: Int
+    }
 
     private var draft: Binding<String> {
         Binding { center.drafts[channel.number] ?? "" } set: { center.drafts[channel.number] = $0 }
@@ -596,8 +604,14 @@ private struct ChatField: View {
             if ChatMention.typed(in: text) == nil { listIsClosed = false }
         }
         // after the page itself, which takes the keyboard when it appears
-        .task(id: keyboardFree) {
+        .task(id: FocusTrigger(keyboardFree: keyboardFree, request: request)) {
             guard keyboardFree else { return }
+            if focused {
+                if (NSApp.keyWindow?.firstResponder as? NSTextView)?.isFieldEditor == true { return }
+                // a click on the text of a message takes the keyboard and leaves `focused` true, and setting it to true again does nothing
+                focused = false
+                await Task.yield()
+            }
             focused = true
             guard !isEmpty else { return }
             await moveToEnd()

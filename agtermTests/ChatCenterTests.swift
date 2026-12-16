@@ -71,7 +71,9 @@ final class ChatCenterTests: ChatTestCase {
         stand.reply(.success(.init(text: "I may not.", session: "s1", denials: [refused])))
         try await center.say("turn it off", in: number)
         try await wait("the card") { center.permissions[number] != nil }
+        XCTAssertEqual(center.status(of: number), .blocked)
         try await center.say("why?", in: number)
+        XCTAssertEqual(center.status(of: number), .active)
         try await wait("the next answer") { stand.prompts.count == 2 && chats.activity[number] == nil }
         XCTAssertNil(center.permissions[number], "a new answer replaces the card")
         stand.reply(.success(.init(text: "Still no.", session: "s2", denials: [refused])))
@@ -81,6 +83,7 @@ final class ChatCenterTests: ChatTestCase {
         center.allow(number)
         try await wait("the allowed run") { stand.prompts.count == 4 && chats.activity[number] == nil }
         XCTAssertNil(center.permissions[number], "what Allow could not help is not offered again")
+        XCTAssertEqual(center.status(of: number), .idle)
         XCTAssertEqual(stand.allowed, [[], [], [], ["Bash(tool disable x)"]])
         XCTAssertEqual(stand.sessions.last, "s2")
         XCTAssertTrue(stand.prompts[3].contains("tool disable x"), stand.prompts[3])

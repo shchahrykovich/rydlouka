@@ -2752,7 +2752,8 @@ JSON: `result.resources` holds `kind` (`page`, `app`, `automation`), `id`, `name
 The common chat and the channels of workspaces. A chat is addressed by its number, which is never used again after
 the chat is removed. Chat 1 is the common one: it always exists and has no workspace.
 
-- `agtermctl chat list [--window W]` - every chat with its number, its workspace and the count of unread messages.
+- `agtermctl chat list [--window W]` - every chat with its number, its workspace, the count of unread messages, and its
+  `status`: `active` while an answer is written, `blocked` while the chat waits for the user; omitted otherwise.
 - `agtermctl chat send NUMBER [TEXT] [--file PATH]...` - write a message. `-` reads it from the standard input. Its Markdown is
   drawn: headings, lists, tables, quotes, code and links. `--file` attaches a file, repeated for more; the text may then be left
   out. The chat keeps its own copy, up to 100 MB a file; a folder is refused. A picture is shown, any other file as a card. It appears under the name of the calling session's folder, or of the session, inside a

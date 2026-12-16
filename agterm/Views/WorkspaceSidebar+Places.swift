@@ -43,8 +43,14 @@ extension WorkspaceSidebar.Coordinator {
         channels(of: workspace).reduce(0) { $0 + (actions.chats?.unread[$1.number] ?? 0) }
     }
 
+    func channelIndicators(of workspace: Workspace) -> [AgentIndicator] { channels(of: workspace).map { indicator(of: $0) } }
+
+    private func indicator(of channel: ChatChannel?) -> AgentIndicator {
+        AgentIndicator(status: channel.flatMap { actions.chatCenter?.status(of: $0.number) } ?? .idle)
+    }
+
     func placeContents(of workspace: Workspace) -> [(UUID, RowContent)] {
-        channels(of: workspace).map { ($0.id, RowContent(label: $0.name, unseen: actions.chats?.unread[$0.number] ?? 0)) }
+        channels(of: workspace).map { ($0.id, RowContent(label: $0.name, unseen: actions.chats?.unread[$0.number] ?? 0, indicator: indicator(of: $0))) }
             + folders(of: workspace).map {
                 ($0.id, RowContent(label: $0.name, unseen: hiddenUnseen(inFolder: $0.id), foldedAttention: foldedAttention(forFolder: $0.id),
                                    active: hasRunningSessions(inFolder: $0.id), buttons: $0.buttons))
@@ -91,11 +97,11 @@ extension WorkspaceSidebar.Coordinator {
 
     /// Fills the cell of a channel or folder row; returns its unread count.
     func configurePlace(_ cell: SidebarCellView, for node: SidebarNode) -> Int {
-        cell.statusIcon.apply(AgentIndicator())
         cell.setProgress(nil)
         cell.tint = nil
         let size = GhosttyApp.shared.sidebarFontSize
         if node.kind == .folder {
+            cell.statusIcon.apply(AgentIndicator())
             let folder = store.folder(withID: node.id)?.folder
             cell.textField?.stringValue = folder?.name ?? ""
             cell.textField?.font = .systemFont(ofSize: size)
@@ -106,6 +112,7 @@ extension WorkspaceSidebar.Coordinator {
         }
         let channel = actions.chats?.channel(withID: node.id)
         let unread = channel.flatMap { actions.chats?.unread[$0.number] } ?? 0
+        cell.statusIcon.apply(indicator(of: channel))
         cell.textField?.stringValue = channel?.name ?? ""
         cell.textField?.font = .systemFont(ofSize: size, weight: unread > 0 ? .semibold : .regular)
         cell.imageView?.image = channelIcon

@@ -4421,10 +4421,12 @@
           <div class="cmd">
             <div class="sig">agtermctl chat list [--workspace W] [--window W]</div>
             <div class="wire">chat.list</div>
-            <p>List the chats with their numbers, workspaces and unread counts.</p>
+            <p>List the chats with their numbers, workspaces, unread counts and states.</p>
             <p>
               <strong>Returns</strong> <code>result.chats</code> with <code>number</code>, <code>name</code>, and when
-              set <code>workspace</code>, <code>workspaceName</code>, <code>window</code> and <code>unread</code>.
+              set <code>workspace</code>, <code>workspaceName</code>, <code>window</code>, <code>unread</code> and
+              <code>status</code>: <code>active</code> while an answer is written, <code>blocked</code> while the chat
+              waits for you.
             </p>
           </div>
 

@@ -17,10 +17,10 @@ extension WorkspaceSidebar.Coordinator {
         return store.workspaces.first { $0.id == node.id }.flatMap(mergedFolder)
     }
 
-    /// The status a folded workspace shows for the sessions it hides; idle while it is open or nothing in it has one.
+    /// The status a folded workspace shows for the sessions and channels it hides; idle while it is open or nothing in it has one.
     func foldedIndicator(of workspace: Workspace) -> AgentIndicator {
         guard isProjectTree, !expandedWorkspaceIDs.contains(workspace.id) else { return AgentIndicator() }
-        return workspace.sessions.map(\.agentIndicator).filter { $0.status != .idle }
+        return (workspace.sessions.map(\.agentIndicator) + channelIndicators(of: workspace)).filter { $0.status != .idle }
             .min { $0.status.attentionRank < $1.status.attentionRank } ?? AgentIndicator()
     }
 
@@ -30,7 +30,7 @@ extension WorkspaceSidebar.Coordinator {
         let waits = cell.badge.count > 0 || status == .blocked
         let runs = hasRunningSessions(node)
         if node.kind == .session, runs { return cell.setEmphasis(text: waits ? 1 : 0.88, image: 1) }
-        let bright = waits || runs
+        let bright = waits || runs || status == .active
         cell.setEmphasis(text: bright ? 1 : 0.6, image: bright ? 1 : 0.55)
     }
 

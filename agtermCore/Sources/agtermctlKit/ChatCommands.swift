@@ -338,7 +338,7 @@ extension SocketClient {
     static func formatChats(_ chats: [ControlChatNode]) -> String {
         chats.map { chat in
             "\(chat.number)  " + (chat.workspace == nil ? "# general  (all workspaces)" : "# \(chat.name)  (\(chat.workspaceName ?? "closed workspace"))")
-                + (chat.unread.map { "  \($0) unread" } ?? "")
+                + (chat.unread.map { "  \($0) unread" } ?? "") + (chat.status.map { "  \($0)" } ?? "")
         }.joined(separator: "\n")
     }
 

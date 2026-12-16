@@ -165,7 +165,7 @@ extension ControlServer {
     private func node(_ channel: ChatChannel) -> ControlChatNode {
         let place = try? home(of: channel)
         return ControlChatNode(channel, workspaceName: place?.workspace.name, window: place.flatMap { library.windowID(for: $0.store)?.uuidString },
-                               unread: actions.chats?.unread[channel.number])
+                               unread: actions.chats?.unread[channel.number], status: actions.chatCenter?.status(of: channel.number) ?? .idle)
     }
 
     /// Who writes: the agent of a folder goes by the folder's name, any other session by its own, and a run by the name of its automation.

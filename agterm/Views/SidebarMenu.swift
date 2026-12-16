@@ -11,6 +11,7 @@ struct SidebarMenu: View {
     let tipsShown: Bool
     let router: Router?
     let unreadInCommonChat: Int
+    let commonChatStatus: AgentStatus
     let automations: AutomationCenter?
     @Environment(\.controlActiveState) private var activeState
 
@@ -22,13 +23,15 @@ struct SidebarMenu: View {
                 let unread = view == .chat ? unreadInCommonChat : 0
                 let running = view == .automations ? automations?.runningCount ?? 0 : 0
                 let notice = notice(of: view)
+                let isWriting = view == .chat && commonChatStatus == .active
                 // a view with nothing new steps back behind the sessions
                 let text = selected ? Color(nsColor: SidebarCellView.themeTextColor(selected: true))
-                    : unread > 0 || notice != nil ? chromeText : Color(nsColor: SidebarCellView.dimmed(NSColor(chromeText), to: 0.72))
+                    : unread > 0 || notice != nil || isWriting ? chromeText : Color(nsColor: SidebarCellView.dimmed(NSColor(chromeText), to: 0.72))
                 Button {
                     store.setWindowView(view)
                 } label: {
-                    row(symbol: view.symbolName, title: view.displayName, foreground: text, needsAction: notice != nil, unread: unread, running: running)
+                    row(symbol: view.symbolName, title: view.displayName, foreground: text, needsAction: notice != nil, unread: unread, running: running,
+                        isWriting: isWriting)
                         .background {
                             if selected {
                                 RoundedRectangle(cornerRadius: SidebarRowView.pillRadius)
@@ -40,7 +43,7 @@ struct SidebarMenu: View {
                 .toolTip(notice ?? "", isShown: tipsShown && notice != nil)
                 .accessibilityLabel(view.displayName)
                 .accessibilityValue([selected ? "selected" : nil, notice, unread > 0 ? "\(unread) new" : nil,
-                                     running > 0 ? "\(running) running" : nil].compactMap { $0 }.joined(separator: ", "))
+                                     isWriting ? "an answer is being written" : nil, running > 0 ? "\(running) running" : nil].compactMap { $0 }.joined(separator: ", "))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("sidebar-menu-\(view.rawValue)")
             }
@@ -52,6 +55,7 @@ struct SidebarMenu: View {
     /// Why a view needs the user, for the tooltip of its mark.
     private func notice(of view: WindowView) -> String? {
         switch view {
+        case .chat: commonChatStatus == .blocked ? "Action needed: the chat waits for you" : nil
         case .router: router?.notice?.summary
         case .automations:
             automations?.snapshot.map { $0.jobsNeedUser ? "Action needed: a job waits for you" : $0.secretsNeedUser ? "Action needed: a secret has no value" : nil } ?? nil
@@ -59,7 +63,8 @@ struct SidebarMenu: View {
         }
     }
 
-    private func row(symbol: String, title: String, foreground: Color, needsAction: Bool, unread: Int = 0, running: Int = 0) -> some View {
+    private func row(symbol: String, title: String, foreground: Color, needsAction: Bool, unread: Int = 0, running: Int = 0,
+                     isWriting: Bool = false) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .frame(width: 18)
@@ -68,6 +73,8 @@ struct SidebarMenu: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if running > 0 { Text("\(running)").font(.system(size: 11, weight: .medium)).monospacedDigit().opacity(0.7) }
+            // the ring of `StatusIconView`
+            if isWriting { Image(systemName: "circle").font(.system(size: 8, weight: .bold)).opacity(0.5).frame(width: 16) }
             if needsAction { ActionNeededMark() }
             if unread > 0 { UnreadMark(count: unread) }
         }
