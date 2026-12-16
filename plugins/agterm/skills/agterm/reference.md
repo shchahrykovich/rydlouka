@@ -368,7 +368,8 @@ when expanded, so an all-expanded tree carries no `collapsed` keys), `usedAt` (w
 omitted until known and in a window of another host) and `sunk` (`true` once it was moved below the others for being folded and
 unused for 3 days, at launch or when the window lost focus; `workspace move` takes it back up), `tint`/`tintOn` (the workspace row's own
 tint, the read side of `workspace tint`; both omitted when untinted), `icon` (the workspace row's own icon images, the
-read side of `workspace icon`, shaped as on a session; omitted for the grid glyph), and `root` (`true` on the one node holding the
+read side of `workspace icon`, shaped as on a session; omitted for the grid glyph), `buttons` (the row's own hover buttons, the read
+side of `workspace buttons`; omitted for the default set), and `root` (`true` on the one node holding the
 window's top-level sessions, the sessions outside any workspace: its `name` is empty, it comes last in `workspaces` and
 shows first in the sidebar; omitted on every named workspace).
 
@@ -534,6 +535,18 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
   (first element `<svg>`) or PNG. Persists across a relaunch. On a server window's row the image goes to the server and
   every Mac showing that window fetches it. Returns the row id. Read back as the node's `icon`. The GUI twin is the
   row menu's Icon submenu.
+- `workspace buttons VERB [BUTTON] ... [--target W] [--window W]` - the buttons the workspace's own row shows on hover. Its folders
+  have sets of their own (`folder buttons`). Windows of this Mac only. `list` prints the set; every change prints it too.
+  - `add BUTTON [--at first|last|N]`: a built-in one (`channel`, `folder`, `open`, `claude`, `terminal`), or a new name with exactly
+    one action: `--session LINE` (a new session runs the `/bin/sh` line and stays open after it), `--run LINE` (in the background; a
+    failure shows a notification, the output is dropped) or `--app APP` (the folder in an app, named as for `folder open`).
+  - `set BUTTON`: `--label`, an icon, or the action of an own button. `move BUTTON --to first|last|left|right|N`. `remove BUTTON`. `reset`.
+  - Icons, on `add` and `set`: `--symbol NAME` (an SF Symbol) or `--image FILE|-` (as for `workspace icon`); `set --default-icon` undoes it.
+  - `press BUTTON`: what a click on an own button does, without selecting the session it opens; prints that session's id.
+  - A line runs in the folder of the row, or where New Session starts in a workspace without one. `--run` gets `AGT_WORKSPACE_ID`,
+    `AGT_WORKSPACE_NAME`, `AGT_WINDOW_ID`, `AGT_WINDOW_NAME`, `AGT_SOCKET` and, for a folder, `AGT_FOLDER_ID` and `AGT_FOLDER_NAME`.
+  - At most 10 buttons. `result.rowButtons` has `place`, `id`, `name`, `custom`, `buttons` and `hidden` (built-in ones that do not show
+    now: off in Settings, or no folder to open). Read back from `buttons` of the workspace node, omitted for the default set.
 - `icon get NAME` - print one icon image named in a tree `icon`, as base64 under `--json` (`result.iconData`).
 - `workspace collapse [--target] [--window W]` — collapse ONE workspace's subtree in the sidebar tree
   (hide its sessions); returns the workspace id. The per-workspace counterpart of `sidebar collapse`
@@ -2697,6 +2710,9 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
 - `agtermctl folder open FOLDER [--app APP] [--workspace W]` - open the folder in an app of this Mac and print which one. Without
   `--app` it is the app the user chose in Settings ▸ Interface ▸ Open folders in, Finder by default. `--app` takes a name as Finder
   shows it (`Zed`), a bundle id (`dev.zed.Zed`) or the path of an `.app`, and leaves the setting alone.
+- `agtermctl folder buttons VERB FOLDER ...` - the buttons the folder's sidebar row shows on hover. Verbs, options and limits as for
+  `workspace buttons`, with the built-in buttons `open`, `claude` and `terminal`. A folder that has the name of its workspace can share
+  its row: the command then changes that row, and `place` in the answer is `workspace`. Read back from `buttons` of the folder node.
 - `agtermctl folder remove FOLDER [--workspace W]` - take it out of the workspace. Its files and its sessions stay.
 
 FOLDER is a name from the sidebar or an id. Without `--workspace` or `--window` the workspace of the calling session

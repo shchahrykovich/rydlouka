@@ -101,7 +101,7 @@ paths:
 - Right-click inside a selection preserves it; outside narrows to the clicked row.
   Control-click takes the same `menu(for:)` path from `SidebarOutlineView.mouseDown` (issue #668), never
   `rightMouseDown`, which ignores a left-button event.
-  The workspace row's `AddSessionButton` passes a Control-click up the responder chain to it, since NSButton
+  A row's `RowButtonStrip.Button` passes a Control-click up the responder chain to it, since NSButton
   would otherwise fire the "+" action.
   `sidebarSelectionTargets` filters through the visible projection. Batch move, soft close, flag,
   clear-status, and mark-for-attention operate on all targets.
@@ -214,7 +214,10 @@ paths:
   place in `Workspace.sessions` stays flat. Drops and Move to put any top-level session into a folder (`moveSessions(_:toFolder:at:)`),
   reorder it there or take it out; its directory stays its own. A companion alone is refused.
 - A folded folder shows what it hides with the marker of a folded parent.
-- A folder row, and a workspace row that stands for its folder, shows an open button left of the Claude one, gated by
+- The hover buttons are one `RowButtonStrip`, filled when the pointer comes (`showRowButtons`) from the row's own set or
+  `RowButton.defaults`. `WorkspaceSidebar+RowButtons.swift` owns which ones show and what a click does; `RowContent.buttons` reloads
+  the row on a change, so a removed button never stays under the pointer. Settings hides a built-in one in every set, an own set included.
+- By default a folder row, and a workspace row that stands for its folder, shows an open button left of the Claude one, gated by
   `InterfaceElement.folderOpen` apart from the terminal and Claude pair. Its tooltip is set at hover from
   `FolderOpener.chosenName`, since a Settings change does not reconfigure the cell. The row menu's Open in item is its twin.
 - A folder row drags among the folders of its own workspace (`resolveFolderMove`); the slot comes from the cursor, as for a workspace.

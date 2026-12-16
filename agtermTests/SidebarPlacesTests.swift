@@ -102,29 +102,27 @@ final class SidebarPlacesTests: ChatTestCase {
     func testAWorkspaceRowOffersItsButtonsOnHoverAndTheFolderOneAddsAFolder() throws {
         buildSidebar()
         let cell = try XCTUnwrap(outline.view(atColumn: 0, row: try row(work), makeIfNecessary: true) as? SidebarCellView)
-        let folder = try XCTUnwrap(cell.folderButton?.button), channel = try XCTUnwrap(cell.channelButton?.button), add = try XCTUnwrap(cell.addButton)
-        XCTAssertTrue(folder.isHidden && channel.isHidden)
-        let event = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
-                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
-        cell.mouseEntered(with: event)
+        func button(_ id: String) throws -> RowButtonStrip.Button { try XCTUnwrap(cell.rowButtons?.buttons.first { $0.button.id == id }) }
+        XCTAssertEqual(cell.rowButtons?.isHidden, true)
+        try enter(cell)
         cell.layoutSubtreeIfNeeded()
-        XCTAssertFalse(folder.isHidden || channel.isHidden)
-        XCTAssertLessThan(channel.frame.midX, folder.frame.minX)
-        XCTAssertLessThan(folder.frame.midX, add.frame.minX)
+        XCTAssertEqual(cell.rowButtons?.isHidden, false)
+        XCTAssertEqual(cell.rowButtons?.buttons.filter { $0.button.id != "claude" }.map(\.button.id), ["channel", "folder", "terminal"])
+        let folder = try button("folder")
 
         let news = stateDir.appendingPathComponent("news").path
         try FileManager.default.createDirectory(atPath: news, withIntermediateDirectories: true)
         coordinator.chooseFolder = { _ in nil }
         folder.performClick(nil)
         XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.count, 2)
-        XCTAssertTrue(folder.isHidden, "the panel took the mouse")
+        XCTAssertEqual(cell.rowButtons?.isHidden, true, "the panel took the mouse")
         coordinator.chooseFolder = { _ in news }
-        coordinator.folderButtonClicked(folder)
+        coordinator.rowButtonClicked(folder)
         XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.map(\.name), ["app", "docs", "news"])
         XCTAssertEqual(store.shownFolderID.flatMap { store.folder(withID: $0)?.folder.path }, news)
         XCTAssertNil(window.attachedSheet)
 
-        coordinator.folderButtonClicked(folder)
+        coordinator.rowButtonClicked(folder)
         XCTAssertEqual(store.workspaces.first { $0.id == work }?.folders.count, 3)
         window.endSheet(try XCTUnwrap(window.attachedSheet, "nothing says that the folder is already there"))
     }
@@ -132,21 +130,42 @@ final class SidebarPlacesTests: ChatTestCase {
     func testTheHoverButtonsStayOnlyOnTheRowUnderThePointer() throws {
         let other = store.addWorkspace(name: "other").id
         buildSidebar()
-        func enter(_ cell: SidebarCellView) throws {
-            cell.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
-                                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0,
-                                                                         trackingNumber: 0, userData: nil)))
-        }
         let first = try cell(work), second = try cell(other)
         first.updateTrackingAreas()
         try enter(first)
-        XCTAssertEqual(first.addButton?.isHidden, false)
+        XCTAssertEqual(first.rowButtons?.isHidden, false)
         let area = first.trackingAreas
         first.updateTrackingAreas()
         XCTAssertEqual(first.trackingAreas, area, "a new area forgets that the pointer is inside and reports no exit")
         try enter(second)
-        XCTAssertEqual(first.addButton?.isHidden, true)
-        XCTAssertEqual(second.addButton?.isHidden, false)
+        XCTAssertEqual(first.rowButtons?.isHidden, true)
+        XCTAssertEqual(second.rowButtons?.isHidden, false)
+    }
+
+    func testARowShowsItsOwnButtonsAndOneOpensASessionInTheFolder() throws {
+        let edit = RowButtonEdit(action: .session("make test"), label: "Run tests")
+        try store.changeRowButtons(of: .folder(docs.id), .add("tests", edit, at: .first)).get()
+        buildSidebar()
+        let cell = try cell(docs.id), other = try self.cell(app.id)
+        try enter(other)
+        XCTAssertEqual(other.rowButtons?.buttons.contains { $0.button.id == "tests" }, false)
+        try enter(cell)
+        try XCTUnwrap(cell.rowButtons?.buttons.first).performClick(nil)
+        let opened = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { self.store.selectedSessionID != nil } }, evaluatedWith: nil)
+        wait(for: [opened], timeout: 5)
+        let session = try XCTUnwrap(store.selectedSessionID.flatMap(store.session(withID:)))
+        XCTAssertEqual(store.folder(ofSession: session.id)?.id, docs.id)
+        XCTAssertEqual(session.displayName, "Run tests")
+    }
+
+    /// Such a folder has no row of its own, so a set kept on it would never show.
+    func testTheButtonsOfAFolderThatSharesTheRowOfItsWorkspaceAreTheWorkspacesOnes() throws {
+        let shared = store.addWorkspace(name: "news").id
+        let news = stateDir.appendingPathComponent("news")
+        try FileManager.default.createDirectory(at: news, withIntermediateDirectories: true)
+        let folder = try store.addFolder(news.path, toWorkspace: shared).get()
+        XCTAssertEqual(actions.rowButtonOwner(ofFolder: folder.id, in: store), .workspace(shared))
+        XCTAssertEqual(actions.rowButtonOwner(ofFolder: docs.id, in: store), .folder(docs.id))
     }
 
     func testAFolderShowsItsFullPathOnHoverAlsoWhenItsNameIsCut() throws {
@@ -470,6 +489,12 @@ final class SidebarPlacesTests: ChatTestCase {
             return false
         }
         return coordinator.outlineView(outline, acceptDrop: info, item: outline.dropItem, childIndex: outline.dropChildIndex)
+    }
+
+    private func enter(_ cell: SidebarCellView) throws {
+        cell.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+                                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                                     trackingNumber: 0, userData: nil)))
     }
 
     private func cell(_ id: UUID) throws -> SidebarCellView {

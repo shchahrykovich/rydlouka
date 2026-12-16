@@ -505,34 +505,8 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     /// A workspace row that stands for its folder starts the session there, as the folder's row does.
-    private func addSession(fromRow node: SidebarNode) {
+    func addSession(fromRow node: SidebarNode) {
         if let folder = mergedFolder(ofRow: node) { addSession(inFolder: folder.id) } else { addNewSession(toWorkspace: node.id) }
-    }
-
-    /// Inline "+" button on a workspace or folder row, the right-click "New Session" action. The button carries no
-    /// workspace id, so it is derived from the outline row at click time — reused cells target the right one.
-    @objc func addSessionButtonClicked(_ sender: NSButton) {
-        // cancel any pending single-click workspace toggle so clicking "+" doesn't also flip expansion.
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
-        guard let outline = outlineView else { return }
-        let row = outline.row(for: sender)
-        guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
-        if node.kind == .folder { addSession(inFolder: node.id) }
-        if node.kind == .workspace { addSession(fromRow: node) }
-    }
-
-    /// The row's Claude button: a Claude session where the terminal button would put a shell.
-    @objc func claudeButtonClicked(_ sender: NSButton) {
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
-        guard let outline = outlineView else { return }
-        let row = outline.row(for: sender)
-        guard row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
-        if node.kind == .folder, let (folder, workspace) = store.folder(withID: node.id) {
-            actions.newClaudeSession(inWorkspace: workspace.id, folder: folder, of: store)
-        }
-        if node.kind == .workspace { actions.newClaudeSession(inWorkspace: node.id, folder: mergedFolder(ofRow: node), of: store) }
     }
 
     @objc private func menuDeleteWorkspace(_ sender: NSMenuItem) {

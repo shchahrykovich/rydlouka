@@ -550,6 +550,18 @@ final class CustomCommandRunner {
         return refusal
     }
 
+    /// runRowButton runs a sidebar button's line in `directory`. The row reaches it only as `$AGT_*`; a value there is none of
+    /// stays unset, as an empty path in a script is unsafe.
+    func runRowButton(_ name: String, line: String, at place: RowPlace, in store: AppStore, directory: String) {
+        let window = library.windowID(for: store)
+        let context = CommandContext(workspaceID: place.workspace.id.uuidString, workspaceName: place.workspace.name,
+                                     windowID: window?.uuidString ?? "", windowName: library.windowName(for: window), socket: socketProvider())
+        var environment = context.environment().filter { !$0.value.isEmpty && $0.key != "AGT_PANE" }
+        environment["AGT_FOLDER_ID"] = place.folder?.id.uuidString
+        environment["AGT_FOLDER_NAME"] = place.folder?.name
+        _ = launch(CustomCommand(name: name, command: line, shortcut: ""), line: line, environment: environment, cwd: directory, sessionID: "")
+    }
+
     /// clickedPane resolves a clicked surface to its session, owning store and pane, nil for a surface no open
     /// session holds now (the quick terminal, a closed split).
     private func clickedPane(_ surface: GhosttySurfaceView) -> (Session, AppStore, CommandContext.Pane)? {

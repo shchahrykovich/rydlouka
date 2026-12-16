@@ -8,6 +8,8 @@ public struct WorkspaceFolder: Codable, Equatable, Identifiable, Sendable {
     public let name: String
     /// Written only when true, like a workspace's.
     var collapsed: Bool?
+    /// The hover buttons of the folder's row (`folder.buttons`); nil is the default set.
+    public internal(set) var buttons: [RowButton]?
 
     public var isExpanded: Bool { collapsed != true }
 
@@ -15,6 +17,20 @@ public struct WorkspaceFolder: Codable, Equatable, Identifiable, Sendable {
         self.id = id
         self.path = path
         self.name = name
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, path, name, collapsed, buttons
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        path = try c.decode(String.self, forKey: .path)
+        name = try c.decode(String.self, forKey: .name)
+        collapsed = try c.decodeIfPresent(Bool.self, forKey: .collapsed)
+        // one bad button must not drop the workspace's folders
+        buttons = c.rowButtons(forKey: .buttons)
     }
 
     /// A chat message names a folder as one word, so the name has none of the characters that end it.

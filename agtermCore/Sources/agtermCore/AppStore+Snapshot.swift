@@ -102,6 +102,7 @@ extension AppStore {
                                          root: workspace.isRoot ? true : nil)
         snapshot.icon = workspace.icon
         snapshot.folders = workspace.folders.isEmpty ? nil : workspace.folders
+        snapshot.buttons = workspace.buttons
         snapshot.usedAt = workspaceUse[workspace.id]?.timeIntervalSince1970
         snapshot.sunk = sunkWorkspaceIDs.contains(workspace.id) ? true : nil
         return snapshot
@@ -201,6 +202,7 @@ extension AppStore {
                                   isExpanded: !(snapshot.collapsed ?? false), tint: snapshot.tint, isRoot: snapshot.root == true)
         workspace.icon = snapshot.icon
         workspace.folders = snapshot.folders ?? []
+        workspace.buttons = snapshot.buttons
         return workspace
     }
 
@@ -242,6 +244,7 @@ extension AppStore {
                                       tint: workspaceSnapshot.tint, isRoot: workspaceSnapshot.root == true)
             workspace.icon = workspaceSnapshot.icon
             workspace.folders = workspace.isRoot ? [] : workspaceSnapshot.folders ?? []
+            workspace.buttons = workspaceSnapshot.buttons
             restoredUse[workspace.id] = workspaceSnapshot.usedAt.map(Date.init(timeIntervalSince1970:))
             if workspaceSnapshot.sunk == true { restoredSunk.insert(workspace.id) }
             restored.append(workspace)

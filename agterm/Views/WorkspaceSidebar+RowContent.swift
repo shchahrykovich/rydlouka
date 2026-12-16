@@ -48,6 +48,8 @@ extension WorkspaceSidebar.Coordinator {
         var path: String?
         /// Whether a workspace has sessions, which its brightness shows.
         var active = false
+        /// The row's own hover buttons, so a change takes the shown ones away.
+        var buttons: [RowButton]?
 
         func differsOnlyInLabel(from other: RowContent) -> Bool {
             var relabeled = self
@@ -87,7 +89,8 @@ extension WorkspaceSidebar.Coordinator {
                           indicator: foldedIndicator(of: workspace), flagged: false,
                           focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
                           workspaceWeight: GhosttyApp.shared.sidebarWorkspaceWeight,
-                          path: mergedFolder(of: workspace)?.path, active: !workspace.sessions.isEmpty)
+                          path: mergedFolder(of: workspace)?.path, active: !workspace.sessions.isEmpty,
+                          buttons: workspace.buttons)
     }
 
     /// The visible content of a session row.  Both callers pass the owning

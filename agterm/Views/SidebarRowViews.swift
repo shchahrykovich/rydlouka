@@ -1,15 +1,6 @@
 import agtermCore
 import AppKit
 
-/// The workspace row's inline "+". NSButton fires its action on a Control-click, so that click goes up the
-/// responder chain to `SidebarOutlineView.mouseDown`, which opens the row menu as right-click does.
-final class AddSessionButton: NSButton {
-    override func mouseDown(with event: NSEvent) {
-        guard event.modifierFlags.contains(.control) else { return super.mouseDown(with: event) }
-        nextResponder?.mouseDown(with: event)
-    }
-}
-
 struct CompanionStatus: Equatable {
     let name: String
     let indicator: AgentIndicator
@@ -56,38 +47,9 @@ class SidebarCellView: NSTableCellView {
         companionMarker.toolTip = label
     }
 
-    /// Inline terminal button between the name and the status icon, workspace and folder cells only (nil for session cells).
-    /// Set by the cell builder; `handleSingleClick` reads it to avoid toggling expansion on a click on it.
-    var addButton: NSButton?
-
-    /// Width of `addButton`, toggled between 0 and the glyph width by `setAddButtonVisible` — the
-    /// collapse-the-slot convention of `StatusIconView.widthConstraint`, so an idle row's name reclaims it.
-    var addButtonWidthConstraint: NSLayoutConstraint?
-
-    /// The "#" and the folder before the terminal button, workspace cells only.
-    var channelButton: PlaceButton?
-    var folderButton: PlaceButton?
-    var takesChannels = false
-    var takesFolders = false
-    /// The Claude button right before the terminal button, workspace and folder cells only.
-    var claudeButton: PlaceButton?
-    var takesClaude = false
-    /// The button before the Claude one that opens the row's folder in Finder or the chosen app; a workspace row has it
-    /// only while it stands for its folder.
-    var openButton: PlaceButton?
-    var takesOpen = false
-
-    struct PlaceButton {
-        let button: NSButton
-        let width: NSLayoutConstraint
-
-        func setVisible(_ visible: Bool) {
-            button.isHidden = !visible
-            width.constant = visible ? SidebarCellView.addButtonWidth + 4 : 0
-        }
-    }
-
-    private static let addButtonWidth: CGFloat = 16
+    /// The hover buttons between the name and the status icon, workspace and folder cells only.
+    var rowButtons: RowButtonStrip?
+    var showRowButtons: ((SidebarCellView) -> Void)?
 
     var iconWidthConstraint: NSLayoutConstraint?
     var iconGapConstraint: NSLayoutConstraint?
@@ -129,28 +91,10 @@ class SidebarCellView: NSTableCellView {
     /// The one row in the app with the pointer on it. AppKit can drop an exit, so the next row's enter clears the last one.
     private static weak var hovered: SidebarCellView?
 
-    /// Reveals or collapses the inline "+": the Finder/Xcode hover convention, so an idle row shows no button
-    /// and the roll-up badge keeps its slot. Driven by `mouseEntered`/`mouseExited`, reset hidden when a reused
-    /// cell is reconfigured. No-op for session cells.
-    func setAddButtonVisible(_ visible: Bool) {
-        guard let addButton, let addButtonWidthConstraint else { return }
-        addButton.isHidden = !visible
-        addButtonWidthConstraint.constant = visible ? Self.addButtonWidth : 0
-    }
-
-    func hideHoverButtons() {
-        setAddButtonVisible(false)
-        claudeButton?.setVisible(false)
-        openButton?.setVisible(false)
-        channelButton?.setVisible(false)
-        folderButton?.setVisible(false)
-    }
+    func hideHoverButtons() { rowButtons?.hide() }
 
     /// Whether `point`, in the window's coordinates, is on one of the row's hover buttons.
-    func hoverButtonContains(_ point: NSPoint) -> Bool {
-        [addButton, claudeButton?.button, openButton?.button, channelButton?.button, folderButton?.button].compactMap(\.self)
-            .contains { !$0.isHidden && $0.bounds.contains($0.convert(point, from: nil)) }
-    }
+    func hoverButtonContains(_ point: NSPoint) -> Bool { rowButtons?.contains(point) == true }
 
     override func layout() {
         super.layout()
@@ -172,11 +116,11 @@ class SidebarCellView: NSTableCellView {
         field.toolTip = parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
 
-    // hover tracking for the "+" reveal, workspace cells only (session cells have no button to show)
+    // only a workspace and a folder row have buttons to show
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         // AppKit keeps an `.inVisibleRect` area in step, and a new one would forget that the pointer is inside
-        guard addButton != nil, hoverTrackingArea == nil else { return }
+        guard rowButtons != nil, hoverTrackingArea == nil else { return }
         let area = NSTrackingArea(
             rect: bounds,
             options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
@@ -190,20 +134,7 @@ class SidebarCellView: NSTableCellView {
         super.mouseEntered(with: event)
         if Self.hovered !== self { Self.hovered?.hideHoverButtons() }
         Self.hovered = self
-        channelButton?.setVisible(takesChannels)
-        folderButton?.setVisible(takesFolders)
-        if takesOpen, let open = openButton, !GhosttyApp.shared.hiddenInterfaceElements.contains(.folderOpen) {
-            // the label names the app chosen now, which Settings can change while the cell stays on screen
-            let label = "Open in \(FolderOpener.chosenName)"
-            open.button.toolTip = label
-            open.button.setAccessibilityLabel(label)
-            open.setVisible(true)
-        }
-        // the terminal and Claude buttons are one toggleable Interface element, gated at hover time only: a live
-        // Settings flip takes effect on the next hover.
-        guard !GhosttyApp.shared.hiddenInterfaceElements.contains(.workspaceAddSession) else { return }
-        setAddButtonVisible(true)
-        claudeButton?.setVisible(takesClaude)
+        showRowButtons?(self)
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -222,10 +153,7 @@ class SidebarCellView: NSTableCellView {
         imageView?.alphaValue = selected || imageView?.image?.isTemplate != false ? 1 : imageOpacity
         let iconAlpha: CGFloat = selected ? 0.85 : 0.6
         imageView?.contentTintColor = tint?.shows(.icon) == true ? tintColor : color.withAlphaComponent(iconAlpha)
-        addButton?.contentTintColor = color.withAlphaComponent(iconAlpha)
-        channelButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
-        folderButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
-        openButton?.button.contentTintColor = color.withAlphaComponent(iconAlpha)
+        rowButtons?.color = color.withAlphaComponent(iconAlpha)
     }
 
     private var textOpacity: CGFloat = 1

@@ -127,6 +127,8 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     public var icon: RowIcon?
     /// The workspace's folders; absent when it has none.
     public var folders: [WorkspaceFolder]?
+    /// The hover buttons of the workspace's row; absent while it has the default ones.
+    public var buttons: [RowButton]?
     /// attached holds the workspace's rows attached from another host; nil when it has none.
     public var attached: [AttachedSessionSnapshot]?
     /// true only for the window's root container; absent for every named workspace, so a tree without top-level
@@ -148,7 +150,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sessions, collapsed, tint, icon, folders, attached, root, usedAt, sunk
+        case id, name, sessions, collapsed, tint, icon, folders, buttons, attached, root, usedAt, sunk
     }
 
     /// Custom decode so `collapsed` is LOSSY, matching the other two snapshot types: the synthesized
@@ -163,6 +165,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
         tint = (try? c.decodeIfPresent(SidebarTint.self, forKey: .tint)) ?? nil
         icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         folders = (try? c.decodeIfPresent([WorkspaceFolder].self, forKey: .folders)) ?? nil
+        buttons = c.rowButtons(forKey: .buttons)
         usedAt = (try? c.decodeIfPresent(Double.self, forKey: .usedAt)) ?? nil
         sunk = (try? c.decodeIfPresent(Bool.self, forKey: .sunk)) ?? nil
         attached = (try? c.decodeIfPresent([AttachedSessionSnapshot].self, forKey: .attached)) ?? nil

@@ -236,7 +236,7 @@ extension ControlServer {
     }
 
     /// A folder by name or id, in the caller's workspace before the others.
-    private func folder(_ name: String, in scope: ChatScope) throws -> (store: AppStore, folder: WorkspaceFolder) {
+    func folder(_ name: String, in scope: ChatScope) throws -> (store: AppStore, folder: WorkspaceFolder) {
         func found(_ id: UUID, _ store: AppStore) throws -> (AppStore, WorkspaceFolder) {
             guard let folder = store.folder(withID: id)?.folder else { throw WorkspaceFolderRefusal.noSuchFolder(name) }
             return (store, folder)
@@ -266,7 +266,7 @@ extension ControlServer {
         return try found(first.0, first.1)
     }
 
-    private static func failure(_ error: any Error) -> ControlResponse {
+    static func failure(_ error: any Error) -> ControlResponse {
         ControlResponse(ok: false, error: error.localizedDescription)
     }
 }

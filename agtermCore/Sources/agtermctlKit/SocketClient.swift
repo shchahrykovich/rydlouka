@@ -254,8 +254,9 @@ struct SocketClient {
         poll <= 10 ? 0.1 : 0.5
     }
 
-    /// The results of `router.*`, `folder.*` and `chat.*`.
+    /// The results of `router.*`, `folder.*`, `chat.*` and `workspace.buttons`.
     private static func formatForkResult(_ response: ControlResponse, echoID: Bool) -> String? {
+        if let row = response.result?.rowButtons, !echoID { return formatRowButtons(row) }
         // router.add and router.remove name their one route in `id`
         if let routes = response.result?.routes { return formatRoutes(routes, status: response.result?.router, isList: response.result?.id == nil) }
         if let router = response.result?.router { return formatRouterStatus(router) }

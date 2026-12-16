@@ -761,6 +761,8 @@ public struct ControlWorkspaceNode: Codable, Sendable, Equatable {
     public let root: Bool?
     /// The workspace's folders, in row order; omitted when it has none.
     public var folders: [ControlFolderNode]?
+    /// The hover buttons of its row when they are not the default ones (`workspace.buttons`).
+    public var buttons: [RowButton]?
     /// When the user last used it, in Unix time; omitted before the first use is known and in a window of another host.
     public var usedAt: Double?
     /// true once it was moved below the others for being folded and unused; omitted otherwise.

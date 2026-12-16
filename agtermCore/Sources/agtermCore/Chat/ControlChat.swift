@@ -7,6 +7,8 @@ public struct ControlFolderNode: Codable, Sendable, Equatable {
     public var name: String
     public var path: String
     public var collapsed: Bool?
+    /// The buttons of its row when they are not the default ones (`folder.buttons`).
+    public var buttons: [RowButton]?
     /// The workspace and the window, omitted in `tree`, where the node sits in its workspace.
     public var workspace: String?
     public var workspaceName: String?
@@ -19,6 +21,7 @@ public struct ControlFolderNode: Codable, Sendable, Equatable {
         name = folder.name
         path = folder.path
         collapsed = folder.isExpanded ? nil : true
+        buttons = folder.buttons
         sessions = workspace.sessions(inFolder: folder.id).map(\.id.uuidString)
         guard let window else { return }
         self.window = window
@@ -195,7 +198,7 @@ extension ControlDispatcher {
         return await actions.perform(command, in: Self.scope(args))
     }
 
-    private static func scope(_ args: ControlArgs?) -> ChatScope {
+    static func scope(_ args: ControlArgs?) -> ChatScope {
         ChatScope(workspace: args?.workspace?.trimmedOrNil, window: args?.window?.trimmedOrNil, session: args?.session?.trimmedOrNil,
                   job: args?.job?.trimmedOrNil)
     }

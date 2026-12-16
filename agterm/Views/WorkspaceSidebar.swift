@@ -118,7 +118,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // a membership change or a filter flip takes the rebuild branch.
         _ = store.focusedWorkspaceIDs
         _ = store.focusEnabled
-        context.coordinator.applyAddButtonEnabled(!store.serverActionsBlocked)
+        _ = store.serverActionsBlocked // observed: the buttons of a shown row depend on it
+        context.coordinator.refreshShownRowButtons()
         context.coordinator.reconcile()
         context.coordinator.syncSelection()
     }

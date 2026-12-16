@@ -842,7 +842,8 @@ final class ControlServer {
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck, .remoteList,
                 .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
-                .folderMove, .folderSession, .folderTake, .folderOpen, .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits,
+                .folderMove, .folderSession, .folderTake, .folderOpen, .folderButtons, .workspaceButtons,
+                .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits,
                 .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel,
                 .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,
                 .automationSecretRemove, .automationMessage, .automationReport, .automationSession, .automationIcon, .automationFolder:

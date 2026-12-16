@@ -50,7 +50,7 @@ struct FolderCommands: ParsableCommand {
         abstract: "Folders of a workspace: show what they hold, and give their agents work.",
         discussion: "A folder is an agent: a task opens a session in it and starts Claude Code there. FOLDER is the name "
             + "from the sidebar or an id. The workspace of the calling session comes first, then every open window.",
-        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Take.self, Move.self, Open.self, Remove.self]
+        subcommands: [Add.self, List.self, Show.self, Task.self, NewSession.self, Take.self, Move.self, Open.self, RowButtons<FolderRowOptions>.self, Remove.self]
     )
 
     struct Add: RequestCommand {

@@ -147,6 +147,7 @@ extension AppStore {
                                         tint: workspace.tint?.color.rawValue,
                                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
             node.icon = workspace.icon
+            node.buttons = workspace.buttons
             node.folders = workspace.folders.isEmpty ? nil : workspace.folders.map { ControlFolderNode($0, in: workspace) }
             node.usedAt = workspaceUse[workspace.id]?.timeIntervalSince1970
             node.sunk = sunkWorkspaceIDs.contains(workspace.id) ? true : nil

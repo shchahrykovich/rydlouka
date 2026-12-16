@@ -44,7 +44,8 @@ extension WorkspaceSidebar.Coordinator {
     func placeContents(of workspace: Workspace) -> [(UUID, RowContent)] {
         channels(of: workspace).map { ($0.id, RowContent(label: $0.name, unseen: actions.chats?.unread[$0.number] ?? 0)) }
             + folders(of: workspace).map {
-                ($0.id, RowContent(label: $0.name, unseen: hiddenUnseen(inFolder: $0.id), foldedAttention: foldedAttention(forFolder: $0.id)))
+                ($0.id, RowContent(label: $0.name, unseen: hiddenUnseen(inFolder: $0.id), foldedAttention: foldedAttention(forFolder: $0.id),
+                                   buttons: $0.buttons))
             }
     }
 
@@ -120,19 +121,6 @@ extension WorkspaceSidebar.Coordinator {
 
     // MARK: - A new channel
 
-    @objc func channelButtonClicked(_ sender: NSButton) {
-        guard let node = workspaceNode(ofButton: sender) else { return }
-        newChannel(in: node.id)
-    }
-
-    private func workspaceNode(ofButton button: NSButton) -> SidebarNode? {
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
-        guard let outline = outlineView, case let row = outline.row(for: button), row >= 0,
-              let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace else { return nil }
-        return node
-    }
-
     /// The first channel is made at once; the next ones get a name in a row of their own.
     func newChannel(in workspaceID: UUID) {
         guard store.takesFoldersAndChannels, let chats = actions.chats, !renameController.isRenameInFlight else { return }
@@ -175,15 +163,8 @@ extension WorkspaceSidebar.Coordinator {
         pickFolder(forWorkspace: node.id)
     }
 
-    @objc func folderButtonClicked(_ sender: NSButton) {
-        guard let node = workspaceNode(ofButton: sender) else { return }
-        // the panel takes the mouse, so the row would not see it leave
-        (sender.superview as? SidebarCellView)?.hideHoverButtons()
-        pickFolder(forWorkspace: node.id)
-    }
-
     /// "Add Folder…": pick a folder, list it in the workspace and show what it holds.
-    private func pickFolder(forWorkspace id: UUID) {
+    func pickFolder(forWorkspace id: UUID) {
         guard store.takesFoldersAndChannels, let path = chooseFolder(store) else { return }
         addFolder(path, toWorkspace: id)
     }
@@ -257,7 +238,7 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     /// The folder a folder row, or a workspace row that stands for its folder, shows.
-    private func shownFolder(of node: SidebarNode) -> WorkspaceFolder? {
+    func shownFolder(of node: SidebarNode) -> WorkspaceFolder? {
         mergedFolder(ofRow: node) ?? (node.kind == .folder ? store.folder(withID: node.id)?.folder : nil)
     }
 
@@ -270,16 +251,8 @@ extension WorkspaceSidebar.Coordinator {
         (sender.representedObject as? SidebarNode).flatMap(shownFolder(of:)).map(openFolder)
     }
 
-    @objc func openFolderButtonClicked(_ sender: NSButton) {
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
-        guard let outline = outlineView, case let row = outline.row(for: sender), row >= 0,
-              let node = outline.item(atRow: row) as? SidebarNode, let folder = shownFolder(of: node) else { return }
-        openFolder(folder)
-    }
-
     /// Opens the folder in Finder or the app chosen in Settings, and says in a sheet why when it cannot.
-    private func openFolder(_ folder: WorkspaceFolder) {
+    func openFolder(_ folder: WorkspaceFolder) {
         let window = outlineView?.window
         Task { @MainActor in
             do { try await FolderOpener.open(folder.path) } catch {

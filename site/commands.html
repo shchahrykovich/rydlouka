@@ -738,6 +738,52 @@
           </div>
 
           <div class="cmd">
+            <div class="sig">
+              agtermctl workspace buttons (list | add | set | move | remove | reset | press) [BUTTON] [--session LINE | --run LINE | --app APP]
+              [--label TEXT] [--symbol NAME | --image (FILE | -) | --default-icon] [--at PLACE] [--to PLACE] [--target T] [--window W]
+            </div>
+            <div class="wire">workspace.buttons</div>
+            <p>
+              The buttons the workspace's own sidebar row shows on hover; its folders keep theirs
+              (<code class="nowrap">folder buttons</code>). Windows of this Mac only. See
+              <a href="/docs#row-buttons">Row buttons</a> in the guide.
+            </p>
+            <ul>
+              <li>
+                <code>add BUTTON</code> adds a built-in button by its name (<code>channel</code>, <code>folder</code>,
+                <code>open</code>, <code>claude</code>, <code>terminal</code>), or your own with exactly one of
+                <code>--session</code> (a new session that runs the line and stays open after it), <code>--run</code>
+                (the line in the background) and <code>--app</code> (the folder in an app). <code>--at</code> takes
+                <code>first</code>, <code>last</code> (the default) or a number from 1.
+              </li>
+              <li>
+                <code>set BUTTON</code> changes the icon, the label or, for your own button, the action.
+                <code>--default-icon</code> goes back to the button's own icon.
+              </li>
+              <li>
+                <code>move BUTTON --to</code> takes <code>first</code>, <code>last</code>, <code>left</code>,
+                <code>right</code> or a number from 1.
+              </li>
+              <li><code>remove BUTTON</code> removes one, and <code>reset</code> goes back to the default set.</li>
+              <li>
+                <code>press BUTTON</code> does what a click on your own button does, and prints the id of the session it
+                opened, which is not selected. A built-in button is refused: it has a command of its own.
+              </li>
+            </ul>
+            <p>
+              Refused: more than 10 buttons, a name twice, a button name with other characters than letters, digits,
+              <code>-</code> and <code>_</code>, and an SF Symbol this Mac does not have. The image limits are those of
+              <code class="nowrap">workspace icon</code>. <strong>Returns</strong> <code>result.rowButtons</code>:
+              <code>place</code> (<code>workspace</code> or <code>folder</code>), <code>id</code>, <code>name</code>,
+              <code>custom</code> (<code>false</code> for the default set), <code>buttons</code> left to right, each with
+              <code>id</code> and what it has of <code>session</code>, <code>run</code>, <code>app</code>,
+              <code>label</code>, <code>symbol</code> and <code>image</code>, and <code>hidden</code>, the built-in ones
+              that do not show now. <code>press</code> returns <code>result.id</code> alone. Read back via
+              <code>buttons</code> of the workspace node, omitted for the default set.
+            </p>
+          </div>
+
+          <div class="cmd">
             <div class="sig">agtermctl workspace collapse [--target T] [--window W]</div>
             <div class="wire">workspace.collapse</div>
             <p>
@@ -4246,6 +4292,21 @@
               in Settings ▸ Interface ▸ Open folders in, Finder by default. <code>--app</code> takes the app's name as
               Finder shows it (<code>Zed</code>), its bundle id (<code>dev.zed.Zed</code>) or the path of its
               <code>.app</code>, and does not change the setting.
+            </p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">
+              agtermctl folder buttons (list | add | set | move | remove | reset | press) FOLDER [BUTTON] [--session LINE | --run LINE | --app APP]
+              [--label TEXT] [--symbol NAME | --image (FILE | -) | --default-icon] [--at PLACE] [--to PLACE] [--workspace W] [--window W]
+            </div>
+            <div class="wire">folder.buttons</div>
+            <p>
+              The buttons the folder's sidebar row shows on hover, with the verbs, options and refusals of
+              <code class="nowrap">workspace buttons</code>. The built-in ones are <code>open</code>, <code>claude</code> and
+              <code>terminal</code>. A folder that shares the row of its workspace changes that row, and the answer then
+              names the workspace. <strong>Returns</strong> <code>result.rowButtons</code>. Read back via
+              <code>buttons</code> of the folder node.
             </p>
           </div>
 

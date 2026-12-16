@@ -96,6 +96,8 @@ public struct ControlDispatcher {
             return await dispatchRouterCommand(request)
         case .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession, .folderTake, .folderOpen:
             return await dispatchFolderCommand(request)
+        case .workspaceButtons, .folderButtons:
+            return await dispatchRowButtons(request)
         case .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits:
             return await dispatchChatCommand(request)
         case .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel, .automationRuns,
