@@ -49,13 +49,17 @@ fi
 
 # a kept unit may move the state directory by environment, EnvironmentFile or --state-dir, so the CLI runs with the
 # running server's own environment, state flag and working directory, and resolves the socket the way it did
-pid=0
+# until systemd's child has executed the server, its /proc entries are refused (a -r test passes) or are systemd's own
+started=
 for _ in $(seq 50); do
   pid="$(systemctl --user show -p MainPID --value agterm-server)"
-  [[ "$pid" != 0 && -r "/proc/$pid/environ" ]] && break
-  sleep 0.2
+  program="$(readlink "/proc/$pid/exe" 2>/dev/null || true)"
+  case "${program##*/}" in
+    "" | systemd | systemd-executor) sleep 0.2 ;;
+    *) started=1; break ;;
+  esac
 done
-[[ "$pid" != 0 ]] || { echo "install-server: agterm-server did not start" >&2; exit 1; }
+[[ -n "$started" ]] || { echo "install-server: agterm-server did not start" >&2; exit 1; }
 mapfile -d '' environment <"/proc/$pid/environ"
 mapfile -d '' arguments <"/proc/$pid/cmdline"
 ctl=(env -i "${environment[@]}")

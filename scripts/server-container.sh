@@ -205,8 +205,11 @@ echo "upgrade under a fish login shell: pane shell $3 and catalog $2 kept"
 
   # a kept unit that moves the state directory, relative to the service's working directory
   remote 'mkdir -p ~/.config/systemd/user/agterm-server.service.d && printf "[Service]\nWorkingDirectory=%%h\nExecStart=\nExecStart=%%h/.local/lib/agterm-server/agterm-server --state-dir=alt-state\n" >~/.config/systemd/user/agterm-server.service.d/state.conf'
+  # the fifo holds each start between systemd's fork and exec, where the install once read /proc and was refused
+  remote 'mkfifo ~/gate && printf "StandardInput=file:%%h/gate\n" >>~/.config/systemd/user/agterm-server.service.d/state.conf
+    nohup sh -c "while [ -p ~/gate ]; do sleep 2; : 3<>~/gate; done" >/dev/null 2>&1 </dev/null &'
   local output
-  output="$(install 2>&1)" || fail "the install with a moved state directory failed: $output"
+  output="$(install 2>&1)" || fail "the install with a moved state directory and a slow start failed: $output"
   [[ "$output" == *"server: "* ]] || fail "the install did not print the moved server's versions"
   remote 'test -S ~/alt-state/agterm.sock' || fail "the moved server has no socket under ~/alt-state"
   # regression: a relative inherited state dir sent panes to a socket under their own cwd
@@ -220,7 +223,7 @@ echo "upgrade under a fish login shell: pane shell $3 and catalog $2 kept"
   [[ "$(remote "jq -r --arg id $probe '[.result.tree.workspaces[].sessions[].id] | index(\$id) != null' /tmp/pane-tree.json")" == true ]] \
     || fail "a pane in /tmp did not reach the moved server: $(remote 'cat /tmp/pane-tree.json')"
   echo "moved state directory: a pane in /tmp reached the server through its inherited AGTERM_STATE_DIR"
-  remote 'rm -r ~/.config/systemd/user/agterm-server.service.d && systemctl --user daemon-reload && systemctl --user restart agterm-server'
+  remote 'rm -r ~/gate ~/.config/systemd/user/agterm-server.service.d && systemctl --user daemon-reload && systemctl --user restart agterm-server'
   step 'served "the state move"'
   echo "moved state directory: the install reached the service's own socket"
 
