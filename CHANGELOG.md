@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.11.1 - 2026-12-16
+
+### Improved
+
+- **The sidebar shows what happens in a chat.** While an answer is written, the channel is white with a ring. While the chat waits for you, for example for **Allow**, it is white with an exclamation mark. **# general** in the menu does the same, and a folded workspace shows the mark of its channels. `rydloukactl chat list` prints the state too
+
+### Bug Fixes
+
+- a click on a chat that was already open did not put the cursor back in its field after a click on a message
+
 ## v1.11.0 - 2026-12-16
 
 ### New Features
