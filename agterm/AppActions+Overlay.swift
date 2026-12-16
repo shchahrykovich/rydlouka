@@ -9,6 +9,16 @@ extension AppActions {
         store.toggleOverlaysHidden(session.id, pane: nil)
     }
 
+    /// zoomPage steps the picture the page owning the keys shows, or the zoom all pages share when it shows
+    /// anything else: the focused page first, as `htmlPageOwnsKeys` resolves it, else the one covering `session`.
+    func zoomPage(_ action: String, responder: NSResponder?, session: Session?) {
+        let focused = (responder as? NSView).flatMap { view in
+            sequence(first: view, next: \.superview).lazy.compactMap { $0 as? HtmlOverlayWebView }.first
+        }
+        let page = focused ?? session?.topmostHtmlOverlay.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.webView }
+        if page?.stepPicture(action) != true { settingsModel?.stepHtmlOverlayZoom(action) }
+    }
+
     func answerHiddenOverlayRefusal(_ id: UUID) {
         guard let store, store.session(withID: id).map({ !$0.sessionSlotShown }) == true else { return }
         // a pane-held cover still needs a refusal signal

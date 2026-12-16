@@ -189,6 +189,7 @@ private struct FolderWebView: NSViewRepresentable {
             (shown, self.theme) = (next, theme)
             guard isSameFile else {
                 scroll = nil
+                if view.magnification != 1 { view.magnification = 1 }
                 return load(next, theme: theme, in: view)
             }
             // a file that changed on disk stays where the user was reading
@@ -217,6 +218,9 @@ private struct FolderWebView: NSViewRepresentable {
             }
             let file = URL(fileURLWithPath: shown.file)
             let reading = if case .page(_, let script) = shown.document { script != .none } else { false }
+            // a page with no script is a picture or a drawing
+            let picture = if case .page(_, .none) = shown.document { true } else { false }
+            (view as? HtmlOverlayWebView)?.showsPicture = picture
             let page = reading ? theme.reading : theme
             view.appearance = NSAppearance(named: page.dark ? .darkAqua : .aqua)
             view.underPageBackgroundColor = NSColor(agtermHex: page.background)

@@ -12,6 +12,14 @@ final class HtmlOverlayWebView: WKWebView {
     var onDetach: (() -> Void)?
     var onCancel: (() -> Void)?
     var viewer = false
+    /// showsPicture is set while the view shows one picture and nothing else: the pinch gesture and the font-size
+    /// keys then magnify the picture inside its panel.
+    var showsPicture = false {
+        didSet {
+            allowsMagnification = showsPicture
+            if !showsPicture, magnification != 1 { magnification = 1 }
+        }
+    }
     /// loadFailed reads the model live: a failed page's keys are agterm's, see `control-api.md`
     var loadFailed: (() -> Bool)?
     /// fileDrop takes the files and images dropped or pasted on a page opened with `--accept-files`; nil on any other.
@@ -51,6 +59,18 @@ final class HtmlOverlayWebView: WKWebView {
         let pane = OverlayPane.allCases.first { session.paneOverlay($0)?.html?.id == pageID }
         guard GhosttySurfaceView.pickOwnsFocus(in: window, session: session, pane: pane) else { return false }
         AskKeyCatcher.KeyCatcherView.sessionCatchers.object(forKey: session.id as NSUUID)?.grabFocus()
+        return true
+    }
+
+    /// stepPicture moves the picture's magnification by a font binding action and returns false for any other
+    /// page. A picture is never shown smaller than its panel.
+    func stepPicture(_ action: String) -> Bool {
+        guard showsPicture, let next = HtmlZoom.applying(fontAction: action, to: magnification) else { return false }
+        let ratio = max(1, next) / magnification
+        // WebKit scrolls to (scroll - point) * ratio, so the point that keeps the view's center in place is not the
+        // center itself; passing the center zooms toward the top left corner
+        let anchor = 1 / ratio - 1
+        setMagnification(max(1, next), centeredAt: CGPoint(x: bounds.midX * anchor, y: bounds.midY * anchor))
         return true
     }
 

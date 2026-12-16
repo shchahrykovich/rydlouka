@@ -907,9 +907,9 @@ final class AppActions {
     // page hides. An open dashboard hides every page, so it keeps the terminal behavior.
     private func resizeFont(_ action: String) {
         let session = frontmostDashboard?.isOpen == true ? nil : store?.activeSession
-        if Self.htmlPageOwnsKeys(responder: NSApp.keyWindow?.firstResponder, session: session) {
-            settingsModel?.stepHtmlOverlayZoom(action)
-            return
+        let responder = NSApp.keyWindow?.firstResponder
+        if Self.htmlPageOwnsKeys(responder: responder, session: session) {
+            return zoomPage(action, responder: responder, session: session)
         }
         focusedSurface()?.performBindingAction(action)
     }

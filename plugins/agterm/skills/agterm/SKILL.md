@@ -1052,7 +1052,8 @@ agtermctl session overlay open --image /tmp/shot.png --target "$AGTERM_SESSION_I
 ```
 
 The user can open the same view by ⌘-clicking a picture's path, so printing the absolute path of an image you
-produced is often enough. When the user watches your session from another Mac, that click works only when both
+produced is often enough. The user magnifies the picture inside the panel with a pinch or ⌘+/⌘−, and ⌘0 fits it again;
+no command does that. When the user watches your session from another Mac, that click works only when both
 Macs run an agterm that forwards clicks; `--image` shows it on that Mac either way, as `--markdown` and `--text`
 pages do. When `--image` is rejected, by an older CLI as an unknown option, by an older app, or
 by a presenting Mac too old for these pages (`a viewer presents this session`), fall back to the script below.

@@ -769,6 +769,26 @@ final class HtmlOverlayRegistryTests: HtmlPageTestCase {
             .write(to: pages.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
 
+    func testSteppingAPictureKeepsTheViewCenterInPlace() async throws {
+        let file = pages.appendingPathComponent("p.png")
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 80, pixelsHigh: 60, bitsPerSample: 8,
+                                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+        let overlay = HtmlOverlay(source: .image(path: file.path))
+        XCTAssertNil(store.openHtmlOverlay(session.id, pane: nil, overlay: overlay, sizePercent: nil))
+        let view = registry.page(for: overlay, store: store).webView
+        let window = try host(view)
+        defer { window.orderOut(nil) }
+        try await waitFor("the picture") { self.current?.loadState == .loaded }
+
+        for _ in 0..<5 { XCTAssertTrue(view.stepPicture("increase_font_size:1")) }
+
+        // WebKit's own centering, which an OS update can change, leaves both offsets at 0
+        let centered = "visualViewport.scale == 2 && Math.abs(visualViewport.offsetLeft - 100) < 2 && Math.abs(visualViewport.offsetTop - 75) < 2"
+        try await waitForScript(centered, in: view) { $0 == "true" }
+    }
+
     private func dropFixture() throws -> (NSWindow, NSView, NSView) {
         let frame = NSRect(x: 0, y: 0, width: 400, height: 300)
         let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)

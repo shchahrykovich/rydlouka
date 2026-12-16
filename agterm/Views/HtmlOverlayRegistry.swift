@@ -56,6 +56,7 @@ final class HtmlOverlayRegistry {
                                    theme: theme(backgroundColor: backgroundColor), browser: browser, sharing: sharing,
                                    storage: storage(for: overlay), replica: replica) { $0.wire(to: store) }
         page.webView.pageZoom = zoom
+        page.webView.showsPicture = overlay.source.kind == .image
         pages[overlay.id] = page
         return page
     }
