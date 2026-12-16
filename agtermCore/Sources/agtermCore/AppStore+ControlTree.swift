@@ -23,6 +23,7 @@ extension AppStore {
                             liveReset: ControlLiveResetReadback? = nil, indexUnsaved: Bool = false,
                             flaggedLayout: FlaggedViewLayout? = nil, htmlZoom: Double? = nil,
                             linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil,
+                            sidebarWorkspaceWeight: SidebarWorkspaceWeight? = nil,
                             routes: [String: [String]] = [:]) -> ControlTree {
         let activeID = selectedSessionID
         // `currentWorkspaceID`, not the selected session's owner: an EMPTY destination selects nothing, so
@@ -167,6 +168,7 @@ extension AppStore {
                            indexUnsaved: indexUnsaved ? true : nil, snapshotUnsaved: snapshotUnsaved ? true : nil,
                            linkOpenMode: linkOpenMode?.rawValue,
                            sidebarDensity: sidebarDensity?.rawValue,
+                           sidebarWorkspaceWeight: sidebarWorkspaceWeight?.rawValue,
                            canGoBack: headless ? nil : canNavigateHistory(.back),
                            canGoForward: headless ? nil : canNavigateHistory(.forward))
         tree.windowView = headless ? nil : windowView.rawValue

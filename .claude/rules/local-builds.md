@@ -43,6 +43,8 @@ paths:
   If a stopped Debug instance this session started still shows `exited-with-subordinates` with no live process,
   check its `loadedJobs` for `com.umputun.agterm.debug.session-host.*`.
   If `launchctl list` shows no PID for that exact label, run `launchctl remove <label>`.
+  A live PID there is the instance's sessions, which outlive the app by design; once the instance is done,
+  `launchctl remove <label>` stops that host too.
 - Debug Swift code lives in `agterm.debug.dylib`; inspect it or object files, not the stub executable.
 - For throwaway launch-time probes, append to a temp file. `NSLog` from `open -n` is unreliable; production
   logging uses `os.Logger`.
@@ -107,9 +109,12 @@ paths:
   date-based `CURRENT_PROJECT_VERSION` (`202612151`).
   Upload only after `release.sh --publish`: a phone on the new build can rewrite its key line on an older host, which
   then cannot list or remove it, so hosts must be able to update first.
-- After the upload, Claude finishes external distribution with `agent-browser --headed` on App Store Connect:
-  Eugene signs in there once, then Claude adds the build to the `Beta testers` group, fills What to Test from the
-  release's iPhone changelog entries and submits it for review.
+- Claude does every App Store Connect step through `agent-browser --session asc --headed`, never Safari: adding
+  testers, and after an upload adding the build to the `Beta testers` group, filling What to Test from the release's
+  iPhone changelog entries and submitting it for review.
+  Eugene signs in there once, and the login lives only in that running browser, so never `close` that session.
+  After an agent-browser update, the next call restarts its daemon (`Daemon version mismatch detected, restarting...`)
+  and drops the login.
   Computer use cannot do it: it grants browsers view-only access.
 - A TestFlight upload (`-exportArchive` with method `app-store-connect`, destination `upload`) runs with
   `PATH=/usr/bin:/bin:/usr/sbin:/sbin`: Homebrew's `rsync` earlier in PATH fails the export with `Copy failed`.

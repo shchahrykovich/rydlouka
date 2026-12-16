@@ -39,6 +39,7 @@ extension WorkspaceSidebar.Coordinator {
         var tint: SidebarTint?
         var icon: String?
         var foldedAttention: [CompanionStatus] = []
+        var workspaceWeight: SidebarWorkspaceWeight?
         // a text-only relabel leaves the companion accessibility label stale
         var companion = false
         /// info is the shown info line; a change reloads the row and re-asks its height.
@@ -85,6 +86,7 @@ extension WorkspaceSidebar.Coordinator {
                           unseen: badge.count, notifies: badge.notifies,
                           indicator: foldedIndicator(of: workspace), flagged: false,
                           focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
+                          workspaceWeight: GhosttyApp.shared.sidebarWorkspaceWeight,
                           path: mergedFolder(of: workspace)?.path, active: !workspace.sessions.isEmpty)
     }
 

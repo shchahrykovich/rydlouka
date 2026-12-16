@@ -100,6 +100,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sidebarMode = "sidebar.mode"
     case sidebarFlaggedLayout = "sidebar.flagged-layout"
     case sidebarDensity = "sidebar.density"
+    case sidebarWorkspaceWeight = "sidebar.workspace-weight"
     case sidebarExpand = "sidebar.expand"
     case sidebarCollapse = "sidebar.collapse"
     case sidebarWidth = "sidebar.width"
@@ -257,8 +258,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var attachPending: Bool?
     /// timeout is how many seconds an `ask.open` or `pick.open` waits for an answer before its origin cancels it.
     public var timeout: Double?
-    /// token is the offer token a `session.overlay.job.run` helper claims its job with, or the token an earlier
-    /// `ask.agent` reply returned for the same call.
+    /// token is the offer token a `session.overlay.job.run` helper claims its job with, or the token an earlier `ask.agent` reply returned for the same call.
     public var token: String?
     /// New name for `workspace.new`/`workspace.rename`/`session.rename`; the initial `session.new` name
     /// (blank/omitted leaves the auto basename); the `theme.set` theme (omitted/empty = ghostty's built-in
@@ -317,7 +317,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var select: Bool?
     /// Mode for `session.split` (`on|off|toggle`), `quick`/`surface.zoom` (`show|hide|toggle`),
     /// `session.flag` (`on|off|toggle|clear`), `sidebar.mode` (`tree|flagged|toggle`),
-    /// `sidebar.flagged-layout` (`flat|plain|tree|toggle`), `sidebar.density` (`default|compact|toggle`),
+    /// `sidebar.flagged-layout` (`flat|plain|tree|toggle`), `sidebar.density` (`default|compact|toggle`), `sidebar.workspace-weight` (`light|regular|medium|semibold|bold`),
     /// `workspace.focus` (`on|off|toggle|add`), `workspace.filter`/`workspace.flag`/`window.minimize` (`on|off|toggle`),
     /// `session.background` (`image|text|color|clear`), `session.restore` (`set|none|clear` — pin
     /// `command`, pin nothing, or drop the pin), and `session.context` (`set|clear`).
