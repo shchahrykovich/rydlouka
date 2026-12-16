@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.10.0 - 2026-12-16
+
+### New Features
+
+- **Choose the ssh program.** Settings ▸ General ▸ **ssh program** sets which ssh Rydlouka uses for remote sessions and servers, for example the one from Homebrew. Before, the app always used the ssh that comes with macOS, and a remote window said "did not answer" when that ssh could not read your `~/.ssh/config`
+
+### Bug Fixes
+
+- `rydloukactl server install` failed with `/proc/…/environ: Permission denied` on Debian 13, and could say "agterm-server is not answering" on a server that starts slowly. It now waits until the server program runs
+- a folder that has sessions is as bright in the sidebar as a project that has sessions. Before, it was dimmed
+
 ## v1.9.0 - 2026-12-16
 
 ### New Features
