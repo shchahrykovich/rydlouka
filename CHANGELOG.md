@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.11.0 - 2026-12-16
+
+### New Features
+
+- **Web pages and terminal apps in a workspace.** Right-click a workspace or a folder and choose **Add Web Page…** or **Add Terminal App…**, for example a page with statistics or an ssh connection. You choose when it starts: on click, when Rydlouka opens, or always. It stops after 15 minutes without use, which frees its memory; choose another time or **Never**. Closing it only stops it and its row stays; **Remove** takes the row away. `rydloukactl resource` does the same
+- **Keep a program running.** Right-click a session where you started a program by hand, choose **Make Terminal App…** and the start **Always**. The program starts with Rydlouka, and again each time it ends
+- **Automations in a workspace.** Drag a job from **Automations ▸ Jobs** onto a workspace. Its row shows the next run, that it runs now, or that the last run failed. Click the row for the latest runs and their logs
+- **Buttons of a row.** Each workspace and folder row can have its own hover buttons: open a session with a command, run a command in the background, or open the folder in an app. `rydloukactl workspace buttons` and `rydloukactl folder buttons` set them
+- **Markdown files as pages in the sidebar.** `rydloukactl session overlay open --markdown FILE` takes `--page` and `--companion`, and the page comes back after a restart. With `--navigation` it follows links to other Markdown files in its folder
+
+### Improved
+
+- a page or a terminal app of a workspace can have a symbol as its icon
+- Settings ▸ Appearance ▸ **Workspace name weight** sets how heavy workspace names are in the sidebar, from Light to Bold
+- the iPhone app, when you build it from this version: it follows the iPhone's light or dark setting, and Settings ▸ Phones ▸ **Use this Mac's theme on phones** gives it the Mac's theme. A flick keeps scrolling, and Add Host has a name field
+
+### Bug Fixes
+
+- one session could alert the phone every few seconds. After an alert it now stays quiet for 10 minutes, unless it asks a new question
+- pairing a phone with a Mac that had just turned on Remote Login could fail on the first try
+
 ## v1.10.0 - 2026-12-16
 
 ### New Features
