@@ -47,7 +47,7 @@ docker run --rm --cpus "$cpus" -v "$ROOT:/src:ro" -v "$bundle:/sdk.tar.gz:ro" -v
       || swift sdk install --swift-sdks-path /build/sdks /sdk.tar.gz >/dev/null
     rm -rf "/build/tree-$ARCH"
     mkdir -p "/build/tree-$ARCH"
-    tar -C /src --exclude=./build --exclude=./agtermCore/.build --exclude=./.git --exclude=./agterm/Resources -cf - . \
+    tar -C /src --exclude=./build --exclude=./agtermCore/.build --exclude=./.git --exclude=./.claude --exclude=./agterm/Resources -cf - . \
       | tar -C "/build/tree-$ARCH" -xf -
     cd "/build/tree-$ARCH/agtermCore"
     stamp=Sources/AgtermServerKit/ServerVersion.swift
