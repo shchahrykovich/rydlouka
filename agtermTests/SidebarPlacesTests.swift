@@ -247,14 +247,15 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(try cell(work).statusIcon.status, .idle)
     }
 
-    func testAProjectWithSessionsIsAsBrightAsTheTheme() throws {
+    func testAProjectOrFolderWithSessionsIsAsBrightAsTheTheme() throws {
         buildSidebar()
         func strength(_ id: UUID) throws -> CGFloat { try XCTUnwrap(try cell(id).textField?.textColor).alphaComponent }
         XCTAssertLessThan(try strength(work), 1)
         let inside = try session(in: docs)
         coordinator.reconcile()
         XCTAssertEqual(try strength(work), 1)
-        XCTAssertLessThan(try strength(docs.id), 1)
+        XCTAssertEqual(try strength(docs.id), 1)
+        XCTAssertLessThan(try strength(app.id), 1)
         outline.collapseItem(try node(work))
         XCTAssertEqual(try strength(work), 1)
         outline.expandItem(try node(work))
@@ -266,6 +267,7 @@ final class SidebarPlacesTests: ChatTestCase {
         _ = store.closeSession(inside.id)
         coordinator.reconcile()
         XCTAssertLessThan(try strength(work), 1)
+        XCTAssertLessThan(try strength(docs.id), 1)
     }
 
     func testAnOpenProjectWithoutSessionsFoldsAfterFiveQuietMinutes() throws {

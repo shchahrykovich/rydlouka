@@ -42,8 +42,8 @@ paths:
 
 - `WorkspaceSidebar+Emphasis.swift` owns both, for the ordinary tree only; the flagged view keeps full strength.
 - Sessions always stay under their workspaces. A separate list of open sessions above them shipped in 1.5.0 and was removed.
-- Brightness says state: a workspace with sessions, and anything waiting or unread, 1; session 0.88; every other workspace,
-  channel and folder 0.6. `TextDimming` raises an
+- Brightness says state: a workspace or folder with sessions, and anything waiting or unread, 1; session 0.88; every other
+  workspace, folder and channel 0.6. `TextDimming` raises an
   opacity that would leave the text under 4.5:1 on the theme's background.
 - A workspace with one folder of the same name and no channels is one row (`mergedFolder`) that lists all its sessions: a click
   opens the folder whatever the row-click setting, the icon folds it, and "+", New Session and a session drop go into the folder.
