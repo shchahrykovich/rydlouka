@@ -25,7 +25,7 @@ struct AutomationJobDetails: View {
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
-                        waits
+                        AutomationWaits(node: node, snapshot: snapshot, place: place, deeds: deeds)
                         if let run = node.activeRun { running(run) }
                         about
                         work
@@ -74,39 +74,6 @@ struct AutomationJobDetails: View {
         .padding(.leading, 20)
         .padding(.trailing, 16)
         .frame(height: 56)
-    }
-
-    // MARK: - What waits for the user
-
-    @ViewBuilder private var waits: some View {
-        let names = Set(job.secretEnv.values).sorted()
-        let missing = names.filter { name in !snapshot.secrets.contains { $0.name == name } }
-        ForEach(missing, id: \.self) { name in
-            box("This job needs a value for the secret \(name).", "key") {
-                Button("Set Value…") { place.secret = .init(name: name, isNew: true) }.buttonStyle(AutomationButtonStyle(kind: .attention))
-            }
-        }
-        if node.waitsForPermission, missing.isEmpty {
-            box("This job wants to read \(names.count == 1 ? "the secret" : "the secrets") \(names.joined(separator: ", ")). It can do anything with "
-                + "\(names.count == 1 ? "it" : "them"), so first read what it runs.", "key") {
-                Button("Allow…") { deeds.allow(job) }.buttonStyle(AutomationButtonStyle(kind: .attention)).accessibilityIdentifier("automations-allow")
-            }
-        }
-        if let run = node.activeRun, let asks = run.asks {
-            box("It waits for your permission: \(asks)", "hand.raised") {
-                Button("Open Terminal") { deeds.openTerminal(run.id) }.buttonStyle(AutomationButtonStyle(kind: .attention))
-            }
-        }
-    }
-
-    private func box(_ text: String, _ symbol: String, @ViewBuilder button: () -> some View) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(RouterColor.attention).accessibilityHidden(true)
-            Text(text).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            button()
-        }
-        .attentionBox()
     }
 
     // MARK: - What it does
@@ -313,5 +280,44 @@ struct AutomationJobDetails: View {
         var times = [first]
         while times.count < 3, let last = times.last, let more = schedule.next(after: last) { times.append(more) }
         return times.map(text).joined(separator: "\n")
+    }
+}
+
+/// What a job waits for: the value of a secret, the permission to read one, or an answer to its agent.
+struct AutomationWaits: View {
+    let node: AutomationNode
+    let snapshot: AutomationSnapshot
+    let place: AutomationsPlace
+    let deeds: AutomationDeeds
+
+    @ViewBuilder var body: some View {
+        let names = Set(node.job.secretEnv.values).sorted()
+        let missing = names.filter { name in !snapshot.secrets.contains { $0.name == name } }
+        ForEach(missing, id: \.self) { name in
+            box("This job needs a value for the secret \(name).", "key") {
+                Button("Set Value…") { place.secret = .init(name: name, isNew: true) }.buttonStyle(AutomationButtonStyle(kind: .attention))
+            }
+        }
+        if node.waitsForPermission, missing.isEmpty {
+            box("This job wants to read \(names.count == 1 ? "the secret" : "the secrets") \(names.joined(separator: ", ")). It can do anything with "
+                + "\(names.count == 1 ? "it" : "them"), so first read what it runs.", "key") {
+                Button("Allow…") { deeds.allow(node.job) }.buttonStyle(AutomationButtonStyle(kind: .attention)).accessibilityIdentifier("automations-allow")
+            }
+        }
+        if let run = node.activeRun, let asks = run.asks {
+            box("It waits for your permission: \(asks)", "hand.raised") {
+                Button("Open Terminal") { deeds.openTerminal(run.id) }.buttonStyle(AutomationButtonStyle(kind: .attention))
+            }
+        }
+    }
+
+    private func box(_ text: String, _ symbol: String, @ViewBuilder button: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(RouterColor.attention).accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            button()
+        }
+        .attentionBox()
     }
 }

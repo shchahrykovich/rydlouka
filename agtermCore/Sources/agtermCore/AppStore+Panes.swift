@@ -331,6 +331,7 @@ extension AppStore {
         guard let session = session(withID: sessionID) else { return .closed }
         let survivor = session.splitSurface
         guard hasLiveSplit(session, survivor: survivor) else {
+            if let exit = resourceEnded(session, alreadyFinalized: alreadyFinalized, now: now) { return exit }
             if respawnsOnLastPaneExit(session, now: now) {
                 respawnPrimaryPane(session, now: now)
                 return .respawned
@@ -485,6 +486,7 @@ extension AppStore {
             ? session.splitPaneIdentity != nil && session.daemonBackedPanes.contains(session.paneIdentity)
             : session.surface != nil && session.splitSurface != nil
         guard bothLive else {
+            guard resourceEnded(session, alreadyFinalized: alreadyFinalized, now: now) == nil else { return }
             if respawnsOnLastPaneExit(session, now: now) {
                 respawnPrimaryPane(session, now: now)
                 return
@@ -602,9 +604,14 @@ extension AppStore {
         guard let session = session(withID: sessionID), session.overlayActive else { return false }
         // a page companion is its page: every way the page closes ends the row, which releases the page once
         if session.content == .page, session.htmlOverlay != nil {
-            closeSession(sessionID)
+            if !stopInsteadOfClosing(sessionID) { closeSession(sessionID) }
             return true
         }
+        clearSessionOverlay(session)
+        return true
+    }
+
+    func clearSessionOverlay(_ session: Session) {
         if let page = session.htmlOverlay { dropPageCandidate(page.id.uuidString, in: session) }
         let replica = session.overlayReplica
         session.overlayReplica = nil
@@ -628,7 +635,6 @@ extension AppStore {
         session.discardHudBody()
         if let replica { session.onReplicaOverlayClosed?(replica.job) }
         scheduleTreeChanged()
-        return true
     }
 
     /// Opens a HUD in the session's overlay slot: a passive message panel rendered by the app's bundled

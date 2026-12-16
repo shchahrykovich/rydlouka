@@ -53,6 +53,8 @@ final class WindowRegistry {
     /// The pixel density of the screen the window for `id` is on; nil when none is registered.
     func backingScale(_ id: WindowInfo.ID) -> Double? { windows[id].map { Double($0.backingScaleFactor) } }
 
+    func isOnScreen(_ id: WindowInfo.ID) -> Bool { windows[id].map { $0.occlusionState.contains(.visible) && !$0.isMiniaturized } ?? false }
+
     func unregister(_ id: WindowInfo.ID) {
         windows[id] = nil
         presented.remove(id)

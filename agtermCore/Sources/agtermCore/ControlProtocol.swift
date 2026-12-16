@@ -200,9 +200,9 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case folderMove = "folder.move"
     case folderSession = "folder.session"
     case folderTake = "folder.take"
-    case folderOpen = "folder.open", folderButtons = "folder.buttons", workspaceButtons = "workspace.buttons"
-    case chatList = "chat.list"
-    case chatNew = "chat.new"
+    case folderOpen = "folder.open", folderButtons = "folder.buttons", workspaceButtons = "workspace.buttons", resourceList = "resource.list", resourceShow = "resource.show",
+         resourceAdd = "resource.add", resourceSet = "resource.set", resourceStart = "resource.start", resourceStop = "resource.stop", resourceRemove = "resource.remove"
+    case chatList = "chat.list", chatNew = "chat.new"
     case chatSend = "chat.send"
     case chatRead = "chat.read"
     case chatShow = "chat.show"
@@ -627,7 +627,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var session: String?
     public var job: String? // the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session
     public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
-    public var pageStyle: ControlPageStyle?, rowButton: RowButtonArgs? // what `page.style`, and `workspace.buttons` and `folder.buttons`, set
+    public var pageStyle: ControlPageStyle?, rowButton: RowButtonArgs?, resource: ResourceArgs? // what `page.style`, `workspace.buttons` and `folder.buttons`, and `resource.*` set
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -922,7 +922,7 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var folders: [ControlFolderNode]?
     public var chats: [ControlChatNode]?
     public var chatMessages: [ControlChatMessage]?
-    public var automation: AutomationReply?, rowButtons: ControlRowButtons? // answer `automation.*`, and `workspace.buttons` and `folder.buttons`
+    public var automation: AutomationReply?, rowButtons: ControlRowButtons?, resources: [ControlResourceNode]? // answer `automation.*`, `*.buttons` and `resource.*`
     public var remotes: ControlRemoteList?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,

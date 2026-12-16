@@ -40,6 +40,10 @@ final class AutomationsPlace {
     var log: AutomationRun?
     var secret: SecretEntry?
 
+    func show(_ job: String?) {
+        (tab, self.job, jobQuery, log) = (.jobs, job, "", nil)
+    }
+
     /// False when there is no step to go back.
     func goBack() -> Bool {
         guard log != nil else { return false }
@@ -110,7 +114,7 @@ struct AutomationsPage: View {
     }
 
     @ViewBuilder private func content(now: Date, deeds: AutomationDeeds) -> some View {
-        if case .failed(let why) = center.state { problem(why) }
+        AutomationsProblem(center: center)
         if let snapshot = center.snapshot, !snapshot.jobs.isEmpty || !snapshot.runs.isEmpty {
             UsageTabs(selection: $place.tab, spacing: 18, height: 34, page: "automations") { tab in
                 switch tab {
@@ -134,20 +138,27 @@ struct AutomationsPage: View {
             if center.state == .starting { UsageNotice(text: "Starting the automations…", isWorking: true) } else { AutomationsEmpty(deeds: deeds) }
         }
     }
+}
 
-    private func problem(_ why: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle").foregroundStyle(RouterColor.attention)
-            Text(why + ".").fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            Spacer(minLength: 0)
-            if center.needsApproval {
-                Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.buttonStyle(AutomationButtonStyle(kind: .attention))
+/// Why the automations do not work, over whichever page shows them.
+struct AutomationsProblem: View {
+    let center: AutomationCenter
+
+    var body: some View {
+        if case .failed(let why) = center.state {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(RouterColor.attention)
+                Text(why + ".").fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                Spacer(minLength: 0)
+                if center.needsApproval {
+                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }.buttonStyle(AutomationButtonStyle(kind: .attention))
+                }
             }
+            .attentionBox()
+            .padding(.horizontal, 24)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("automations-problem")
         }
-        .attentionBox()
-        .padding(.horizontal, 24)
-        .padding(.bottom, 8)
-        .accessibilityIdentifier("automations-problem")
     }
 }
 

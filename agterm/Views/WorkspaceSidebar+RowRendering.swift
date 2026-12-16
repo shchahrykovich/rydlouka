@@ -29,10 +29,18 @@ extension WorkspaceSidebar.Coordinator {
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
         let base = GhosttyApp.shared.sidebarFontSize
         let density = GhosttyApp.shared.sidebarDensity
-        guard let node = item as? SidebarNode, node.kind == .session, sessionInfo(forSession: node.id) != nil else {
+        guard let node = item as? SidebarNode, rowInfo(of: node) != nil else {
             return AppSettings.sidebarRowHeight(fontSize: base, density: density)
         }
         return SidebarInfoMetrics.rowHeight(base: base, density: density)
+    }
+
+    private func rowInfo(of node: SidebarNode) -> [SessionInfoSpan]? {
+        switch node.kind {
+        case .session: sessionInfo(forSession: node.id)
+        case .automation: automationInfo(node.id)
+        case .workspace, .channel, .folder: nil
+        }
     }
 
     /// sessionInfo is the info line a session row shows, shared by the height, the cell builder and the row diff.
@@ -60,12 +68,13 @@ extension WorkspaceSidebar.Coordinator {
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? SidebarNode else { return nil }
-        let info = node.kind == .session ? sessionInfo(forSession: node.id) : nil
+        let info = rowInfo(of: node)
         let name = switch node.kind {
         case .workspace: "workspace-cell"
         case .session: info == nil ? "session-cell" : "session-info-cell"
         case .channel: "channel-cell"
         case .folder: "folder-cell"
+        case .automation: info == nil ? "automation-cell" : "automation-info-cell"
         }
         let identifier = NSUserInterfaceItemIdentifier(name)
         let cell = (outlineView.makeView(withIdentifier: identifier, owner: self) as? SidebarCellView) ?? makeCell(identifier: identifier)
@@ -91,6 +100,10 @@ extension WorkspaceSidebar.Coordinator {
             applyBadge(toCell: cell, count: configurePlace(cell, for: node))
             field.setAccessibilityIdentifier(node.kind.rowIdentifier)
             field.setAccessibilityLabel(node.kind == .channel ? "channel" : "folder")
+        case .automation:
+            configureAutomation(cell, for: node, info: info)
+            field.setAccessibilityIdentifier(node.kind.rowIdentifier)
+            field.setAccessibilityLabel("automation")
         case .workspace:
             let workspace = store.workspaces.first(where: { $0.id == node.id })
             cell.statusIcon.apply(workspace.map(foldedIndicator) ?? AgentIndicator())
@@ -136,6 +149,7 @@ extension WorkspaceSidebar.Coordinator {
             let notice = session.flatMap(presentationNotice(for:))
             // a custom image replaces every built-in glyph, the split, page and remote ones included
             cell.imageView?.image = session.flatMap(customIcon).flatMap(RowIconImages.shared.image(named:))
+                ?? session?.resource.flatMap { ResourceSymbols.icon($0.rule.symbolName(isPage: session?.content == .page), filled: flagged) }
                 ?? (session?.content == .page
                     ? (flagged ? flaggedPageSessionIcon : pageSessionIcon)
                     : iconForSession(split: showSplitIcon, axis: session?.splitAxis ?? .leftRight, flagged: flagged,
@@ -230,7 +244,7 @@ extension WorkspaceSidebar.Coordinator {
     ///
     /// Workspace and folder cells also get the hover buttons (`RowButtonStrip`) between the name and the status icon.
     private func makeCell(identifier: NSUserInterfaceItemIdentifier) -> SidebarCellView {
-        let infoCell = identifier.rawValue == "session-info-cell" ? SidebarInfoCellView() : nil
+        let infoCell = identifier.rawValue.hasSuffix("-info-cell") ? SidebarInfoCellView() : nil
         let cell = infoCell ?? SidebarCellView()
         cell.identifier = identifier
         let isWorkspace = identifier.rawValue == "workspace-cell", isFolder = identifier.rawValue == "folder-cell"

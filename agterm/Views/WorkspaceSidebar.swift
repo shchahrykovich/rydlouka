@@ -60,7 +60,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // native drag-and-drop: session rows reorder within / move across workspaces; workspace rows
         // reorder among themselves; Finder folder drops create sessions rooted at those folders. Without
         // the workspace type registered AppKit never delivers validate/accept for a workspace drag.
-        outline.registerForDraggedTypes([sessionPasteboardType, workspacePasteboardType, folderPasteboardType, .fileURL])
+        outline.registerForDraggedTypes([sessionPasteboardType, workspacePasteboardType, folderPasteboardType,
+                                         automationPasteboardType, automationJobPasteboardType, .fileURL])
         // sidebar rows are app-private move sources with no public representation; the Finder import is
         // independent — Finder owns that external source and supplies `.fileURL`.
         // a folder dropped on another workspace stays in its own too, so that drop is a copy.
@@ -102,13 +103,13 @@ struct WorkspaceSidebar: NSViewRepresentable {
         // (GhosttyApp.notificationBadgeEnabled) is NOT observable and drives a re-reconcile via
         // .agtermAppearanceChanged, like toolbarMode.
         _ = store.workspaces.map {
-            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.icon, $0.folders, $0.sessions.map {
+            ($0.id, $0.name, $0.unseenCount, $0.tint, $0.icon, $0.folders, $0.automations, $0.sessions.map {
                 ($0.id, $0.displayName, $0.hasSplit, $0.splitAxis, $0.unseenCount, $0.agentIndicator, $0.flagged,
-                 $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, $0.folderID, store.shownProgress(of: $0))
+                 $0.remoteConnection, $0.tint, $0.icon, $0.effectiveInfo, $0.ended, $0.folderID, $0.resource, store.shownProgress(of: $0))
             })
         }
-        _ = (RowIconImages.shared.revision, actions.router?.sessionNames)
-        _ = (actions.chats?.channels, actions.chats?.unread, store.windowView, store.shownFolderID, store.shownChat)
+        _ = (RowIconImages.shared.revision, actions.router?.sessionNames, actions.automations?.snapshot)
+        _ = (actions.chats?.channels, actions.chats?.unread, store.windowView, store.shownFolderID, store.shownAutomationID, store.shownChat)
         _ = store.selectedSessionID
         _ = store.sidebarSelectionIDs
         // sidebarMode flips the whole data source (tree ↔ flagged view), so a mode change must rebuild.
@@ -270,8 +271,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // Reduce Motion does not alter row model content, so re-apply visible status glyphs explicitly.
             NotificationCenter.default.addObserver(self, selector: #selector(accessibilityDisplayOptionsChanged),
                                                    name: .agtermAccessibilityDisplayOptionsChanged, object: nil)
+            // "next tomorrow 09:00" reads otherwise the day after
+            NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
             updateInactiveFoldTimer()
         }
+
+        @objc private nonisolated func dayChanged() { DispatchQueue.main.async { [weak self] in self?.reconcile() } }
 
         isolated deinit {
             pendingSpringLoadedExpansion?.workItem.cancel()

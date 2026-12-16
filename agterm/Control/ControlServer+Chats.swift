@@ -9,6 +9,7 @@ extension ControlServer {
         installRouter(state: state)
         installChats(state: state)
         installAutomations(state: state)
+        ResourceMonitor.shared.start(library: library, foreground: zmxForegroundResolver)
     }
 
     private func installChats(state: URL) {
@@ -206,7 +207,7 @@ extension ControlServer {
     }
 
     /// The named workspace, else the calling session's, else the active one.
-    private func workspace(of scope: ChatScope) throws -> (store: AppStore, workspace: Workspace) {
+    func workspace(of scope: ChatScope) throws -> (store: AppStore, workspace: Workspace) {
         if scope.workspace == nil, scope.window == nil, let place = callerPlace(scope) { return place }
         var found: (AppStore, Workspace)?
         let response = resolver.resolveNamedWorkspace(scope.workspace, window: scope.window) { store, id in
@@ -225,7 +226,7 @@ extension ControlServer {
     }
 
     /// The workspaces a list covers: all open ones unless the command names one or a window.
-    private func listed(in scope: ChatScope) throws -> [(AppStore, Workspace)] {
+    func listed(in scope: ChatScope) throws -> [(AppStore, Workspace)] {
         if scope.workspace != nil {
             let place = try workspace(of: scope)
             return [(place.store, place.workspace)]

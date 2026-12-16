@@ -24,7 +24,9 @@ extension ControlServer {
     }
 
     func closeSessions(_ targets: [String], window: String?, undoable: Bool) -> ControlResponse {
-        resolveBatchSessions(targets, window: window) { store, ids in
+        resolveBatchSessions(targets, window: window) { store, named in
+            let ids = named.filter { !store.stopInsteadOfClosing($0) }
+            if ids.isEmpty, !named.isEmpty { return ControlResponse(ok: true, result: ControlResult(affected: 0, closed: [])) }
             guard ids.count > 1 else {
                 guard let id = ids.first else { return ControlResponse(ok: false, error: "session.close requires at least one --target") }
                 return closeResolvedSession(id, in: store, undoable: undoable)
@@ -51,6 +53,7 @@ extension ControlServer {
 
     // a parent's group count rides `affected`; a lone session keeps the bare receipt
     private func closeResolvedSession(_ id: UUID, in store: AppStore, undoable: Bool) -> ControlResponse {
+        if store.stopInsteadOfClosing(id) { return ControlResponse(ok: true, result: ControlResult(id: id.uuidString, closed: [])) }
         let closing = closingGroup([id], in: store)
         let group = closing.count > 1 ? closing.count : nil
         if undoable, closeGraceUndoEnabled {

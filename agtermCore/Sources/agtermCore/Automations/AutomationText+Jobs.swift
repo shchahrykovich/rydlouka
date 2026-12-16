@@ -130,3 +130,17 @@ extension AutomationText {
         }
     }
 }
+
+extension AutomationText {
+    /// The line of a job in a workspace: what is wrong or runs, and the next time. Without a duration, so it stays true between runs.
+    public static func row(_ node: AutomationNode, now: Date = Date(), in zone: TimeZone = .current) -> [SessionInfoSpan] {
+        let next = node.job.enabled ? node.next.map { "next \(when($0, now: now, in: zone))" } : nil
+        let (line, tone) = summary(node, now: now, in: zone)
+        switch tone {
+        case .running: return [SessionInfoSpan(text: "Running", bold: true)]
+        case .attention: return [SessionInfoSpan(text: line, color: .orange)]
+        case .failed: return [SessionInfoSpan(text: line, color: .red)] + (next.map { [SessionInfoSpan(text: " · \($0)")] } ?? [])
+        case .plain, .good: return [SessionInfoSpan(text: node.monitor == nil ? next.map(capitalized) ?? line : line)]
+        }
+    }
+}

@@ -18,6 +18,7 @@ struct ServerCommandPolicyTests {
         "the Mac app's own router": [.routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust],
         "folders and chats of a Mac window": [.folderAdd, .folderRemove, .folderList, .folderShow, .folderTask, .folderMove, .folderSession, .folderTake, .folderOpen,
                                               .folderButtons, .workspaceButtons,
+                                              .resourceList, .resourceAdd, .resourceSet, .resourceShow, .resourceStart, .resourceStop, .resourceRemove,
                                               .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits],
         "the Mac app's own scheduled jobs": Set(AutomationCommand.all),
         "closes a local Mac session group": [.sessionCloseChecked],

@@ -128,6 +128,7 @@
           <a href="#router">router</a>
           <a href="#automation">automation</a>
           <a href="#folder">folder</a>
+          <a href="#resource">resource</a>
           <a href="#chat">chat</a>
           <a href="#config">config</a>
           <a href="#restore">restore</a>
@@ -430,8 +431,9 @@
               <code class="nowrap">sidebar width</code>, reported here and not on
               <code class="nowrap">window list</code>), <code>windowView</code> (what the terminal area shows:
               <code>terminal</code>, <code>automations</code>, <code>usage</code>, <code>router</code>,
-              <code>folder</code> or <code>chat</code>, the read side of <code class="nowrap">window view</code>),
-              <code>shownFolder</code> (the id of the folder shown) and <code>shownChat</code> (the number of the chat
+              <code>folder</code>, <code>automation</code> or <code>chat</code>, the read side of
+              <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown),
+              <code>shownAutomation</code> (the id of the row whose job is shown) and <code>shownChat</code> (the number of the chat
               shown), each only while it is on screen, <code>workspaceFilter</code> (whether the workspace focus filter
               is applied — the flag half of the focus set, the read side of
               <code class="nowrap">workspace filter</code>), <code>quickVisible</code>, and
@@ -4314,6 +4316,95 @@
             <div class="sig">agtermctl folder remove FOLDER [--workspace W] [--window W]</div>
             <div class="wire">folder.remove</div>
             <p>Take the folder out of the workspace. Its files stay on disk and its sessions stay open.</p>
+          </div>
+        </section>
+
+        <section id="resource">
+          <h2>resource</h2>
+          <p>
+            What a workspace holds besides folders: web pages, terminal apps and the jobs of
+            <a href="#automation">automation</a>. A page and a terminal app are session rows that stay when they are
+            stopped, so every <code>session</code> command works on them;
+            <code class="nowrap">session close</code> only stops one, with an empty <code>closed</code>. Works for windows of this Mac only, and not on
+            agterm-server. See <a href="/docs#workspace-resources">the guide</a>.
+          </p>
+          <p>
+            <strong>Returns</strong> <code>result.resources</code> with <code>kind</code> (<code>page</code>,
+            <code>app</code> or <code>automation</code>), <code>id</code>, <code>name</code>, <code>workspace</code>,
+            <code>workspaceName</code> and <code>window</code>, and when set <code>start</code>, <code>stopAfter</code> (minutes,
+            omitted for never), <code>stopped</code> (<code>waiting</code>, <code>idle</code>, <code>user</code> or
+            <code>ended</code>, omitted while it runs), <code>command</code>, <code>directory</code>, <code>url</code>,
+            <code>symbol</code> and <code>job</code>. <a href="#tree">tree</a> carries <code>resource</code> on a session node
+            and <code>automations</code> on a workspace node.
+          </p>
+
+          <div class="cmd">
+            <div class="sig">
+              agtermctl resource add (page URL | app COMMAND [--dir DIR]) [--start click|launch|always] [--stop-after (MINUTES | never)]
+              [--symbol NAME] [--name NAME] [--folder FOLDER] [--open] [--workspace W] [--window W]
+            </div>
+            <div class="wire">resource.add</div>
+            <p>
+              Add a web page or a terminal app and print the id of its row. An address without a scheme is https, and http for
+              <code>localhost</code>. <code>COMMAND</code> is a shell line; it runs in <code>--dir</code>, else in the folder it
+              is listed under, else in the current directory. <code>--start</code> is <code>click</code> (the default),
+              <code>launch</code> (with agterm) or <code>always</code> (with agterm, and again each time it ends).
+              <code>--stop-after</code> is the time without use after which it stops, 15 minutes by default.
+              <code>--symbol</code> takes the name of an SF Symbol. <code>--open</code> shows it now.
+            </p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource add automation JOB [--workspace W] [--window W]</div>
+            <div class="wire">resource.add</div>
+            <p>Show a job in a workspace and print the id of its row. A job that is there already keeps its row.</p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource list [--workspace W] [--window W]</div>
+            <div class="wire">resource.list</div>
+            <p>List them in every open window, or in one workspace or window.</p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource show ID [--workspace W] [--window W]</div>
+            <div class="wire">resource.show</div>
+            <p>
+              Show it in its window, as a click on its row does. A stopped page or terminal app starts. For an automation, by its
+              id or the name of the job, it is the list of runs with their logs, read back from the tree's
+              <code>windowView</code> and <code>shownAutomation</code>.
+            </p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">
+              agtermctl resource set [--target T] [--start S] [--stop-after (MINUTES | never)] [--command LINE] [--dir DIR] [--url URL]
+              [--symbol (NAME | default)] [--name NAME] [--window W]
+            </div>
+            <div class="wire">resource.set</div>
+            <p>
+              Change a page or a terminal app, or make one of a session. A terminal session without <code>--command</code> keeps
+              the program that runs in it now. The terminal starts again for another command, and a page for another address;
+              other changes leave it running.
+            </p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource start ID [--window W]</div>
+            <div class="wire">resource.start</div>
+            <p>Start a stopped page or terminal app without showing it.</p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource stop ID [--window W]</div>
+            <div class="wire">resource.stop</div>
+            <p>Stop it and keep its row. The programs of a terminal get a hangup signal.</p>
+          </div>
+
+          <div class="cmd">
+            <div class="sig">agtermctl resource remove ID [--workspace W] [--window W]</div>
+            <div class="wire">resource.remove</div>
+            <p>Take the row out of the workspace. A page or a terminal app is closed; the job of an automation stays.</p>
           </div>
         </section>
 

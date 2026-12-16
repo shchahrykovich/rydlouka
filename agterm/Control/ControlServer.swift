@@ -843,6 +843,7 @@ final class ControlServer {
                 .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
                 .folderMove, .folderSession, .folderTake, .folderOpen, .folderButtons, .workspaceButtons,
+                .resourceList, .resourceAdd, .resourceSet, .resourceShow, .resourceStart, .resourceStop, .resourceRemove,
                 .chatList, .chatNew, .chatSend, .chatRead, .chatShow, .chatRename, .chatRemove, .chatWaits,
                 .automationList, .automationGet, .automationAdd, .automationRemove, .automationEnable, .automationRun, .automationCancel,
                 .automationRuns, .automationLog, .automationPreview, .automationStatus, .automationSet, .automationSecrets, .automationSecretSet,

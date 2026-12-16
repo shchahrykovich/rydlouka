@@ -29,8 +29,12 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     func iconMenuItem(forSessions ids: [UUID]) -> NSMenuItem {
-        let hasIcon = ids.contains { store.session(withID: $0)?.icon != nil }
-        return iconMenuItem(markedTitle: "Choose Image for Flagged…", hasIcon: hasIcon) { IconMenuRequest(sessionIDs: ids, marked: $0, dark: $1, clear: $2) }
+        let hasIcon = ids.contains { id in store.session(withID: id).map { $0.icon != nil || $0.resource?.rule.symbol != nil } == true }
+        let item = iconMenuItem(markedTitle: "Choose Image for Flagged…", hasIcon: hasIcon) {
+            IconMenuRequest(sessionIDs: ids, marked: $0, dark: $1, clear: $2)
+        }
+        if ids.count == 1, let symbols = ids.first.flatMap(store.session(withID:)).flatMap(symbolMenuItem(for:)) { item.submenu?.insertItem(symbols, at: 0) }
+        return item
     }
 
     func iconMenuItem(forWorkspace id: UUID) -> NSMenuItem {
@@ -68,6 +72,7 @@ extension WorkspaceSidebar.Coordinator {
         guard let choice = sender.representedObject as? IconMenuRequest else { return }
         guard !choice.clear else {
             applyIcon(RowIconRequest(image: nil), to: choice)
+            for id in choice.sessionIDs where store.session(withID: id)?.resource?.rule.symbol != nil { setSymbol("", of: id) }
             return
         }
         let panel = NSOpenPanel()

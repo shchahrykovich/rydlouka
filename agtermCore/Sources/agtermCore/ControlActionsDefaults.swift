@@ -204,6 +204,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("\(place.rawValue).buttons"))
     }
 
+    func perform(_: ResourceCommand, in _: ChatScope) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("resource"))
+    }
+
     func perform(_: AutomationCommand) async -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("automation"))
     }

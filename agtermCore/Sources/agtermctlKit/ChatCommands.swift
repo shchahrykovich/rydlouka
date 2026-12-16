@@ -31,7 +31,7 @@ extension ControlArgs {
     }
 }
 
-private func arguments(_ options: ClientOptions, workspace: String? = nil) -> ControlArgs {
+func arguments(_ options: ClientOptions, workspace: String? = nil) -> ControlArgs {
     var args = options.withWindow(ControlArgs(workspace: workspace)) ?? ControlArgs()
     args.sign()
     return args
@@ -325,6 +325,7 @@ struct ChatCommands: ParsableCommand {
 extension SocketClient {
     static func formatChatResult(_ response: ControlResponse, echoID: Bool) -> String? {
         if !echoID, let folders = response.result?.folders { return formatFolders(folders) }
+        if !echoID, let resources = response.result?.resources { return formatResources(resources) }
         if let chats = response.result?.chats { return formatChats(chats) }
         return response.result?.chatMessages.map { formatMessages($0) }
     }

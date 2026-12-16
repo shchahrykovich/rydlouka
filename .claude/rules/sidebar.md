@@ -227,6 +227,21 @@ paths:
 - A row without a pasteboard writer (a channel) makes AppKit select every row a drag passes, so `shouldSelectItem` refuses rows
   while the current event is a drag. `SidebarPlaceDragTests` sends real mouse events; its window must report itself as key.
 
+## Pages, terminal apps and automations
+
+- `AppStore+Resources.swift` owns them. A page or terminal app is a session with `Session.resource`; stopped, it keeps its row and has no
+  surface, page or daemon, so anything that realizes sessions (the deck, the dashboard, zoom, restore) skips `isStopped`.
+- Only a selection by the user starts a stopped row (`selectSession`'s `startsResource`). A close that moves the selection passes false,
+  or closing one row would start another program.
+- Every close (⌘W, ✕, `window.close()`, `session.close`, the iPhone) only stops a page or terminal app (`stopInsteadOfClosing`). Its row
+  leaves with the menu's Remove, `resource.remove`, or the workspace.
+- `ResourceMonitor` ticks every 30 s; `stopIdleResources` owns what counts as used.
+- The `always` loop is a script in the terminal, not a respawn by the app, so it goes on in a Live terminal while the app is closed.
+  It must die with its terminal: it never ignores SIGHUP, and it exits when `printf` fails. A shell left on a closed pty with SIGHUP ignored
+  blocked `login`, and with it every new terminal of the Mac, until it was killed.
+- An automation row holds only the name of its job (`WorkspaceAutomation`); a job that Automations does not have shows no row. A click opens
+  `AutomationRunsPage` through `windowView == .automation`, and `shownPlaceID` highlights the row as for a folder.
+
 ## Workspace focus
 
 - Focus state is `focusedWorkspaceIDs: Set<UUID>` plus `focusEnabled`; turning the filter off preserves

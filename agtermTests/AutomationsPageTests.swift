@@ -69,9 +69,9 @@ final class AutomationsPageTests: ChatTestCase {
 
     func testALongLogIsCutAndAMissingOneSaysSo() throws {
         let file = stateDir.appendingPathComponent("long.log")
-        try ("first\n" + String(repeating: "x", count: AutomationLogView.limit) + "\u{1B}[31m\nlast\n").write(to: file, atomically: true, encoding: .utf8)
-        let (text, isCut) = AutomationLogView.read(file.path)
+        try ("first\n" + String(repeating: "x", count: AutomationLogText.limit) + "\u{1B}[31m\nlast\n").write(to: file, atomically: true, encoding: .utf8)
+        let (text, isCut) = AutomationLogText.read(file.path)
         XCTAssertTrue(isCut && text.hasSuffix("x\nlast\n") && !text.contains("first"))
-        XCTAssertTrue(AutomationLogView.read("/nowhere").text.contains("is gone"))
+        XCTAssertTrue(AutomationLogText.read("/nowhere").text.contains("is gone"))
     }
 }

@@ -179,6 +179,8 @@ public protocol ControlActions {
     func perform(_ command: ChatCommand, in scope: ChatScope) async -> ControlResponse
     /// `workspace.buttons` and `folder.buttons`; a host without a window refuses.
     func perform(_ command: RowButtonCommand, on place: RowButtonPlace, target: String?, in scope: ChatScope) async -> ControlResponse
+    /// `resource.*`; a host without a window refuses.
+    func perform(_ command: ResourceCommand, in scope: ChatScope) async -> ControlResponse
     /// `automation.*`; a host without scheduled jobs refuses.
     func perform(_ command: AutomationCommand) async -> ControlResponse
     /// `remote.list` answers `remotes.conf` with this Mac's entry marked, once the pending self check settles.

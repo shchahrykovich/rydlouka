@@ -114,6 +114,7 @@ struct AutomationsJobs: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onDrag { AutomationDrag.provider(node.id) }
         .opacity(node.job.enabled ? 1 : 0.6)
         .contextMenu { AutomationJobMenu(node: node, folders: folders, place: place, deeds: deeds) }
         .accessibilityAddTraits(isChosen ? .isSelected : [])

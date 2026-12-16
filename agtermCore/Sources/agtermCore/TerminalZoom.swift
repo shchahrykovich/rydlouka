@@ -48,7 +48,7 @@ public enum TerminalZoomSurface: String, CaseIterable, Codable, Equatable, Senda
             if session.surface == nil, session.splitSurface != nil, session.splitFocused {
                 return false
             }
-            return true
+            return !session.isStopped
         case .split:
             return session.hasSplit || session.splitSurface != nil
         case .scratch:

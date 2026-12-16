@@ -133,6 +133,7 @@ public final class Session: Identifiable {
     /// parentID names this session's top-level parent; conversion and reopen may update it.
     public internal(set) var parentID: UUID?
     public internal(set) var folderID: UUID? // the workspace folder it works in; see `Workspace.folder(of:)`
+    public internal(set) var resource: SessionResource? // set for a page or terminal app that stops and starts again
     /// isExpanded is whether a parent row shows its companions.
     public var isExpanded = true
 

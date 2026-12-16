@@ -88,6 +88,8 @@ public final class AppStore {
     public internal(set) var windowView: WindowView = .terminal
     /// The folder `.folder` shows and the chat `.chat` shows; see `showFolder` and `showChat`.
     public internal(set) var shownFolderID: UUID?
+    /// The row of the job `.automation` shows; see `showAutomation`.
+    public internal(set) var shownAutomationID: UUID?
     public internal(set) var shownChat: ShownChat?
 
     /// restoringSelection is true while `restore(from:)` runs: a reload is not a selection.
@@ -236,6 +238,8 @@ public final class AppStore {
     /// daemonProbe reports a pane's Live daemon from the kernel. The app sets it only for a Live launch; without it
     /// a pane with no realized surface takes no mail and a hidden split dies with the primary.
     @ObservationIgnored let daemonProbe: ((UUID) -> DaemonProbe)?
+    /// When each running resource was last used (`AppStore+Resources`).
+    @ObservationIgnored var resourceUse: [UUID: Date] = [:]
     /// daemonGenerations holds the leader pid first seen for a Live pane taking mail with no realized surface.
     /// A different pid later means another daemon took the identity, so the earlier mail is dropped.
     @ObservationIgnored var daemonGenerations: [UUID: Int32] = [:]
@@ -443,7 +447,7 @@ public final class AppStore {
                            name: String? = nil, wait: Bool = false, at index: Int? = nil, select: Bool = true,
                            remoteHost: String? = nil, remoteSessionID: String? = nil, tint: SidebarTint? = nil,
                            parentID: UUID? = nil, folderID: UUID? = nil,
-                           content: SessionContent = .terminal, recordsHistory: Bool = true) -> Session? {
+                           content: SessionContent = .terminal, resource: SessionResource? = nil, recordsHistory: Bool = true) -> Session? {
         guard let wsIndex = workspaces.firstIndex(where: { $0.id == workspaceID }) else { return nil }
         // both reach a custom command's expansion — cwd through initialCwd, name through customName — so
         // both are sanitized here. See TerminalText.
@@ -456,6 +460,7 @@ public final class AppStore {
         session.tint = tint
         session.parentID = parentID
         session.folderID = folderID
+        session.resource = resource
         let parentIndex = parentID.flatMap { id in workspaces[wsIndex].sessions.firstIndex { $0.id == id } }
         if let index = index ?? parentIndex.map({ Self.groupEnd(from: $0, in: workspaces[wsIndex].sessions) }) {
             let destination = insertionIndex(for: session, near: index, in: workspaces[wsIndex].sessions)
@@ -483,7 +488,7 @@ public final class AppStore {
     /// (active/blocked) is untouched. Returns the destination's pre-reset indicator to reveal its tagged pane.
     @discardableResult
     public func selectSession(_ sessionID: UUID?, sidebarSelection selectionIDs: [UUID]? = nil,
-                              recordsHistory: Bool = true) -> AgentIndicator? {
+                              recordsHistory: Bool = true, startsResource: Bool = true) -> AgentIndicator? {
         if let sessionID, session(withID: sessionID) == nil { return nil }
         setWindowView(.terminal)
         let destinationIndicator = sessionID.flatMap { session(withID: $0)?.agentIndicator }
@@ -496,7 +501,10 @@ public final class AppStore {
             replaceSidebarSelection(with: sessionID)
         }
         disableFocusIfSelectionOutsideSet(sessionID)
-        if let sessionID { markSeen(sessionID) }
+        if let sessionID {
+            markSeen(sessionID)
+            if startsResource { startResource(sessionID) }
+        }
         clearAutoResetIndicator(sessionID)
         if previous != sessionID { clearAutoResetIndicator(previous) }
         recordRecency()
@@ -548,6 +556,7 @@ public final class AppStore {
             return .failure(.ambiguousSession)
         }
         guard parkedCompanions(of: closingIDs).isEmpty else { return .failure(.parkedCompanions) }
+        if stopInsteadOfClosing(sessionID) { return .success(CheckedSessionClose(closed: [], recent: nil)) }
         let recent = closeSessionGroup(sessionID, companions: companions, alreadyFinalized: nil)
         return .success(CheckedSessionClose(closed: closing, recent: recent))
     }

@@ -129,6 +129,8 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     public var folders: [WorkspaceFolder]?
     /// The hover buttons of the workspace's row; absent while it has the default ones.
     public var buttons: [RowButton]?
+    /// The jobs shown in the workspace; absent when it has none.
+    public var automations: [WorkspaceAutomation]?
     /// attached holds the workspace's rows attached from another host; nil when it has none.
     public var attached: [AttachedSessionSnapshot]?
     /// true only for the window's root container; absent for every named workspace, so a tree without top-level
@@ -150,7 +152,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sessions, collapsed, tint, icon, folders, buttons, attached, root, usedAt, sunk
+        case id, name, sessions, collapsed, tint, icon, folders, buttons, automations, attached, root, usedAt, sunk
     }
 
     /// Custom decode so `collapsed` is LOSSY, matching the other two snapshot types: the synthesized
@@ -166,6 +168,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
         icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         folders = (try? c.decodeIfPresent([WorkspaceFolder].self, forKey: .folders)) ?? nil
         buttons = c.rowButtons(forKey: .buttons)
+        automations = (try? c.decodeIfPresent([WorkspaceAutomation].self, forKey: .automations)) ?? nil
         usedAt = (try? c.decodeIfPresent(Double.self, forKey: .usedAt)) ?? nil
         sunk = (try? c.decodeIfPresent(Bool.self, forKey: .sunk)) ?? nil
         attached = (try? c.decodeIfPresent([AttachedSessionSnapshot].self, forKey: .attached)) ?? nil
@@ -239,6 +242,8 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var parentID: UUID?
     /// folderID is the workspace folder the session works in.
     public var folderID: UUID?
+    /// The rule of a page or terminal app that stops and starts again; nil for a plain session.
+    public var resource: ResourceRule?
     /// collapsed is written only when true, so an unfolded tree matches a legacy snapshot.
     public var collapsed: Bool?
     /// page is a page row's page; nil is a terminal, so a snapshot written before page rows restores unchanged.
@@ -306,7 +311,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         case fontSize, splitCwd, splitRatio, flagged
         case foregroundCommand, splitForegroundCommand, initialCommand, commandWait
         case splitInitialCommand, splitCommandWait, backgroundWatermark, paneBackgrounds
-        case restoreCommand, splitRestoreCommand, context, lastSelectedAt, tint, icon, parentID, folderID, collapsed, page, ended
+        case restoreCommand, splitRestoreCommand, context, lastSelectedAt, tint, icon, parentID, folderID, resource, collapsed, page, ended
         case scratchPaneIdentity, leads
     }
 
@@ -346,6 +351,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         parentID = (try? c.decodeIfPresent(UUID.self, forKey: .parentID)) ?? nil
         folderID = (try? c.decodeIfPresent(UUID.self, forKey: .folderID)) ?? nil
+        resource = (try? c.decodeIfPresent(ResourceRule.self, forKey: .resource)) ?? nil
         collapsed = (try? c.decodeIfPresent(Bool.self, forKey: .collapsed)) ?? nil
         // a present descriptor this build cannot use keeps the row a page, so it never spawns a shell or a daemon
         do {

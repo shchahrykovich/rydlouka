@@ -5,22 +5,24 @@ import SwiftUI
 extension AppActions {
     /// Close one or more sidebar-selected sessions in a window-local store, honoring the same confirmation
     /// and undo-grace settings as the single-session Close command.
-    func closeSessions(_ ids: [UUID], in store: AppStore) {
+    /// A page or terminal app among them is only stopped, unless `removing`.
+    func closeSessions(_ ids: [UUID], removing: Bool = false, in store: AppStore) {
         let sessions = ids.compactMap { store.session(withID: $0) }
         guard !sessions.isEmpty else { return }
         if closeRemote(sessions.map(\.id), in: store) { return }
         if sessions.count == 1 {
-            closeSession(sessions[0].id, in: store)
+            closeSession(sessions[0].id, removing: removing, in: store)
             return
         }
         let selected = Set(ids)
         let companions = sessions.flatMap { store.companions(of: $0.id) }.filter { !selected.contains($0.id) }
         guard confirmCloseSessions(sessions, companions: companions) else { return }
         withAnimation(.easeInOut(duration: 0.16)) {
+            let closing = removing ? sessions : sessions.filter { !store.stopInsteadOfClosing($0.id) }
             if closeGraceUndoEnabled {
-                _ = store.softCloseSessions(sessions.map(\.id))
+                _ = store.softCloseSessions(closing.map(\.id))
             } else {
-                for session in sessions {
+                for session in closing {
                     store.closeSession(session.id)
                 }
             }

@@ -31,6 +31,8 @@ public enum PrimaryPaneExit: Equatable, Sendable {
     case closed
     case promoted
     case respawned
+    /// The row of a resource stays, with nothing in it.
+    case stopped
 }
 
 public enum CompanionRefusal: Error, Equatable, Sendable {

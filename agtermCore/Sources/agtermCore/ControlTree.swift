@@ -119,6 +119,8 @@ public struct ControlTree: Codable, Sendable, Equatable {
     public var shownChat: Int?
     /// The id of the folder on screen while `windowView` is `folder`.
     public var shownFolder: String?
+    /// The row of the job shown with its runs (`resource.show`).
+    public var shownAutomation: String?
 
     public init(workspaces: [ControlWorkspaceNode], idleMs: Int? = nil, autoFollowMs: Int? = nil,
                 attentionIncludesActive: Bool? = nil, attentionNavigationAcrossWindows: Bool? = nil,

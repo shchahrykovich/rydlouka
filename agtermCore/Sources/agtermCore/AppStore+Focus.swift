@@ -218,7 +218,7 @@ extension AppStore {
         let visible = navigableSessions
         guard !visible.isEmpty else { return }
         guard !visible.contains(where: { $0.id == selected }) else { return }
-        selectSession(navigableRecentSessions(limit: 1).first ?? visible[0].id, recordsHistory: false)
+        selectSession(navigableRecentSessions(limit: 1).first ?? visible[0].id, recordsHistory: false, startsResource: false)
     }
 
     /// The selection after the workspace holding the active session is removed: the most recent VISIBLE

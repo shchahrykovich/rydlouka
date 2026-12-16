@@ -41,7 +41,7 @@ final class AutomationCenterTests: ChatTestCase {
         XCTAssertEqual(events.last?.payload.state, "failed")
         XCTAssertEqual(events.last?.payload.reason, "exit code 3")
         let log = try XCTUnwrap(automations.runs(of: "broken").first?.log)
-        XCTAssertTrue(AutomationLogView.read(log).text.contains("hello"))
+        XCTAssertTrue(AutomationLogText.read(log).text.contains("hello"))
 
         try await wait("the news in the chat") { try messages(ChatChannel.commonNumber).contains { $0.hasPrefix("broken: ") } }
         try await wait("the program to know") { automations.snapshot?.messages.isEmpty == true }

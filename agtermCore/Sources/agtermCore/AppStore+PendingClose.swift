@@ -536,6 +536,7 @@ extension AppStore {
             workspace.icon = close.workspace.icon
             workspace.folders = close.workspace.folders
             workspace.buttons = close.workspace.buttons
+            workspace.automations = close.workspace.automations
             return workspace
         }
         if let snapshot = recentClosedStore?.load().compactMap(\.workspace).first(where: { $0.snapshot.id == id })?.snapshot {
@@ -544,6 +545,7 @@ extension AppStore {
             workspace.icon = snapshot.icon
             workspace.folders = snapshot.folders ?? []
             workspace.buttons = snapshot.buttons
+            workspace.automations = snapshot.automations ?? []
             return workspace
         }
         return Workspace(id: id, name: name)

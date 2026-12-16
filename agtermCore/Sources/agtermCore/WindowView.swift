@@ -9,12 +9,14 @@ public enum WindowView: String, Sendable, CaseIterable {
     case usage
     case router
     case folder
+    /// The runs of one job that a workspace shows.
+    case automation
 
     /// The sidebar menu's rows, in order.
     public static let menuViews: [WindowView] = [.chat, .automations, .usage, .router]
 
-    /// What `window.view` takes: a folder needs a name, so `folder.show` opens it.
-    public static let commandViews: [WindowView] = allCases.filter { $0 != .folder }
+    /// What `window.view` takes: `folder.show` and `resource.show` open the two that need a name.
+    public static let commandViews: [WindowView] = allCases.filter { $0 != .folder && $0 != .automation }
 
     public var displayName: String {
         switch self {
@@ -24,6 +26,7 @@ public enum WindowView: String, Sendable, CaseIterable {
         case .usage: return "Usage"
         case .router: return "Router"
         case .folder: return "Folder"
+        case .automation: return "Automation"
         }
     }
 
@@ -31,7 +34,7 @@ public enum WindowView: String, Sendable, CaseIterable {
         switch self {
         case .terminal: return "terminal"
         case .chat: return "number"
-        case .automations: return "calendar.badge.clock"
+        case .automations, .automation: return "calendar.badge.clock"
         case .usage: return "chart.bar"
         case .router: return "arrow.triangle.branch"
         case .folder: return "folder"

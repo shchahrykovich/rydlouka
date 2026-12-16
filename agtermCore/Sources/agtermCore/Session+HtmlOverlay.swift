@@ -14,7 +14,8 @@ extension Session {
     /// pageSnapshot is the saved form of a local page row's page; nil for a terminal, a replica row, or a row
     /// whose page is not placed yet.
     public var pageSnapshot: PageSnapshot? {
-        guard content == .page, remoteHost == nil, let htmlOverlay else { return nil }
+        guard content == .page, remoteHost == nil else { return nil }
+        guard let htmlOverlay else { return resource?.page }
         return PageSnapshot(overlay: htmlOverlay, backgroundColor: overlayBackgroundColor)
     }
 

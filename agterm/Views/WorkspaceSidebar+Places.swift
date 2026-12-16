@@ -21,11 +21,13 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     func placeIDs(of workspace: Workspace) -> [UUID] {
-        mergedFolder(of: workspace) == nil ? channelRows(of: workspace) + folders(of: workspace).map(\.id) : []
+        (mergedFolder(of: workspace) == nil ? channelRows(of: workspace) + folders(of: workspace).map(\.id) : [])
+            + automationRows(of: workspace).map(\.id)
     }
 
     func childNodes(of workspace: Workspace, sessions: [Session]) -> [SidebarNode] {
-        guard mergedFolder(of: workspace) == nil else { return sessionNodes(for: sessions) }
+        let automations = automationRows(of: workspace).map { node(for: $0.id, kind: .automation) }
+        guard mergedFolder(of: workspace) == nil else { return automations + sessionNodes(for: sessions) }
         let channels = channelRows(of: workspace).map { node(for: $0, kind: .channel) }
         let folders = folders(of: workspace).map { node(for: $0.id, kind: .folder) }
         folders.forEach { $0.children = [] }
@@ -34,7 +36,7 @@ extension WorkspaceSidebar.Coordinator {
             let folder = store.session(withID: row.id).flatMap(workspace.folder(of:))
             if let holder = folders.first(where: { $0.id == folder?.id }) { holder.children.append(row) } else { loose.append(row) }
         }
-        return channels + folders + loose
+        return channels + folders + automations + loose
     }
 
     func unreadInChannels(of workspace: Workspace) -> Int {
@@ -45,8 +47,9 @@ extension WorkspaceSidebar.Coordinator {
         channels(of: workspace).map { ($0.id, RowContent(label: $0.name, unseen: actions.chats?.unread[$0.number] ?? 0)) }
             + folders(of: workspace).map {
                 ($0.id, RowContent(label: $0.name, unseen: hiddenUnseen(inFolder: $0.id), foldedAttention: foldedAttention(forFolder: $0.id),
-                                   buttons: $0.buttons))
+                                   active: hasRunningSessions(inFolder: $0.id), buttons: $0.buttons))
             }
+            + automationContents(of: workspace)
     }
 
     /// The channel or folder row of what the window shows; the common chat has its row in the sidebar menu.
@@ -54,6 +57,7 @@ extension WorkspaceSidebar.Coordinator {
         if let folder = store.shownFolderID {
             return store.folder(withID: folder).flatMap { mergedFolder(of: $0.workspace) == nil ? nil : $0.workspace.id } ?? folder
         }
+        if let automation = store.shownAutomationID { return automation }
         guard let chat = store.shownChat, chat.workspace != nil else { return nil }
         return actions.chats?.channel(chat.number)?.id
     }
@@ -62,6 +66,7 @@ extension WorkspaceSidebar.Coordinator {
         switch node.kind {
         case .workspace, .session: nil
         case .folder: store.folder(withID: node.id)?.workspace
+        case .automation: store.automation(withID: node.id)?.workspace
         case .channel:
             store.workspaces.first { $0.id == actions.chats?.channel(withID: node.id)?.workspace }
         }
@@ -112,7 +117,9 @@ extension WorkspaceSidebar.Coordinator {
     func openPlace(_ node: SidebarNode) {
         store.noteUserActivity()
         place(of: node).map { inactiveFold.restart($0.id) }
-        if let folder = mergedFolder(ofRow: node)?.id ?? (node.kind == .folder ? node.id : nil) {
+        if node.kind == .automation {
+            store.showAutomation(node.id)
+        } else if let folder = mergedFolder(ofRow: node)?.id ?? (node.kind == .folder ? node.id : nil) {
             store.showFolder(folder)
         } else if let channel = actions.chats?.channel(withID: node.id) {
             store.showChat(ShownChat(number: channel.number, workspace: channel.workspace))
@@ -208,7 +215,8 @@ extension WorkspaceSidebar.Coordinator {
     // MARK: - Context menus
 
     func placeMenu(for node: SidebarNode) -> NSMenu? {
-        guard place(of: node) != nil else { return nil }
+        guard let workspace = place(of: node) else { return nil }
+        if node.kind == .automation { return automationMenu(for: node) }
         let menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, _ action: Selector) {
@@ -219,6 +227,8 @@ extension WorkspaceSidebar.Coordinator {
         }
         if node.kind == .folder {
             add("New Session", #selector(menuNewFolderSession(_:)))
+            addResourceItems(toWorkspace: workspace.id, folder: store.folder(withID: node.id)?.folder).forEach(menu.addItem)
+            menu.addItem(.separator())
             add("Reveal in Finder", #selector(menuRevealFolder(_:)))
             add("Open in \(FolderOpener.chosenName)", #selector(menuOpenFolder(_:)))
             add("Copy Name", #selector(menuCopyName(_:)))

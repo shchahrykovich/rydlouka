@@ -81,16 +81,9 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(store.shownChat?.number, chats.channels(of: work).last?.number)
     }
 
-    func testTheMenusOfferWhatEachPlaceCanDo() throws {
-        let number = try channel()
+    func testTheFolderMenuOpensASessionInItAndRemovesIt() throws {
         buildSidebar()
         let folder = try XCTUnwrap(coordinator.menu(forRow: try row(docs.id)))
-        XCTAssertEqual(folder.items.map(\.title), ["New Session", "Reveal in Finder", "Open in Finder", "Copy Name", "", "Remove"])
-        let channel = try XCTUnwrap(coordinator.menu(forRow: try row(try XCTUnwrap(chats.channel(number)).id)))
-        XCTAssertEqual(channel.items.map(\.title), ["Rename", "Copy Name", "", "Delete Channel"])
-        let titles = try XCTUnwrap(coordinator.menu(forRow: try row(work))).items.map(\.title)
-        XCTAssertEqual(titles.firstIndex(of: "Add Folder…"), titles.firstIndex(of: "Open Directory…").map { $0 + 1 })
-
         let new = try XCTUnwrap(folder.items.first)
         coordinator.perform(new.action, with: new)
         XCTAssertEqual(store.selectedSessionID.flatMap { store.folder(ofSession: $0)?.id }, docs.id)

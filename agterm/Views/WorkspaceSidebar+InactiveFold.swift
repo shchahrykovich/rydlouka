@@ -2,7 +2,7 @@ import agtermCore
 import AppKit
 
 /// Folds an open workspace that nothing has used for five minutes, when the setting is on. Only the dim ones: a workspace
-/// with sessions or unread messages stays as the user left it.
+/// where something runs or with unread messages stays as the user left it.
 extension WorkspaceSidebar.Coordinator {
     private static let tick: TimeInterval = 15
 
@@ -33,11 +33,12 @@ extension WorkspaceSidebar.Coordinator {
     private func quietWorkspaceIDs() -> Set<UUID> {
         guard isProjectTree, let outline = outlineView else { return [] }
         let shown = [store.currentWorkspaceID, store.shownChat?.workspace, store.soleFocusedWorkspaceID,
-                     store.shownFolderID.flatMap { store.folder(withID: $0)?.workspace.id }]
+                     store.shownFolderID.flatMap { store.folder(withID: $0)?.workspace.id },
+                     store.shownAutomationID.flatMap { store.automation(withID: $0)?.workspace.id }]
         return Set((0 ..< outline.numberOfRows).compactMap { row in
             guard let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace, outline.isItemExpanded(node),
                   !shown.contains(node.id), let workspace = store.workspaces.first(where: { $0.id == node.id }),
-                  workspace.sessions.isEmpty, workspaceBadge(workspace).count == 0 else { return nil }
+                  !workspace.hasRunningSessions, workspaceBadge(workspace).count == 0 else { return nil }
             return node.id
         })
     }

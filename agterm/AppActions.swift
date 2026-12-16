@@ -282,13 +282,8 @@ final class AppActions {
         // through and closes the SESSION. An overlay on the other pane is not in front of the user, so it
         // does not intercept — that pane stays live and ⌘W keeps its ordinary meaning.
         if let pane = session.focusedOverlayPane { store.closePaneOverlay(session.id, pane: pane); return true }
-        if closeRemote([session.id], in: store) {
-            focusActiveSession()
-            return true
-        }
         // handled either way — returning true on cancel keeps the File menu from closing the whole window.
-        guard confirmCloseSession(session, companions: store.companions(of: session.id)) else { return true }
-        closeSessionAfterConfirmation(session.id, in: store)
+        confirmAndCloseSession(session.id, in: store)
         focusActiveSession()
         return true
     }
@@ -321,29 +316,6 @@ final class AppActions {
             controller.cancel()
             controller.cancelAsk()
         }
-    }
-
-    /// Close session `id` in `store` from a GUI surface (the sidebar row's Close), honoring the "Confirm
-    /// before closing a session" setting. `store` is passed in so a background window's sidebar closes ITS
-    /// session; ⌘W/menu/palette use `closeActiveSession`, and the control `session.close` never prompts.
-    func closeSession(_ id: UUID, in store: AppStore) {
-        guard uiActionsEnabled else { return }
-        confirmAndCloseSession(id, in: store)
-    }
-
-    /// closePageSession closes page row `id` for its page's `window.close()` with the usual confirmation; false
-    /// only while a picker is pending in the page's own window, true once it closed or was cancelled.
-    func closePageSession(_ id: UUID, in store: AppStore) -> Bool {
-        if PickRegistry.shared.controller(for: library.windowID(for: store))?.modalPending == true { return false }
-        confirmAndCloseSession(id, in: store)
-        return true
-    }
-
-    private func confirmAndCloseSession(_ id: UUID, in store: AppStore) {
-        guard let session = store.session(withID: id) else { return }
-        if closeRemote([id], in: store) { return }
-        guard confirmCloseSession(session, companions: store.companions(of: session.id)) else { return }
-        closeSessionAfterConfirmation(id, in: store)
     }
 
     /// Undo the latest grace-period session/workspace close in the frontmost window.
@@ -380,32 +352,8 @@ final class AppActions {
         library.clearRecentClosedItems()
     }
 
-    /// A native warning confirm before closing `session`, gated by `AppSettings.confirmCloseSession`. Returns
-    /// whether to proceed: true with no prompt when the setting is off or under XCUITest (a modal hangs it).
-    private func confirmCloseSession(_ session: Session, companions: [Session]) -> Bool {
-        guard settingsModel?.settings.confirmCloseSession == true,
-              !ContentView.shouldBypassCloseConfirmation else { return true }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Close “\(session.displayName)”?"
-        alert.informativeText = closeConfirmationText(for: [session], companions: companions)
-        alert.addButton(withTitle: "Close")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn
-    }
-
     var closeGraceUndoEnabled: Bool {
         settingsModel?.settings.closeGraceUndoEnabled ?? true
-    }
-
-    private func closeSessionAfterConfirmation(_ id: UUID, in store: AppStore) {
-        if closeGraceUndoEnabled {
-            withAnimation(.easeInOut(duration: 0.16)) {
-                _ = store.softCloseSession(id)
-            }
-        } else {
-            store.closeSession(id)
-        }
     }
 
     /// Clear the active session's agent-status indicator to idle, like `agtermctl session status idle` and

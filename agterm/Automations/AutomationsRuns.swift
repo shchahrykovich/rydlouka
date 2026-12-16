@@ -134,15 +134,10 @@ struct AutomationRowStyle: ButtonStyle {
     }
 }
 
-/// What a run printed. It grows while the run works.
+/// The log of one run, over the tabs of Automations.
 struct AutomationLogView: View {
-    /// A longer log is cut at its beginning; the file has all of it.
-    nonisolated static let limit = 512 * 1024
-
     let run: AutomationRun
     let deeds: AutomationDeeds
-    @State private var text: String?
-    @State private var isCut = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -175,6 +170,22 @@ struct AutomationLogView: View {
             .padding(.horizontal, 16)
             .frame(height: 52)
             PageLine()
+            AutomationLogText(run: run)
+        }
+    }
+}
+
+/// What a run printed. It grows while the run works.
+struct AutomationLogText: View {
+    /// A longer log is cut at its beginning; the file has all of it.
+    nonisolated static let limit = 512 * 1024
+
+    let run: AutomationRun
+    @State private var text: String?
+    @State private var isCut = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
             if isCut { Text("Only the end of the log. The file has all of it.").font(.system(size: 12)).opacity(0.65).padding(.horizontal, 20).padding(.top, 8) }
             if let text, !text.isEmpty {
                 PlainTextView(text: text).accessibilityIdentifier("automations-log")

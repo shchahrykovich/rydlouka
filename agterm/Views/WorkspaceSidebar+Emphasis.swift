@@ -1,8 +1,8 @@
 import agtermCore
 import AppKit
 
-/// How bright the rows of the ordinary tree are: a workspace or folder without sessions and the channels stand behind the
-/// rest, and what waits for the user is at full strength. A workspace with one folder of its name stands for the folder.
+/// How bright the rows of the ordinary tree are: a workspace or folder where nothing runs, a stopped page or app and the
+/// channels stand behind the rest, and what waits for the user is at full strength. A workspace with one folder of its name stands for the folder.
 extension WorkspaceSidebar.Coordinator {
     var isProjectTree: Bool { store.sidebarMode == .tree }
 
@@ -28,17 +28,24 @@ extension WorkspaceSidebar.Coordinator {
     func applyEmphasis(to cell: SidebarCellView, for node: SidebarNode, status: AgentStatus) {
         guard isProjectTree else { return cell.setEmphasis(text: 1, image: 1) }
         let waits = cell.badge.count > 0 || status == .blocked
-        if node.kind == .session { return cell.setEmphasis(text: waits ? 1 : 0.88, image: 1) }
-        let bright = waits || hasSessions(node)
+        let runs = hasRunningSessions(node)
+        if node.kind == .session, runs { return cell.setEmphasis(text: waits ? 1 : 0.88, image: 1) }
+        let bright = waits || runs
         cell.setEmphasis(text: bright ? 1 : 0.6, image: bright ? 1 : 0.55)
     }
 
-    private func hasSessions(_ node: SidebarNode) -> Bool {
+    private func hasRunningSessions(_ node: SidebarNode) -> Bool {
         switch node.kind {
-        case .workspace: store.workspaces.first { $0.id == node.id }?.sessions.isEmpty == false
-        case .folder: store.folder(withID: node.id)?.workspace.sessions(inFolder: node.id).isEmpty == false
-        case .session, .channel: false
+        case .workspace: store.workspaces.first { $0.id == node.id }?.hasRunningSessions == true
+        case .folder: hasRunningSessions(inFolder: node.id)
+        case .session: store.session(withID: node.id)?.isStopped != true
+        case .automation: automationNode(node.id)?.activeRun != nil
+        case .channel: false
         }
+    }
+
+    func hasRunningSessions(inFolder id: UUID) -> Bool {
+        store.folder(withID: id)?.workspace.sessions(inFolder: id).contains { !$0.isStopped } == true
     }
 
     /// Puts the status of what a fold hides on the row itself, without a reload in the middle of the fold.

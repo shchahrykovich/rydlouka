@@ -232,6 +232,9 @@ struct WindowContentView: View {
             ignoreReduceTransparency = WindowContentView.resolvedIgnoreReduceTransparency()
             sidebarShift = WindowContentView.resolvedSidebarShift()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .agtermShowAutomation, object: store)) { note in
+            automationsPlace.show(note.userInfo?["job"] as? String)
+        }
         .modifier(FullscreenEdgeObserver { note in
             if let state = fullscreenState(from: note) { windowFullscreen = state }
         })
@@ -398,6 +401,8 @@ struct WindowContentView: View {
                     RouterPage(router: router, place: $routerPlace, actions: actions)
                 } else if store.windowView == .automations, let center = actions.automations {
                     AutomationsPage(center: center, place: automationsPlace, store: store, actions: actions)
+                } else if let link = store.shownAutomationID.flatMap({ store.automation(withID: $0)?.link }), let center = actions.automations {
+                    AutomationRunsPage(job: link.job, center: center, place: automationsPlace, store: store, actions: actions).id(link.id)
                 } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {
                     FolderPage(browser: .of(folder), store: store, chromeText: chromeText,
                                pageStyle: actions.settingsModel?.settings.effectivePageStyle ?? PageStyle(), onClose: closeWindowView)

@@ -612,6 +612,7 @@ extension ControlServer {
         // a pane that does not lead its daemon takes scripted input through the daemon, never through
         // its own surface, whose keystrokes the daemon drops
         let session = store.session(withID: id)
+        store.noteResourceUse(id)
         let slot = pane == .right ? session?.splitSurface : (pane == .scratch ? nil : session?.surface)
         if let surface = slot as? GhosttySurfaceView, let covered = coveredType(text, into: surface, session: id) {
             return covered

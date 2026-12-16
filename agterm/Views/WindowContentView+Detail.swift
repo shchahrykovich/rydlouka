@@ -263,7 +263,7 @@ extension WindowContentView {
         DeckPaneInset {
             ZStack {
                 // a page companion has no terminal: its full page panel paints over this empty slot
-                if session.content == .terminal, deckHostsSurface(session: session, surface: pane.paneZoomSurface) {
+                if session.content == .terminal, !session.isStopped, deckHostsSurface(session: session, surface: pane.paneZoomSurface) {
                     TerminalView(session: session, surfaceKeyPath: slot,
                                  makeSurface: pane == .left ? makeSurface : makeSplitSurface,
                                  isActive: gates.focusable && focused && !gates.overlaid && !covered,
@@ -278,6 +278,7 @@ extension WindowContentView {
                     Color.clear
                         .id("\(session.id.uuidString)-\(pane == .left ? "primary" : "split")-placeholder")
                 }
+                if session.isStopped, pane == .left { StoppedResourceNotice(session: session, store: store, chromeText: chromeText) }
                 PaneLeadCover(session: session, pane: pane == .left ? .left : .right, background: terminalColor,
                               foreground: chromeText, hidden: covered)
                 paneOverlayPanel(session: session, pane: pane, focused: focused, gates: gates)

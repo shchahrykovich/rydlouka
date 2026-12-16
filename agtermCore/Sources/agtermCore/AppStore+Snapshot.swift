@@ -49,6 +49,7 @@ extension AppStore {
         var snapshot = sessionSnapshotWithoutIcon(session)
         snapshot.icon = session.icon
         snapshot.folderID = session.folderID
+        snapshot.resource = session.resource?.rule
         return snapshot
     }
 
@@ -103,6 +104,7 @@ extension AppStore {
         snapshot.icon = workspace.icon
         snapshot.folders = workspace.folders.isEmpty ? nil : workspace.folders
         snapshot.buttons = workspace.buttons
+        snapshot.automations = workspace.automations.isEmpty ? nil : workspace.automations
         snapshot.usedAt = workspaceUse[workspace.id]?.timeIntervalSince1970
         snapshot.sunk = sunkWorkspaceIDs.contains(workspace.id) ? true : nil
         return snapshot
@@ -166,6 +168,7 @@ extension AppStore {
                 session.pendingSplitRestoreCommand = session.splitRestoreCommand
             }
         }
+        restoreResource(session, from: snapshot)
         return session
     }
 
@@ -177,9 +180,11 @@ extension AppStore {
         session.tint = snapshot.tint
         session.icon = snapshot.icon
         session.parentID = snapshot.parentID
+        session.folderID = snapshot.folderID
         session.isExpanded = !(snapshot.collapsed ?? false)
         session.lastSelectedAt = snapshot.lastSelectedAt.map(Date.init(timeIntervalSince1970:))
         session.wasRestored = true
+        restoreResource(session, from: snapshot)
         return session
     }
 
@@ -189,7 +194,7 @@ extension AppStore {
     func openRestoredPages(_ snapshots: [SessionSnapshot]) {
         for snapshot in snapshots {
             guard let page = snapshot.page, let session = session(withID: snapshot.id), session.content == .page,
-                  session.htmlOverlay == nil else { continue }
+                  session.htmlOverlay == nil, !session.isStopped else { continue }
             _ = openHtmlOverlay(session.id, pane: nil, overlay: page.makeOverlay(), sizePercent: nil,
                                 backgroundColor: page.backgroundColor)
         }
@@ -203,6 +208,7 @@ extension AppStore {
         workspace.icon = snapshot.icon
         workspace.folders = snapshot.folders ?? []
         workspace.buttons = snapshot.buttons
+        workspace.automations = snapshot.automations ?? []
         return workspace
     }
 
@@ -245,6 +251,7 @@ extension AppStore {
             workspace.icon = workspaceSnapshot.icon
             workspace.folders = workspace.isRoot ? [] : workspaceSnapshot.folders ?? []
             workspace.buttons = workspaceSnapshot.buttons
+            workspace.automations = workspace.isRoot ? [] : workspaceSnapshot.automations ?? []
             restoredUse[workspace.id] = workspaceSnapshot.usedAt.map(Date.init(timeIntervalSince1970:))
             if workspaceSnapshot.sunk == true { restoredSunk.insert(workspace.id) }
             restored.append(workspace)

@@ -2,14 +2,14 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces; split panes; toggle scratch; run/hide/show overlays;
+  manage/move sessions, companions, workspaces; split panes; run/hide/show overlays;
   read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
-  name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent;
+  name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent; keep pages/programs in a workspace;
   run a command or agent on a schedule;
   post a HUD/caption/notification/sidebar activity line/progress bar; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
-  into or restart a pane by id, copy selection, set clipboard, paste files/images, search scrollback; manage windows, font size,
+  into or restart a pane by id, set clipboard, paste files/images, search scrollback; manage windows, font size,
   theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
-  a closed window's screen; subscribe to events; wait on agent status.
+  a closed window's screen; wait on events/agent status.
   Covers window/workspace/session addressing, session links, AGTERM_* variables,
   other Macs' sessions/windows, agterm-server hosts, iPhone pairing, cookbook recipes, version/upgrades, troubleshooting,
   filing bugs/requests.
@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, make markdown pages easier to read (warm or paper page, narrow column, serif, larger text), show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, add a web page or a terminal app to the workspace, always run this program, stop it when it is not used, show a job in my workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -773,7 +773,8 @@ Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width`
 
 **folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F]` · `folder task FOLDER TEXT [--chat N]` (its
 agent does the task) · `folder session FOLDER` (a shell in it) · `folder take FOLDER --target SID` (list an open session under it) · `folder move FOLDER --to up|down|top|bottom` ·
-`folder open FOLDER [--app Zed]` (in Finder or the user's chosen app) · `folder buttons list|add|set|move|remove|reset|press FOLDER` (its row's hover buttons) · `folder remove FOLDER`. **chat** — `chat list` (with numbers) · `chat send N TEXT [--file PATH]` · `chat read N [--after ID] [--limit N]` ·
+`folder open FOLDER [--app Zed]` (in Finder or the user's chosen app) · `folder buttons list|add|set|move|remove|reset|press FOLDER` (its row's hover buttons) · `folder remove FOLDER`. **resource** — `resource add page URL` · `resource add app COMMAND` · `resource add automation JOB` · `resource list` · `resource show|start|stop|remove ID` ·
+`resource set --target SID --start click|launch|always --stop-after MIN|never`; see [Pages and programs of a workspace](#pages-and-programs-of-a-workspace). **chat** — `chat list` (with numbers) · `chat send N TEXT [--file PATH]` · `chat read N [--after ID] [--limit N]` ·
 `chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
 [Chats and folder agents](#chats-and-folder-agents).
 
@@ -1231,6 +1232,26 @@ agtermctl folder task slideshows "add three slideshows" --chat 3   # prints the 
 - `folder add` and `chat new` change the user's sidebar. Run them, `folder remove` and above all `chat remove`, which
   deletes every message of the channel, only when the user asks.
 - Not available in a window of another Mac or of an agterm-server host.
+
+## Pages and programs of a workspace
+
+A workspace can keep web pages, terminal apps and jobs as rows that stay when they are stopped. Use it when the user wants a page or a
+program at hand, or a program that always runs.
+
+```bash
+agtermctl resource add page stats.example.com --name Statistics --symbol chart.bar
+agtermctl resource add app "ssh build.example.com" --stop-after never
+agtermctl resource add app "uv run price-archive" --dir ~/Projects/books --start always
+agtermctl resource add automation nightly-backup     # a job of `automation`: its next run, its runs and logs
+agtermctl resource set --target SID --start always   # keep the program that runs in a session now
+agtermctl resource list
+```
+
+- `--start click` (the default) starts it when its row is opened, `launch` with agterm, `always` also each time it ends.
+- It stops after 15 minutes without use, unless it always runs. `--stop-after never` keeps an ssh connection open.
+- `resource set` on a session ends its program and starts it again. Ask the user before you do it to a session you did not open.
+- A program that must run while agterm is closed, or at a fixed time, is an [automation](#jobs-on-a-timer) instead.
+- Windows of this Mac only. See [resource](reference.md#resource).
 
 ## Jobs on a timer
 

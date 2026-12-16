@@ -313,6 +313,7 @@ private extension AppStore {
         switch windowView {
         case .terminal: return nil
         case .folder: return shownFolderID.flatMap { folder(withID: $0) }.map { ($0.folder.name, $0.workspace.name) }
+        case .automation: return shownAutomationID.flatMap { automation(withID: $0) }.map { ($0.link.job, $0.workspace.name) }
         case .chat:
             guard let shown = shownChat, let channel = chats?.channel(shown.number) else { return (windowView.displayName, nil) }
             return (channel.title, workspaces.first { $0.id == channel.workspace }?.name)

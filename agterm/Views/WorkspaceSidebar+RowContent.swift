@@ -46,8 +46,10 @@ extension WorkspaceSidebar.Coordinator {
         var info: [SessionInfoSpan]?
         /// The folder a workspace row stands for.
         var path: String?
-        /// Whether a workspace has sessions, which its brightness shows.
+        /// Whether something runs in the row, which its brightness shows.
         var active = false
+        /// The symbol of a page or terminal app.
+        var symbol: String?
         /// The row's own hover buttons, so a change takes the shown ones away.
         var buttons: [RowButton]?
 
@@ -89,7 +91,7 @@ extension WorkspaceSidebar.Coordinator {
                           indicator: foldedIndicator(of: workspace), flagged: false,
                           focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
                           workspaceWeight: GhosttyApp.shared.sidebarWorkspaceWeight,
-                          path: mergedFolder(of: workspace)?.path, active: !workspace.sessions.isEmpty,
+                          path: mergedFolder(of: workspace)?.path, active: workspace.hasRunningSessions,
                           buttons: workspace.buttons)
     }
 
@@ -102,6 +104,7 @@ extension WorkspaceSidebar.Coordinator {
                    indicator: session.agentIndicator, flagged: session.flagged,
                    focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
                    foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
-                   info: sessionInfo(for: session))
+                   info: sessionInfo(for: session), active: !session.isStopped,
+                   symbol: session.resource?.rule.symbolName(isPage: session.content == .page))
     }
 }

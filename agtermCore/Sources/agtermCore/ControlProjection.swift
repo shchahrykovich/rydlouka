@@ -355,6 +355,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public var icon: RowIcon?
     /// The addresses of the routes this session added with `router.add`; omitted when there are none.
     public var routes: [String]?
+    /// How a page or terminal app starts and stops (`resource.*`); omitted for a plain session.
+    public var resource: ControlResourceNode?
     /// The id of the folder the session is listed under (the workspace node's `folders`); omitted outside one.
     public var folder: String?
     /// The parent's id for a companion; omitted for a top-level session.
@@ -763,6 +765,8 @@ public struct ControlWorkspaceNode: Codable, Sendable, Equatable {
     public var folders: [ControlFolderNode]?
     /// The hover buttons of its row when they are not the default ones (`workspace.buttons`).
     public var buttons: [RowButton]?
+    /// The jobs shown in the workspace (`resource.add`); omitted when it has none.
+    public var automations: [ControlResourceNode]?
     /// When the user last used it, in Unix time; omitted before the first use is known and in a window of another host.
     public var usedAt: Double?
     /// true once it was moved below the others for being folded and unused; omitted otherwise.

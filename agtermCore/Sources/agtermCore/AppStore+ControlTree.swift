@@ -136,6 +136,7 @@ extension AppStore {
                                           remoteSessionID: session.remoteSessionID, followsCompanions: session.parentID == nil && session.remotePresentation?.followsCompanions == true ? true : nil,
                                           progress: progressNodes(of: session))
                 node.icon = session.icon
+                node.resource = ControlResourceNode(session)
                 node.routes = routes[session.id.uuidString]
                 node.folder = workspace.folder(of: session)?.id.uuidString
                 return node
@@ -148,6 +149,7 @@ extension AppStore {
                                         tintOn: workspace.tint?.parts.map(\.rawValue), root: workspace.isRoot ? true : nil, sessions: sessions)
             node.icon = workspace.icon
             node.buttons = workspace.buttons
+            node.automations = workspace.automations.isEmpty ? nil : workspace.automations.map(ControlResourceNode.init)
             node.folders = workspace.folders.isEmpty ? nil : workspace.folders.map { ControlFolderNode($0, in: workspace) }
             node.usedAt = workspaceUse[workspace.id]?.timeIntervalSince1970
             node.sunk = sunkWorkspaceIDs.contains(workspace.id) ? true : nil
@@ -175,6 +177,7 @@ extension AppStore {
         tree.windowView = headless ? nil : windowView.rawValue
         tree.shownChat = shownChat?.number
         tree.shownFolder = shownFolderID?.uuidString
+        tree.shownAutomation = shownAutomationID?.uuidString
         return tree
     }
 

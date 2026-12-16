@@ -15,7 +15,7 @@ extension WorkspaceSidebar.Coordinator {
         switch node.kind {
         case .workspace: .workspace(node.id)
         case .folder: .folder(node.id)
-        case .session, .channel: nil
+        case .session, .channel, .automation: nil
         }
     }
 

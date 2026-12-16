@@ -380,6 +380,42 @@ agtermctl session overlay open --html report.html --page</code></pre>
 <li>Making a companion top-level runs on that Mac when its parent comes from there too, and the row then takes its place here; under a parent from anywhere else only this Mac's grouping changes.</li>
 <li>A page companion opened there is that Mac's page, shown here through its own channel; it stays there when you close it here.</li>
 </ul>
+<h3 id="workspace-resources">Web pages, terminal apps and automations</h3>
+<p>A workspace can also hold web pages, programs and jobs. Each one is a row in the sidebar that stays when what it shows is stopped. Right-click a workspace or a folder to add one:</p>
+<ul>
+<li><strong>Add Web Page…</strong> takes an address, such as the page with your statistics.</li>
+<li><strong>Add Terminal App…</strong> takes a command and a folder, such as <code>ssh build.example.com</code>.</li>
+<li><strong>Add Automation</strong> lists your <a href="#automations">jobs on a timer</a>. You can also drag a job from <strong>Automations ▸ Jobs</strong> onto a workspace.</li>
+</ul>
+<p>For a page or a terminal app you choose when it starts and when it stops:</p>
+<table>
+<thead><tr><th>Start</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td><strong>When I click it</strong></td><td>It starts when you click its row. This is the default.</td></tr>
+<tr><td><strong>When agterm opens</strong></td><td>It starts with agterm.</td></tr>
+<tr><td><strong>Always</strong></td><td>It starts with agterm, and again each time its program ends. The wait between two starts grows from 1 to 60 seconds; Control-C ends the wait.</td></tr>
+</tbody>
+</table>
+<ul>
+<li>It stops after 15 minutes without use, which frees its memory. Choose another time or <strong>Never</strong> in <strong>Stop when not used for</strong>. One that always runs never stops for this reason.</li>
+<li>It counts as used while it is on the screen, while an agent works in it, and while another Mac or an iPhone shows it.</li>
+<li>To stop a terminal app, agterm sends its programs a hangup signal, as when a session is closed. A stopped row is dimmed; click it to start it again. A page opens at its address again.</li>
+<li>When a program fails, its output stays on the screen until you press Return.</li>
+<li>Closing a page or a terminal app, with ⌘W or ✕, only stops it: its row stays.</li>
+<li>Right-click the row for <strong>Start</strong>, <strong>Stop</strong>, <strong>Edit…</strong> and <strong>Remove</strong>, which takes it out of the workspace.</li>
+<li>The icon is a symbol that you choose in the same window or in <strong>Icon ▸ Symbol</strong>. <a href="#status-icon">An image of your own</a> works too.</li>
+<li>After a restart of agterm a program that still runs in a Live session goes on. Other rows start as their setting says.</li>
+</ul>
+<p>To keep a program that you started by hand, right-click its session and choose <strong>Make Terminal App…</strong>. The window already holds the program that runs now. It starts again when you save.</p>
+<p>The row of a job shows when it runs next, that it runs now, or that the last run failed. Click it for its latest runs: the list is on the left and the log of the chosen run on the right. The newest run is chosen, and its log grows while it works. <strong>Failed</strong> shows only the runs that failed, and <strong>Job Settings</strong> opens the job in Automations. Removing the row keeps the job.</p>
+<pre class="bash"><code>agtermctl resource add page stats.example.com --name Statistics --symbol chart.bar
+agtermctl resource add app &quot;ssh build.example.com&quot; --stop-after never
+agtermctl resource add app &quot;uv run price-archive&quot; --dir ~/Projects/books --start always
+agtermctl resource add automation nightly-backup
+agtermctl resource set --target SESSION_ID --start always
+agtermctl resource show nightly-backup
+agtermctl resource list</code></pre>
+<p>These rows work in the windows of this Mac only. On the iPhone a running page or terminal app is an ordinary session.</p>
 <h3 id="workspaces-finder">Opening sessions from Finder</h3>
 <ul>
 <li>Drag up to 20 folders from Finder onto the tree to open sessions there. A drop on a row lands in that row's workspace, or among the top-level sessions for one of theirs; a drop on empty sidebar space uses the current workspace, or the focused one when the workspace filter narrows the tree to exactly one. Folded workspaces spring open while you hover and close again if you cancel.</li>
@@ -2447,7 +2483,8 @@ agtermctl session tint clear --target &quot;$AGTERM_SESSION_ID&quot;</code></pre
 <li><strong>Choose Image…</strong> is the row's normal image, in light and dark mode.</li>
 <li><strong>Choose Image for Dark Theme…</strong> replaces it while the terminal theme is dark.</li>
 <li><strong>Choose Image for Flagged…</strong> (a session) or <strong>Choose Image for Focused…</strong> (a workspace) is the image while the session is flagged or the workspace is in the focus set.</li>
-<li><strong>Use Built-in Icon</strong> removes every image of the row.</li>
+<li><strong>Symbol</strong>, for a <a href="#workspace-resources">page or terminal app of the workspace</a>, is one of the ready symbols.</li>
+<li><strong>Use Built-in Icon</strong> removes every image and the symbol of the row.</li>
 </ul>
 <pre class="bash"><code>agtermctl session icon set robot.svg --target &quot;$AGTERM_SESSION_ID&quot;
 agtermctl workspace icon set rocket.svg --theme dark --target WORKSPACE_ID
@@ -2803,7 +2840,7 @@ agtermctl automation icon sync set ~/Pictures/sync.svg</code></pre>
 <p><strong>Automations</strong> in the <a href="#sidebar-menu">sidebar menu</a> has four tabs. The number beside it counts the jobs that run now, and an orange mark means that a job waits for you.</p>
 <ul>
 <li><strong>Calendar</strong> shows a day or a week: what ran, what failed and what comes next. A job that runs every 2 hours or more often is a line above the hours. Click a run to see it at the side.</li>
-<li><strong>Jobs</strong> lists the jobs and what each one does. Here you run a job now, stop it, turn it off or remove it. Type in <strong>Filter</strong> to find a job by its name, folder or schedule.</li>
+<li><strong>Jobs</strong> lists the jobs and what each one does. Here you run a job now, stop it, turn it off or remove it. Type in <strong>Filter</strong> to find a job by its name, folder or schedule. Drag a job onto a workspace to <a href="#workspace-resources">show it there</a>.</li>
 <li><strong>Runs</strong> lists every run with its result, by day. Click one to read its log. <strong>Failed</strong> shows only the runs that failed.</li>
 <li><strong>Secrets</strong> holds the keys and tokens of the jobs, and which jobs use each one.</li>
 </ul>

@@ -270,6 +270,7 @@ renumbering. Do not reintroduce a count anywhere.
 - `router.add`, `router.remove`, `router.list`, `router.status`, `router.trust`
 - `folder.add`, `folder.remove`, `folder.list`, `folder.show`, `folder.task`, `folder.move`, `folder.session`, `folder.take`,
   `folder.open`, and `folder.buttons` with its twin `workspace.buttons`
+- `resource.list`, `resource.add`, `resource.set`, `resource.show`, `resource.start`, `resource.stop`, `resource.remove`
 - `chat.list`, `chat.new`, `chat.send`, `chat.read`, `chat.show`, `chat.rename`, `chat.remove`, and `chat.waits`, a hook's
   command with no public surface
 - `automation.list`, `automation.get`, `automation.add`, `automation.remove`, `automation.enable`, `automation.run`,
@@ -414,6 +415,10 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   window keeps the default buttons. `press` refuses a built-in button, which has a command of its own, and never selects.
   A folder that shares its workspace's row (`AppActions.rowButtonOwner`) writes the workspace's set, the one that shows.
   `ChatClaude.tools` leaves both out, since a button runs any shell line.
+- `resource.*` (`ControlResources.swift`) covers pages, terminal apps and automations of a workspace; `args.resource` carries the rest.
+  Local windows only, approved by the user. A page or app is a session, so its target resolves as one; an automation resolves by the id of
+  its row or the name of its job. `ControlSessionNode.resource` and the workspace node's `automations` read it back, and
+  `shownAutomation` reads `resource.show`.
 - The file list's width (`AppStore.folderListWidth`) is per window and has no control form, and neither has its file menu:
   a script has `open` and the shell.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows

@@ -474,14 +474,14 @@ final class SidebarRowView: NSTableRowView {
 /// caches one per workspace/session id and rebuilds only the child lists.
 final class SidebarNode {
     enum Kind {
-        case workspace, session, channel, folder
+        case workspace, session, channel, folder, automation
 
         /// nil for the rows whose icon is the only thing that tells what they are, so it cannot be hidden.
         var iconElement: InterfaceElement? {
             switch self {
             case .workspace: .workspaceIcons
             case .session: .sessionIcons
-            case .channel, .folder: nil
+            case .channel, .folder, .automation: nil
             }
         }
 
@@ -491,8 +491,12 @@ final class SidebarNode {
             case .session: "session-row"
             case .channel: "channel-row"
             case .folder: "folder-row"
+            case .automation: "automation-row"
             }
         }
+
+        /// A row that opens a view in place of the terminal instead of being selected.
+        var isPlace: Bool { self == .channel || self == .folder || self == .automation }
     }
 
     let kind: Kind

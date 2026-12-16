@@ -25,6 +25,8 @@ extension WorkspaceSidebar.Coordinator {
             pbItem.setString(node.id.uuidString, forType: workspacePasteboardType)
         case .folder:
             pbItem.setString(node.id.uuidString, forType: folderPasteboardType)
+        case .automation:
+            pbItem.setString(node.id.uuidString, forType: automationPasteboardType)
         case .channel:
             return nil
         }
@@ -35,6 +37,10 @@ extension WorkspaceSidebar.Coordinator {
                      validateDrop info: NSDraggingInfo,
                      proposedItem item: Any?,
                      proposedChildIndex index: Int) -> NSDragOperation {
+        if carriesAutomation(info) {
+            cancelSpringLoadedExpansion()
+            return validateAutomationDrop(info, onto: rowWorkspaceID(for: item), in: outlineView)
+        }
         if draggedWorkspaceID(from: info) != nil {
             cancelSpringLoadedExpansion()
             guard let move = resolveWorkspaceMove(from: info, in: outlineView) else { return [] }
@@ -116,6 +122,10 @@ extension WorkspaceSidebar.Coordinator {
         // Finder drop can't rely on `draggingSession:endedAt:` to collapse — Finder is the source.)
         var dropSucceeded = false
         defer { finishDraggingSequence(collapseSpringLoaded: !dropSucceeded) }
+        if carriesAutomation(info) {
+            dropSucceeded = acceptAutomationDrop(info, onto: rowWorkspaceID(for: item))
+            return dropSucceeded
+        }
         if draggedWorkspaceID(from: info) != nil {
             guard let move = resolveWorkspaceMove(from: info, in: outlineView) else { return false }
             if store.remoteActions != nil {
@@ -275,13 +285,15 @@ extension WorkspaceSidebar.Coordinator {
             if index != SidebarDrop.onItemIndex {
                 let visible = merged != nil ? topLevelIndices(inWorkspace: workspace.id)
                     : workspace.sessions.indices.filter { workspace.folder(of: workspace.sessions[$0])?.id == rowID }
-                childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: index)
-                highlight = index
+                // the automations come first in a row that stands for its folder
+                let places = merged != nil ? placeRows(inWorkspace: workspace.id) : 0
+                childIndex = SidebarDrop.flaggedTreeChildIndex(visibleIndices: visible, slot: max(0, index - places))
+                highlight = max(index, places)
             }
             dropParent = item as? SidebarNode
             folder = rowID
             leavesFolder = false
-        case .channel:
+        case .channel, .automation:
             return nil
         case .session where index != SidebarDrop.onItemIndex:
             // a gap among a parent's companions takes only that parent's own companions
@@ -488,7 +500,7 @@ extension WorkspaceSidebar.Coordinator {
             return node.id
         case .session:
             return store.workspace(forSession: node.id)?.id
-        case .channel, .folder:
+        case .channel, .folder, .automation:
             return place(of: node)?.id
         }
     }
@@ -643,7 +655,7 @@ extension WorkspaceSidebar.Coordinator {
             return row >= 0 && cursor > outlineView.rect(ofRow: row).midY
         }
         guard let move = SidebarDrop.resolveWorkspace(sourceIndex: source, count: workspace.folders.count, childIndex: slot) else { return nil }
-        let channels = placeRows(inWorkspace: workspace.id) - workspace.folders.count
+        let channels = channelRows(of: workspace).count
         return (workspace.id, channels + slot, move.destination)
     }
 

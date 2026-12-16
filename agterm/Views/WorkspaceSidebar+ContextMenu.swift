@@ -13,8 +13,11 @@ extension WorkspaceSidebar.Coordinator {
         let row = sender.clickedRow
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
         // a click on the already-selected session changes no selection, so it returns from a menu view here
-        if node.kind == .session { store.setWindowView(.terminal) }
-        if node.kind == .channel || node.kind == .folder {
+        if node.kind == .session {
+            store.setWindowView(.terminal)
+            if store.selectedSessionID == node.id, store.startResource(node.id) { actions.focusActiveSession() }
+        }
+        if node.kind.isPlace {
             guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
             return openPlace(node)
         }
@@ -85,7 +88,7 @@ extension WorkspaceSidebar.Coordinator {
     /// Builds the per-row context menu, resolving the clicked row lazily so one menu serves every row.
     func menu(forRow row: Int) -> NSMenu? {
         guard let outline = outlineView, row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return nil }
-        if node.kind == .channel || node.kind == .folder { return placeMenu(for: node) }
+        if node.kind.isPlace { return placeMenu(for: node) }
         let menu = NSMenu()
         // explicit enabled state (a remote window's server-blocked items), not responder-chain auto-enabling.
         menu.autoenablesItems = false
@@ -94,26 +97,7 @@ extension WorkspaceSidebar.Coordinator {
         // a remote window's rows change only on its server, which cannot be asked while the window is not connected
         let serverBlocked = store.serverActionsBlocked
 
-        // "Clear Status" sits first for a session row with a status, the `agtermctl session status idle` effect;
-        // "Mark for Attention" is its idle-row counterpart, `session status completed` on the idle targets.
-        if node.kind == .session {
-            let statuses = sessionTargets.compactMap { store.session(withID: $0)?.agentIndicator.status }
-            if statuses.contains(where: { $0 != .idle }) {
-                let clearStatus = NSMenuItem(title: sessionCount == 1 ? "Clear Status" : "Clear Statuses",
-                                             action: #selector(menuClearStatus(_:)), keyEquivalent: "")
-                clearStatus.target = self
-                clearStatus.representedObject = SessionBatchRequest(sessionIDs: sessionTargets)
-                menu.addItem(clearStatus)
-            }
-            if statuses.contains(.idle) {
-                let mark = NSMenuItem(title: "Mark for Attention", action: #selector(menuMarkForAttention(_:)),
-                                      keyEquivalent: "")
-                mark.target = self
-                mark.representedObject = SessionBatchRequest(sessionIDs: sessionTargets)
-                menu.addItem(mark)
-            }
-            if !statuses.isEmpty { menu.addItem(.separator()) }
-        }
+        if node.kind == .session { addStatusItems(to: menu, for: sessionTargets) }
 
         if node.kind == .workspace || sessionCount <= 1 {
             let rename = NSMenuItem(title: "Rename", action: #selector(menuRename(_:)), keyEquivalent: "")
@@ -131,7 +115,7 @@ extension WorkspaceSidebar.Coordinator {
         }
 
         switch node.kind {
-        case .channel, .folder:
+        case .channel, .folder, .automation:
             break
         case .session:
             // "Duplicate Session" opens a fresh shell in this session's directory, right after it.
@@ -146,6 +130,7 @@ extension WorkspaceSidebar.Coordinator {
             }
             if sessionCount == 1 {
                 menu.addItem(.separator())
+                if let session = store.session(withID: node.id) { resourceItems(for: session).forEach(menu.addItem) }
                 let companion = NSMenuItem(title: "New Companion", action: #selector(menuNewCompanion(_:)), keyEquivalent: "")
                 companion.target = self
                 companion.representedObject = node
@@ -240,11 +225,7 @@ extension WorkspaceSidebar.Coordinator {
                 reveal.isEnabled = actions.canRevealSessionInFinder(node.id, in: store)
                 menu.addItem(reveal)
             }
-            let closeTitle = sessionCount == 1 ? "Close Session" : "Close \(sessionCount) Sessions"
-            let close = NSMenuItem(title: closeTitle, action: #selector(menuClose(_:)), keyEquivalent: "")
-            close.target = self
-            close.representedObject = SessionBatchRequest(sessionIDs: sessionTargets)
-            menu.addItem(close)
+            menu.addItem(closeItem(for: sessionTargets))
         case .workspace:
             let newSession = NSMenuItem(title: "New Session", action: #selector(menuNewSession(_:)), keyEquivalent: "")
             newSession.target = self
@@ -261,6 +242,8 @@ extension WorkspaceSidebar.Coordinator {
             addFolder.representedObject = node
             addFolder.isEnabled = store.takesFoldersAndChannels
             menu.addItem(addFolder)
+            addResourceItems(toWorkspace: node.id).forEach(menu.addItem)
+            menu.addItem(addAutomationItem(toWorkspace: node.id))
             // the one per-row fold that survives a hidden chevron with row click turned off.
             if outline.isExpandable(node) {
                 let fold = NSMenuItem(title: outline.isItemExpanded(node) ? "Collapse Workspace" : "Expand Workspace",
@@ -355,6 +338,7 @@ extension WorkspaceSidebar.Coordinator {
         case .workspace: store.workspaceName(node.id)
         case .channel: actions.chats?.channel(withID: node.id)?.name
         case .folder: store.folder(withID: node.id)?.folder.name
+        case .automation: store.automation(withID: node.id)?.link.job
         }
         // a row gone between the right-click and the choice, or a blank workspace name: leave the
         // pasteboard as the user had it rather than clearing it to write nothing.
@@ -445,11 +429,47 @@ extension WorkspaceSidebar.Coordinator {
         actions.promoteCompanion(id, to: .workspace(workspace, slot: nil), in: store)
     }
 
+    /// "Clear Status" sits first for a session row with a status, the `agtermctl session status idle` effect;
+    /// "Mark for Attention" is its idle-row counterpart, `session status completed` on the idle targets.
+    private func addStatusItems(to menu: NSMenu, for sessionTargets: [UUID]) {
+        let statuses = sessionTargets.compactMap { store.session(withID: $0)?.agentIndicator.status }
+        if statuses.contains(where: { $0 != .idle }) {
+            let clearStatus = NSMenuItem(title: sessionTargets.count == 1 ? "Clear Status" : "Clear Statuses",
+                                         action: #selector(menuClearStatus(_:)), keyEquivalent: "")
+            clearStatus.target = self
+            clearStatus.representedObject = SessionBatchRequest(sessionIDs: sessionTargets)
+            menu.addItem(clearStatus)
+        }
+        if statuses.contains(.idle) {
+            let mark = NSMenuItem(title: "Mark for Attention", action: #selector(menuMarkForAttention(_:)),
+                                  keyEquivalent: "")
+            mark.target = self
+            mark.representedObject = SessionBatchRequest(sessionIDs: sessionTargets)
+            menu.addItem(mark)
+        }
+        if !statuses.isEmpty { menu.addItem(.separator()) }
+    }
+
+    /// Removes rows that are only pages and terminal apps of the workspace; a close among other sessions stops them.
+    private func closeItem(for ids: [UUID]) -> NSMenuItem {
+        let sessions = ids.compactMap { store.session(withID: $0) }
+        let title = if !sessions.isEmpty, sessions.allSatisfy({ $0.resource != nil }) {
+            sessions.count > 1 ? "Remove \(sessions.count) Items" : sessions[0].content == .page ? "Remove Web Page" : "Remove Terminal App"
+        } else {
+            ids.count == 1 ? "Close Session" : "Close \(ids.count) Sessions"
+        }
+        let close = NSMenuItem(title: title, action: #selector(menuClose(_:)), keyEquivalent: "")
+        close.target = self
+        close.representedObject = SessionBatchRequest(sessionIDs: ids)
+        return close
+    }
+
     @objc private func menuClose(_ sender: NSMenuItem) {
         guard let request = sender.representedObject as? SessionBatchRequest else { return }
         // pass THIS sidebar's window-local store — a background window's Close must target its own
         // session, not the frontmost window's (which `AppActions.store` would resolve to).
-        actions.closeSessions(request.sessionIDs, in: store)
+        let onlyResources = request.sessionIDs.allSatisfy { store.session(withID: $0)?.resource != nil }
+        actions.closeSessions(request.sessionIDs, removing: onlyResources, in: store)
     }
 
     @objc private func menuClearStatus(_ sender: NSMenuItem) {

@@ -391,9 +391,9 @@ too), `sidebarDensity` (`default` or `compact` — the sidebar row spacing, the 
 app-wide), `sidebarWorkspaceWeight` (`light`, `regular`, `medium`, `semibold` or `bold` — the font weight of workspace
 names, the read side of `sidebar workspace-weight`; app-wide), `flaggedOrder` (the window's flagged session ids in the flat list's saved order, the read side of
 `session flag move`; omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in points, the read side of
-`sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder` or `chat` — what the
-window's terminal area shows, the read side of `window view`, `folder show` and `chat show`), `shownFolder` and `shownChat` (the id of
-the folder or the number of the chat shown; omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
+`sidebar width`, reported here and nowhere else), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder`, `automation` or `chat` — what the
+window's terminal area shows, the read side of `window view`, `folder show`, `resource show` and `chat show`), `shownFolder`, `shownAutomation`
+and `shownChat` (the id of the folder, the id of the row of the job, or the number of the chat shown; omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
 the flag half of the focus set, whose member half is each workspace node's `focused`; the read side of
 `workspace filter`, so a script can record the filter state, restore it, or make the toggle idempotent),
 `quickVisible` (whether the quick terminal is currently shown — the read
@@ -2721,6 +2721,31 @@ prefix or `active`.
 
 JSON: `result.folders` holds `id`, `name`, `path`, `sessions` (the ids of the sessions listed under it), `collapsed`
 when true, `workspace`, `workspaceName` and `window`. `tree` carries the same nodes as `folders` of a workspace, without the last three.
+
+## resource
+
+Web pages, terminal apps and jobs of `automation` as rows of a workspace. A page and a terminal app are sessions that keep their row while
+they are stopped, so every `session` command takes their id; `session close` only stops one, with an empty `closed`. Windows of this Mac only.
+
+- `agtermctl resource add page URL [OPTIONS]` - add a web page. Without a scheme it is https, and http for `localhost`.
+- `agtermctl resource add app COMMAND [--dir DIR] [OPTIONS]` - add a shell line that runs in DIR, else in the folder it is listed under, else here.
+  - OPTIONS: `--start click|launch|always` (a click on its row, with agterm, or with agterm and again each time it ends; `click` by default),
+    `--stop-after MINUTES|never` (time without use, 15 by default; `always` never stops), `--symbol NAME` (an SF Symbol; for an image use
+    `session icon set`), `--name NAME`, `--folder FOLDER`, `--open` (show it now), `--workspace W`.
+- `agtermctl resource add automation JOB [--workspace W]` - show a job there. `add` prints the id of the row.
+- `agtermctl resource list [--workspace W]` - all of them, or those of one workspace.
+- `agtermctl resource show ID` - show it in its window. A stopped one starts. For an automation (its id or the name of the job) it is the list of
+  runs with their logs; read back from `windowView` and `shownAutomation` of the tree.
+- `agtermctl resource set [--target T] [OPTIONS] [--command LINE] [--dir DIR] [--url URL] [--symbol NAME|default]` - change one, or make one of a
+  session. A terminal session without `--command` keeps the program that runs in it now. Another command or address starts it again.
+- `agtermctl resource start ID` / `resource stop ID` - start it without showing it, or stop it and keep the row. Programs get SIGHUP.
+- `agtermctl resource remove ID` - take the row away. A page or terminal app is closed; the job of an automation stays.
+
+It counts as used while it is on the screen, while its agent status is active or blocked, and while another device shows it. `session type` counts too.
+
+JSON: `result.resources` holds `kind` (`page`, `app`, `automation`), `id`, `name`, `workspace`, `workspaceName`, `window`, and when set `start`,
+`stopAfter` (minutes; omitted for never), `stopped` (`waiting`, `idle`, `user`, `ended`; omitted while it runs), `command`, `directory`, `url`,
+`symbol`, `job`. In `tree` a session node has `resource` and a workspace node has `automations`.
 
 ## chat
 
