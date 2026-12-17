@@ -278,6 +278,11 @@ public extension ControlActions {
     func detachWorkspace(_: String?, window _: String?) -> ControlResponse { Self.remoteWindowOnly("workspace.detach") }
     func reattachWorkspace(_: String, window _: String?) -> ControlResponse { Self.remoteWindowOnly("workspace.reattach") }
     func dismissRemoteUnknown(window _: String?) -> ControlResponse { Self.remoteWindowOnly("window.remote.dismiss") }
+    func reconnectRemoteWindow(window _: String?) -> ControlResponse { Self.remoteWindowOnly("window.remote.reconnect") }
+
+    func reconnectSession(_: String?, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.reconnect"))
+    }
 
     static func remoteWindowOnly(_ command: String) -> ControlResponse {
         ControlResponse(ok: false, error: "\(command) acts only on a remote window")
@@ -391,6 +396,23 @@ public extension ControlActions {
 
     func setWindowView(_: WindowView, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: "window.view is not supported by this control host")
+    }
+
+    func openSidebarPanel(_: ControlSidebarPanelOpenOptions, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.panel.open"))
+    }
+
+    func closeSidebarPanel(window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.panel.close"))
+    }
+
+    func reloadSidebarPanel(window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.panel.reload"))
+    }
+
+    func setSidebarPanelCollapsed(_ collapsed: Bool, window _: String?) -> ControlResponse {
+        let command = collapsed ? "sidebar.panel.collapse" : "sidebar.panel.expand"
+        return ControlResponse(ok: false, error: ControlActionsUnsupported.message(command))
     }
 
     func closeSession(_ target: String?, window: String?, undoable: Bool) -> ControlResponse {

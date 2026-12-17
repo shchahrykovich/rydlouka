@@ -439,6 +439,26 @@ agtermctl resource list</code></pre>
 <li>Creating a workspace while the filter is on adds it to the set. Selecting a session outside the set suspends the filter rather than discarding it.</li>
 <li>The set is per window and remembered across restarts.</li>
 </ul>
+<h3 id="sidebar-panel">Sidebar panel</h3>
+<p>A sidebar panel keeps one HTML page of your own in view at the bottom of a window's sidebar, above its footer: agent usage limits, a build status, anything a page can show. Each window has at most one. Open it with <code>agtermctl</code> in the frontmost window, a window named with <code>--window</code>, or every open window:</p>
+<pre class="bash"><code>agtermctl sidebar panel open --html ~/panels/usage.html --js --cwd ~/panels --height 160
+# or
+agtermctl sidebar panel open --html ~/panels/usage.html --js --cwd ~/panels --all-windows</code></pre>
+<figure>
+<a href="/assets/docs-sidebar-panel.webp" title="Enlarge"><img src="/assets/docs-sidebar-panel.webp" alt="A Usage panel above the sidebar footer with three usage bars and a Refresh button" width="218" height="240" loading="lazy"></a>
+<figcaption>
+A usage page in the sidebar panel; its header folds the panel, and the Refresh button reloads the page.
+</figcaption>
+</figure>
+<ul>
+<li>Opening a panel on a window that has one replaces it. <code>--all-windows</code> gives every window open now its own copy; windows opened later are not affected.</li>
+<li>The panel never takes the keyboard. Clicks reach the page (buttons, tabs, links, <code>data-agterm</code> commands) and the wheel scrolls it, while your typing stays with whatever had the keyboard. A text field in a panel takes no typing, pasting or dropping; the page's own buttons are its input.</li>
+<li><code>--height</code> sets the panel's height in points (180 by default). It shows at most 40% of the sidebar, and the page scrolls inside.</li>
+<li>The header shows the page's <code>&lt;title&gt;</code>, or the file name without one. Its arrow folds the panel to the header and back; the page keeps running while folded. Right-click the header for <strong>Reload</strong> and <strong>Close</strong>.</li>
+<li>The panel is saved with its window and reopens with it, folded or not, the way <a href="#restore-pages">page sessions</a> do. A file that is gone shows its error in the panel until you reload it or close the panel.</li>
+</ul>
+<p>The page has the powers of any HTML file page: the theme's <code>--agterm-*</code> variables, the files under <code>--cwd</code>, <code>data-agterm</code> buttons, and with <code>--js</code> its own scripts and <code>agterm.request</code> (<a href="#page-bridge">Page bridge</a>). A command that takes a session and names none acts on the window's selected session, and is refused when the window has none. The page's own <code>session.overlay.close</code> and <code>reload</code> act on the panel, and that <code>reload</code> always goes back to the panel's file, even after the page followed a link; its other own-overlay commands are refused, since a panel has no overlay slot. Because these buttons run agterm commands, and the panel reopens at every launch, show only files you trust.</p>
+<p>A remote window shows this Mac's panel like a local one. An agterm-server host refuses the panel commands, and another Mac's panel stays on that Mac, never in the windows viewing its sessions. The iPhone app does not show panels.</p>
 </section>
 
           <!-- TERMINALS -->
@@ -835,13 +855,14 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <p><code>pbcopy</code> on the other Mac fills that Mac's clipboard, not yours. <a href="/commands#clipboard"><code>agtermctl clipboard set</code></a> sends the text through the pane, asking every terminal attached to it to set its clipboard, this Mac's included; each applies its own <code>clipboard-write</code> setting. It needs no terminal, so an agent's shell tool can use it.</p>
 <p>Files and screenshots you paste or drop into an attached pane are copied to the other Mac, as <a href="#terminals-paste">Paste and drop</a> describes.</p>
 <h3 id="remote-sessions-disconnect">When the connection drops</h3>
-<p><strong>The presentation stream.</strong> Mirrored status, context and HUD clear here and return on reconnect; the last manual name received stays, across a relaunch too. Retries run after 1, 2, 4, 8, 16, then 30 seconds, every 5 minutes after eight failures in a row, and never stop; waking the Mac or a network change retries at once. While it is down:</p>
+<p><strong>The presentation stream.</strong> Mirrored status, context and HUD clear here and return on reconnect; the last manual name received stays, across a relaunch too. Retries run after 1, 2, 4, 8, 16, then 30 seconds, every 5 minutes after eight failures in a row, and keep going until it is back, except after a login the SSH agent refused (below); waking the Mac or a network change retries at once. While it is down:</p>
 <ul>
 <li>the row says so and names the host;</li>
 <li>a notification raised over there is never shown here;</li>
 <li>a handed-over question goes back to the other Mac, a finished overlay held open with <code>--wait</code> closes, and a running overlay keeps running until its program ends.</li>
 </ul>
-<p>Close and reattach the session to retry by hand.</p>
+<p>Choose <strong>Retry Connection</strong> from the session's menu, or run <a href="/commands#session"><code>agtermctl session reconnect</code></a>, to retry by hand.</p>
+<p><strong>A login the SSH agent refused.</strong> When the stream's login fails because the SSH agent refused to sign, for example a declined or timed-out Touch ID prompt from Secretive or 1Password, agterm stops retrying the stream instead of asking the agent again every few minutes. The session says so, waking the Mac does not retry it, and <code>tree</code> reports <code>presentation.paused</code>. Retry Connection, <code>session reconnect</code> or reattaching starts it again. The pane's own connection keeps its schedule. A remote window's sessions log in through the window's shared connection, which pauses as a whole (see <a href="#remote-server-disconnects">Disconnects</a>).</p>
 <p><strong>A pane's ssh connection.</strong> The pane keeps its last screen, and what happened shows in a small panel at the bottom of the pane rather than as terminal text.</p>
 <ul>
 <li>If ssh itself failed (exit 255, which a refused login also gives), the panel reads <strong>Connection to HOST lost</strong> and says it is reconnecting. agterm attaches again once the host answers, on the stream's schedule; any key, a click on the panel, waking the Mac or a network change retries at once and restarts the schedule. ⌘W still closes the session.</li>
@@ -967,6 +988,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 </ul>
 <h3 id="remote-server-disconnects">Disconnects</h3>
 <p>When the connection drops, the window keeps its last sidebar and screens, marked <strong>Disconnected</strong>, and keeps trying to reconnect.</p>
+<p><strong>A login the SSH agent refused.</strong> When the SSH agent refuses to sign the window's login, for example a declined or timed-out Touch ID prompt from Secretive or 1Password, the window stops opening new connections to the host instead of asking the agent again. The connection strip says so, its sessions show the same notice, and <code>tree</code> reports <code>remote.paused</code>. A connection already up keeps working. <strong>Retry</strong> in the strip, or <a href="/commands#window"><code>agtermctl window remote reconnect</code></a>, lets it log in again; a session's own Retry Connection waits for that.</p>
 <ul>
 <li>Selection and scrolling still work. Anything that would change the server is disabled, never queued, and no local shell takes a session's place.</li>
 <li>A reconnect starts from a fresh copy of the server's state.</li>
@@ -1056,8 +1078,8 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <p>Tap a session to open its pane. The phone takes the pane the way another Mac does (<a href="#remote-sessions-lead">Who leads a pane</a>): the program is sized for the phone, and the Mac shows the pane covered. Closing the pane on the phone, or leaving the app, lets it go: the Mac showing the pane takes it back at its own size. Opening it again from the list takes it again. Returning to the app takes it back too, unless someone on the Mac typed or pasted in it meanwhile, or clicked in a program there that takes the mouse.</p>
 <ul>
 <li>A split session shows one pane at a time, with a Left / Right (or Top / Bottom) switch. A ◆ marks the side the session's agent status comes from.</li>
-<li>The keyboard button shows the on-screen keyboard. Two rows of keys above it send Esc, Tab, ^C, Shift-Tab, the arrows and Return, one tap each; a held arrow repeats, ctrl shows a Latin keyboard and holds ctrl for the next key of any kind, sent as Ghostty on the Mac sends it, and paste sends the clipboard. A multi-line paste is refused unless the program asked for pastes, since each line would otherwise run as typed. Opening the keyboard moves the view and leaves the program's size alone; rotating the phone resizes it.</li>
-<li>The compose button at the top opens an editor for writing a longer text before it reaches the pane, with the keyboard's dictation and editing; like the terminal keyboard, it does not capitalize or autocorrect. <strong>Insert</strong> pastes it at the cursor without pressing Return, so the Return key submits it. A text with line breaks follows the paste rule above: when the program does not take it, the editor says why and keeps your text. Insert is disabled while the pane cannot take input, and a text written for one side of a split goes only into that side. When a card or a page appears on the pane, the editor closes; your text returns when you reopen compose on the same pane. While a page covers the pane, its ✕ takes the compose button's place. A card for a pane that is no longer available offers <strong>Copy draft</strong> instead, which puts the text on the clipboard.</li>
+<li>The keyboard button shows the on-screen keyboard. Two rows of keys above it send Esc, Tab, ^C, Shift-Tab, the arrows and Return, one tap each, and open compose; a held arrow repeats, ctrl shows a Latin keyboard and holds ctrl for the next key of any kind, sent as Ghostty on the Mac sends it, and paste sends the clipboard. A multi-line paste is refused unless the program asked for pastes, since each line would otherwise run as typed. Opening the keyboard moves the view and leaves the program's size alone; rotating the phone resizes it.</li>
+<li>The compose button at the top, or the compose key in the key row, opens an editor for writing a longer text before it reaches the pane, with the keyboard's dictation and editing; like the terminal keyboard, it does not capitalize or autocorrect. <strong>Insert</strong>, at the top or above the keyboard, pastes it at the cursor without pressing Return, so the Return key submits it. A text with line breaks follows the paste rule above: when the program does not take it, the editor says why and keeps your text. Insert is disabled while the pane cannot take input, and a text written for one side of a split goes only into that side. When a card or a page appears on the pane, the editor closes; your text returns when you reopen compose on the same pane. While a page covers the pane, its ✕ takes the compose button's place. A card for a pane that is no longer available offers <strong>Copy draft</strong> instead, which puts the text on the clipboard.</li>
 <li>Drag up or down to scroll. A program that handles the scroll wheel takes the drag, as it does on the Mac: in fullscreen Claude Code it scrolls the conversation. A flick keeps scrolling and slows down; a touch, typing, a card or page over the pane, or a program that stops taking the scroll ends it.</li>
 <li>The app follows the iPhone's light or dark setting, the terminal included, in iOS's own colors. With <strong>Settings ▸ Phones ▸ Use this Mac's theme on phones</strong> on, a pane from that Mac takes its look instead: its theme's background, foreground and palette, on the light or dark side the Mac shows, and its cursor color, shape and blinking, and changes when they change on the Mac; the pane's screen turns light or dark to match its background. A program's own colors and cursor shape still win, and on the phone DEC mode 12 still turns blinking on or off even where <code>cursor-style-blink</code> is set. A block cursor draws hollow so the character under it stays readable. agterm-server shares no theme, and agterm 0.47.1 shares its theme whatever the setting.</li>
 <li>Pinch to change the text size, from 8 to 20 points. The phone keeps one size for every pane and host, and applies it while it leads the pane.</li>
@@ -1593,10 +1615,11 @@ agtermctl notify &quot;needs input&quot; --target &quot;$AGT_SESSION_ID&quot; --
 &lt;button type=&quot;button&quot; data-agterm=&quot;window.list&quot; data-agterm-into=&quot;#out&quot;&gt;Windows&lt;/button&gt;&lt;pre id=&quot;out&quot;&gt;&lt;/pre&gt;</code></pre>
 <p><strong>What a command acts on when the page leaves it out:</strong></p>
 <ul>
-<li>A session command that accepts a default target acts on the page's own session; a window command on the page's window.</li>
+<li>A session command that accepts a default target acts on the page's own session; a window command on the page's window. A <a href="#sidebar-panel">sidebar panel</a> page has no session of its own and follows its own rules there.</li>
 <li><code>session.close.checked</code> requires a local page, explicit full UUIDs in <code>target</code> and <code>args.window</code>, and an array of companion UUIDs in <code>args.expectCompanions</code>. Send <code>[]</code> when you expect no companions.</li>
 <li><code>session.overlay.close</code>, <code>reload</code>, <code>resize</code>, <code>navigate</code> and <code>submit</code> act on the page itself; <code>reload</code> re-reads the shown page.</li>
 <li><code>hide</code>, <code>show</code> and <code>toggle</code> act on the page's pane, or on every overlay of its session for a page that covers the whole session.</li>
+<li><code>session.flag clear</code>, which clears every flag in a window, clears the page's window unless it names one.</li>
 <li>An explicit target, <code>active</code> or window is used as given. Global commands stay global, and <code>window.go</code>, <code>sidebar</code> and <code>sidebar mode</code> act from the frontmost window, as over the socket.</li>
 </ul>
 <h3 id="page-bridge-js">JavaScript</h3>
@@ -2996,11 +3019,11 @@ Settings ▸ General ▸ Restore sessions. The note under it is a reminder that 
 </tr>
 </tbody>
 </table>
-<p>A program that is still running always reconnects. If it is gone (say, after a Mac restart), agterm starts the recorded command in a new live shell. The pane gets a fresh shell instead when:</p>
+<p>A live shell that is still running always reconnects. If it is gone (say, after a Mac restart), agterm starts the pane's <a href="#restore-pin-a-panes-command">pinned command</a> in a new live shell, or else its recorded command. The pane gets a fresh shell instead when:</p>
 <ul>
-<li>nothing was <a href="#restore-recorded">recorded</a>, or its directory no longer exists;</li>
+<li>it has no pin, and nothing was <a href="#restore-recorded">recorded</a> or the recorded command's directory no longer exists;</li>
 <li>its window was closed before the quit;</li>
-<li>the command is on the <a href="#restore-rerun">denylist</a> or has a control character.</li>
+<li>it has no pin, and the recorded command is on the <a href="#restore-rerun">denylist</a> or has a control character.</li>
 </ul>
 <h4 id="restore-what-a-reconnected-screen-keeps">What a reconnected screen keeps</h4>
 <p>Text, full-screen programs and normal colors come back. Lost from before the reconnect:</p>
@@ -3028,7 +3051,7 @@ Settings ▸ General ▸ Restore sessions. The note under it is a reminder that 
 <li>a session under an older build's or another login's session host cannot reach the local network.</li>
 </ul>
 <p>For the session host problems, one pane can move to the current host without the reset: <code>agtermctl session restart</code> replaces just that pane's shell and running program and runs the command you give it with <code>--command</code> (<a href="https://github.com/umputun/agterm/blob/master/docs/troubleshooting.md#a-live-session-started-before-an-update-or-a-logout-cannot-use-the-microphone-or-the-local-network">troubleshooting</a>).</p>
-<p>The dialog shows how many sessions the reset can affect. It can include working sessions that predate the last Live update or still use an earlier session host. Their running work stops, and recorded commands restart where possible; agent conversations may need resuming by hand. Other sessions are untouched. Another Mac attached to a reset session may need to attach it again.</p>
+<p>The dialog shows how many sessions the reset can affect. It can include working sessions that predate the last Live update or still use an earlier session host. Their running work stops. Where possible, each pane then runs its <a href="#restore-pin-a-panes-command">pin</a>, or its recorded command if it has no pin; agent conversations may need resuming by hand. Other sessions are untouched. Another Mac attached to a reset session may need to attach it again.</p>
 <p>With banners on, a notification appears only when something went wrong: some sessions could not be reset (run it again for the rest), or the session list could not be read and nothing was reset. <code>agtermctl zmx reset --force</code> skips the dialog.</p>
 <figure class="narrow">
 <a href="/assets/docs-reset-live-sessions.webp" title="Enlarge"><img src="/assets/docs-reset-live-sessions.webp" alt="Reset Live Sessions confirmation dialog saying three live sessions will be reset" width="260" height="362" loading="lazy"></a>
@@ -3098,9 +3121,9 @@ The confirmation names how many sessions it resets and why.
 <h4 id="restore-pin-a-panes-command">Pin a pane's command</h4>
 <p><code>agtermctl session restore</code> pins the shell code a pane runs at launch. <code>--none</code> pins a plain shell, <code>--clear</code> removes the pin.</p>
 <ul>
-<li>Applies every launch until cleared.</li>
+<li>Stays set until cleared.</li>
 <li>Wins over the recorded command and the session's <code>--command</code>; ignores the denylist.</li>
-<li>Runs only in Re-run mode, but can be set in any mode.</li>
+<li>Runs in Re-run mode, and in Live sessions when the pane's live shell is gone, as after a Mac restart. A shell that survived reconnects without it, even when the program it ran has exited. Can be set in any mode.</li>
 <li>Stored in the window's state file and shown by <code>agtermctl tree</code>: no secrets.</li>
 </ul>
 <p>A SessionStart hook can rewrite it, for example so <code>claude --resume … --fork-session</code> resumes instead of forking.</p>

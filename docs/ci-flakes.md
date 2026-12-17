@@ -305,6 +305,9 @@ pane attached; zmx patch 0013 now holds it until that attach, and the test keeps
 - **Variant, a mirror mid-sync.** Job 139842358038 (run 45800532014, PR #1113): `security.ubuntu.com` served a
   `noble-security/main` `Packages.gz` whose size did not match its Release file, apt printed
   `File has unexpected size ... Mirror sync in progress?` and the step exited 100. Rerun 139844200541 passed.
+- **Variant, a superseded package.** Job 153762797785 (run 49894122460, PR #1257): `security.ubuntu.com` answered
+  `404 Not Found` for the `python3.12` 3.12.3-1ubuntu0.19 debs the fresh index named, and the step exited 100.
+  Rerun 153764071283 passed.
 
 ### Linux test process killed by SIGPIPE
 
@@ -616,7 +619,6 @@ Causes not found, left as backlog items with their capture steps:
 
 - `docs/backlog/hosted-tests-hang-in-ci-until-job-timeout.md`
 - `docs/backlog/fish-seam-payload-test-times-out-under-load.md`
-- `docs/backlog/session-host-fixture-start-stalls-before-pidfile.md`
 - `docs/backlog/session-host-sometimes-creates-an-app-rooted-daemon.md`
 - `docs/backlog/overlay-job-cancel-tests-fail-during-ci-stall.md`
 - `docs/backlog/control-calls-stall-under-title-flood-on-ci.md`, the `spam-8` stall, which the retired case no

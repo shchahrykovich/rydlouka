@@ -195,8 +195,8 @@ paths:
   slots, persists through `saveAllOpenChecked`, and replay stays launch-only and one-shot.
   The two automatic exit arms run when the configured mode is `rerun` or `live`. The on-demand arm remains
   rerun-only: it refuses when `none` or `live` is configured and names that mode. Deliberately unlike a
-  `session.restore` pin, which saves future rerun policy with an explanatory note, because a pin outlives
-  the mode and a capture only goes stale.
+  `session.restore` pin, which saves future rerun or live policy, with an explanatory note in `none`, because a
+  pin outlives the mode and a capture only goes stale.
   The `willClose` arm alone is guarded by `openIDs() == [windowID]` and skipped under `isTerminating`.
   A NON-last close captures nothing AND clears both persisted slots plus the pending pair: a launch
   restore can't tell that window's file from one open at exit, so its argv could replay via the
@@ -255,9 +255,10 @@ paths:
   since `parseProcArgs` decodes lossily and replaying it would run a different argument. A `!` refuses when
   the line is typed into csh or tcsh (`LaunchSeedPolicy.receivingShell`: ghostty `command`'s program, else
   the account's login shell), which expand history even inside single quotes; Live's zsh and fish wrappers
-  keep it literal, and a deliberate pin is not checked. All refuse at RENDER, keeping `hadForeground` true so a stale `initialCommand` stays preempted. A pin loaded from a
-  snapshot never passed the dispatcher's check, so `restoreInput` applies it again at the sink; both share
-  `CommandRestore.hasControlCharacter`. Feed captured argv once through
+  keep it literal, and a deliberate pin is not checked. All refuse at RENDER, keeping `hadForeground` true so a stale `initialCommand` stays preempted.
+  Loading a snapshot skips the dispatcher, so both sinks of a pin, `restoreInput` and `ZmxLaunch.surfaceSeed`,
+  refuse a control character through `CommandRestore.pinnedLine`; a new replay-time check goes there.
+  Feed captured argv once through
   shell-quoted `config.initial_input` in rerun mode, then nil it. A wrapped live pane consumes the pending
   argv only after configuration succeeds and passes it as a create-only zmx attach payload. An existing
   daemon ignores the payload; a missing daemon runs it, then starts the final integrated login shell.

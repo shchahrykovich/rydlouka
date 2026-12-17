@@ -257,12 +257,13 @@ renumbering. Do not reintroduce a count anywhere.
 - `quick`, `quick.type`, `quick.text`
 - `msg.send`, `msg.read`, `msg.ack`
 - `sidebar`, `sidebar.mode`, `sidebar.flagged-layout`, `sidebar.density`, `sidebar.workspace-weight`, `sidebar.expand`,
-  `sidebar.collapse`, `sidebar.width`,
+  `sidebar.collapse`, `sidebar.width`, `sidebar.panel.open`, `.reload`, `.close`, `.collapse`, `.expand`,
   `notify`
 - `font.inc`, `font.dec`, `font.reset`
 - `window.new`, `.list`, `.select`, `.go`, `.close`, `.rename`, `.delete`, `.resize`, `.move`, `.zoom`,
-  `.fullscreen`, `.minimize`, `.view`, `.remote.open`, `.remote.dismiss`
+  `.fullscreen`, `.minimize`, `.view`, `.remote.open`, `.remote.dismiss`, `.remote.reconnect`
 - `session.detach`, `session.reattach`, `workspace.detach`, `workspace.reattach`: a remote window's rows only
+- `session.reconnect`
 - `keymap.reload`, `keymap.list`, `keymap.run`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `page.style`, `config.reload`, `theme.set`, `theme.list`,
   `restore.capture`,
   `restore.clear`, `restore.mode`, `version`, `update.check`, `remote.list`
@@ -1393,9 +1394,15 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   the `font.*` trio, `keymap.run` and a non-GUI `ask.open` or `ask.agent`), its pane
   for its own overlay commands, its window as `target` for the window-object commands and as `args.window`
   otherwise. An explicit target, `active`, window or batch resolves as over the socket; `zmx.attach`,
-  `zmx.attach.group`, `dashboard` and `recent.open` keep their ids and get the page's window when they name none, and `hooks.*`, which
+  `zmx.attach.group`, `dashboard`, `recent.open` and `session.flag clear` (`clearsFlags`: clear ignores its target, so it
+  would reach the frontmost window) keep their ids and get the page's window when they name none, and `hooks.*`, which
   refuse any window, and `browser.clear`, `browser.links`, `page.style`, `recent.list`, `recent.clear`, `update.check` and `remote.list` get none.
   `sidebar` and `sidebar.mode` read no window, so a page drives the frontmost one.
+  A `sidebar.panel.open` carrying `allWindows` gets no window either; an explicit one stays for the dispatcher to refuse.
+  A sidebar panel page builds through `request(from:panel:)`: its session default is its window's selected session
+  at request time, refused `no selected session in this window` with none, never another window's; its untargeted
+  `session.overlay.close` and `.reload` become `sidebar.panel.close` and `.reload` for its window (that reload loads the
+  panel's file, dropping `current`), and its other own-overlay commands are refused `a sidebar panel has no overlay slot`.
   `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve` and
   `session.companion.page.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.
 - The theme, markdown renderer, adapter and helper scripts install as ONE set: removing user scripts removes them
@@ -1905,8 +1912,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   (`ProgressBook.lifetime`, 15 s after the last report, Ghostty's own figure), `exited` (`onExitHeld`, an overlay's
   held exit included, `respawnPrimaryPane`, `markSessionEnded` and a remote scratch's own exit; `handlePaneExit`
   otherwise reaches a close, promotion or reattach),
-  `closed` (`AppStore+Panes` split close and promotion, `closeOverlay`, `closePaneOverlay`, a pane overlay torn
-  down with its pane, `dropOriginScratch`), `replaced` (`replacePane`, a scratch reattach, a restart, a catalog replacement, a
+  `closed` (`releaseLeavingSession` for a hard or soft close, workspace removal and window close,
+  `releaseScratchOwnedState` for a scratch close and `dropScratchDaemon`, `AppStore+Panes` split close and
+  promotion, `closeOverlay`, `closePaneOverlay`, a pane overlay torn down with its pane, `dropOriginScratch`),
+  `replaced` (`replacePane`, a scratch reattach, a restart, a catalog replacement, a
   catalog page replacing a program in its row), `link-lost` (`ControlServer+RemoteReconnect`, a remote scratch
   through `PaneLead.linkLost`) and `disabled`
   (`SettingsModel.clearProgressIfDisabled`, `progress-style = false`, which also drops new reports).
@@ -2218,13 +2227,15 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - `CommandRestore.restorePlan` owns precedence. Honor the immutable `rerun` launch mode, bypass
   denylist for deliberate pins, and type text verbatim. Document that persisted shell code may enter
   history and must not contain secrets.
+- A Live pane takes its pending pin in `ZmxLaunch.surfaceSeed` with the same precedence over capture and
+  creation command, as a create-only payload: an attach to a surviving or suppressed daemon consumes it unrun.
 - Reuse command/mode/pane/paneID. Validate mode, required set command, no control characters including tab,
   maximum 1024 UTF-8 bytes, and left/right/scratch. Shell metacharacters are allowed.
 - Pane ID resolves first. Unlike status, unknown pane ID without an explicit pane errors to avoid writing
   main accidentally. Reject scratch and right without a split.
 - Save checked and roll back memory on failure; report that the previous value remains. This durable shell
-  payload must never acknowledge an unsaved clear. Outside `rerun`, successful set and none save policy for
-  a future rerun launch and return a note naming the active mode; clear works without a note in every mode.
+  payload must never acknowledge an unsaved clear. In `none` mode, successful set and none save policy for
+  a future rerun or live launch and return a note naming the active mode; clear works without a note in every mode.
   None of these commands opts one session out of `live`.
 - Promotion moves persisted and pending right pins to main; split close clears both. Soft-close paths clear
   pending before retaining objects; duplicate copies neither.
@@ -2662,6 +2673,22 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   on the origin and reaches the origin's socket, so without a stream the viewer sees terminal bytes only.
   Every terminal attach opens one; a page row has only its page channel. The viewer runs `ssh -T <host> agtermctl zmx present <session>`, whose far end
   bridges stdio to a `zmx.present` connection. The far-side `agtermctl` PATH precondition above applies.
+- A stream whose ssh exits 255 with `agent refused operation` and a `Permission denied (` line among its last stderr
+  lines closes with `RemotePresentationConnection.agentRefusedReason` (`refusedByAgent`, read by `ProcessLink`, which
+  drains stderr and waits for its end before closing) and stops retrying (#1253): a confirming agent such as Secretive
+  would otherwise prompt on every retry. The pause is the one exception to the stream's never-ending retry; a pane's
+  reconnect probe is still never classified. `RemotePresentationState.streamPaused` holds it apart from `connection`,
+  which a page root's page channel also writes, so its membership observer pauses with a notice too. A wake's
+  `retryNow` skips it; Retry Connection in the row menu and `session.reconnect` share `RemoteAttaching.reconnectStream`,
+  and a reattach builds a new client. Read back `presentation.paused`. Only a direct stream waits
+  `ControlServer.sshLoginWait` for its hello; a pooled one waits the 30 s stale limit, its login being the pool's.
+- A remote window's pool pauses instead: a master start that exits non-zero with the same two lines in what this start
+  appended to its `-E` log sets `SshConnectionPool.paused`, and `ready` then starts no master until `resume`. Every
+  pooled caller awaits `ready` before its own ssh, since `ControlMaster=auto` would log in itself with no master;
+  a pane attach waits on `-O check` and never logs in. `AppStore.catalogPaused` mirrors it (strip, row notices,
+  `remote.paused`), the catalog client waits for `reconnect` rather than retry, and `session.reconnect` on a row is
+  refused. `window.remote.reconnect` (the strip's Retry) resumes the pool and wakes the catalog and the row streams.
+  Only the master start gets `sshLoginWait`; other pool commands keep the runner's deadline.
 - The stream is newline-delimited JSON, `PresentationFrame` with `gen`, `rev` and a body. The hub registers
   a subscriber BEFORE it takes the snapshot and holds deltas until the snapshot is sent, so nothing falls
   between the two. A viewer drops a frame from another generation or an old revision, and skips an unknown

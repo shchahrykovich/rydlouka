@@ -224,6 +224,13 @@ extension WorkspaceSidebar.Coordinator {
                 reveal.representedObject = node
                 reveal.isEnabled = actions.canRevealSessionInFinder(node.id, in: store)
                 menu.addItem(reveal)
+                if store.session(withID: node.id)?.remotePresentation != nil {
+                    let retry = NSMenuItem(title: "Retry Connection", action: #selector(menuRetryConnection(_:)), keyEquivalent: "")
+                    retry.target = self
+                    retry.representedObject = node
+                    retry.isEnabled = actions.canRetryConnection(node.id)
+                    menu.addItem(retry)
+                }
             }
             menu.addItem(closeItem(for: sessionTargets))
         case .workspace:
@@ -517,6 +524,11 @@ extension WorkspaceSidebar.Coordinator {
     @objc private func menuRevealInFinder(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
         actions.revealSessionInFinder(node.id, in: store)
+    }
+
+    @objc private func menuRetryConnection(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode else { return }
+        actions.retryConnection(node.id)
     }
 
     @objc private func menuNewSession(_ sender: NSMenuItem) {

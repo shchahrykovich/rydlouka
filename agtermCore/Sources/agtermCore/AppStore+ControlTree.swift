@@ -173,7 +173,8 @@ extension AppStore {
                            sidebarDensity: sidebarDensity?.rawValue,
                            sidebarWorkspaceWeight: sidebarWorkspaceWeight?.rawValue,
                            canGoBack: headless ? nil : canNavigateHistory(.back),
-                           canGoForward: headless ? nil : canNavigateHistory(.forward))
+                           canGoForward: headless ? nil : canNavigateHistory(.forward),
+                           sidebarPanel: sidebarPanelNode())
         tree.windowView = headless ? nil : windowView.rawValue
         tree.shownChat = shownChat?.number
         tree.shownFolder = shownFolderID?.uuidString

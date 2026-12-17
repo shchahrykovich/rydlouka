@@ -34,6 +34,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var flaggedOrder: [UUID]?
     /// catalogOperations is the operation table of the catalog this store serves, saved with it; nil before its first operation.
     public var catalogOperations: CatalogOperationTable?
+    /// sidebarPanel is the window's sidebar panel; nil when it has none.
+    public var sidebarPanel: SidebarPanelSnapshot?
 
     public init(version: Int = Snapshot.currentVersion, selectedSessionID: UUID? = nil,
                 workspaces: [WorkspaceSnapshot] = [], sidebarWidth: Double? = nil, sidebarVisible: Bool? = nil,
@@ -54,7 +56,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case version, selectedSessionID, workspaces, sidebarWidth, sidebarVisible, sidebarMode
-        case focusedWorkspaceIDs, focusEnabled, sessionRecency, flaggedOrder, catalogOperations, folderListWidth
+        case focusedWorkspaceIDs, focusEnabled, sessionRecency, flaggedOrder, catalogOperations, folderListWidth, sidebarPanel
     }
 
     /// The legacy single-workspace focus key from before the focus SET existed. Its own key type with no
@@ -93,6 +95,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
         folderListWidth = (try? c.decodeIfPresent(Double.self, forKey: .folderListWidth)) ?? nil
         sidebarVisible = (try? c.decodeIfPresent(Bool.self, forKey: .sidebarVisible)) ?? nil
         sidebarMode = (try? c.decodeIfPresent(SidebarMode.self, forKey: .sidebarMode)) ?? nil
+        sidebarPanel = (try? c.decodeIfPresent(SidebarPanelSnapshot.self, forKey: .sidebarPanel)) ?? nil
         let legacyContainer = try decoder.container(keyedBy: LegacyCodingKeys.self)
         let legacyFocus = (try? legacyContainer.decodeIfPresent(UUID.self, forKey: .focusedWorkspaceID)) ?? nil
         // `Result` separates a FAILED decode from an absent key. `try?` cannot: SE-0230 flattens it, so
@@ -232,7 +235,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var paneBackgrounds: PaneBackgrounds?
     /// The main pane's restore-command override (`session.restore`), winning over `foregroundCommand` and
     /// `initialCommand` on the next launch. Tri-state: nil = no override, `""` = a plain shell, a command =
-    /// that shell line. Sticky — unlike `foregroundCommand` it is not consumed, so it fires every restart.
+    /// that shell line. Sticky — unlike `foregroundCommand` it is not consumed, so it stays set until changed.
     public var restoreCommand: String?
     /// The split (right) pane's restore-command override, the split analogue of `restoreCommand`.
     public var splitRestoreCommand: String?

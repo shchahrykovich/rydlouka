@@ -104,6 +104,11 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sidebarExpand = "sidebar.expand"
     case sidebarCollapse = "sidebar.collapse"
     case sidebarWidth = "sidebar.width"
+    case sidebarPanelOpen = "sidebar.panel.open"
+    case sidebarPanelClose = "sidebar.panel.close"
+    case sidebarPanelReload = "sidebar.panel.reload"
+    case sidebarPanelCollapse = "sidebar.panel.collapse"
+    case sidebarPanelExpand = "sidebar.panel.expand"
     case notify
     case fontInc = "font.inc"
     case fontDec = "font.dec"
@@ -125,6 +130,9 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case windowRemoteOpen = "window.remote.open"
     /// windowRemoteDismiss drops a remote window's marks for actions whose outcome it could not learn.
     case windowRemoteDismiss = "window.remote.dismiss"
+    /// windowRemoteReconnect lets a remote window start new logins again after the SSH agent refused one, and
+    /// connects what waits for one now.
+    case windowRemoteReconnect = "window.remote.reconnect"
     /// sessionDetach hides a remote window's sessions on this Mac and leaves them running on its server; a parent
     /// takes its companions with it. sessionReattach shows a detached one again.
     case sessionDetach = "session.detach"
@@ -132,6 +140,9 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     /// workspaceDetach and workspaceReattach do the same for a remote window's workspace and everything in it.
     case workspaceDetach = "workspace.detach"
     case workspaceReattach = "workspace.reattach"
+    /// sessionReconnect launches a row's stream to its origin now, the way out of the pause a login refused by the
+    /// SSH agent leaves.
+    case sessionReconnect = "session.reconnect"
     case keymapReload = "keymap.reload"
     case keymapList = "keymap.list"
     case keymapRun = "keymap.run"
@@ -186,11 +197,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case recentOpen = "recent.open"
     case recentClear = "recent.clear"
     /// router.* drive the app's router for `*.localhost` names; they are app-global and answer for this Mac alone.
-    case routerAdd = "router.add"
-    case routerRemove = "router.remove"
-    case routerList = "router.list"
-    case routerStatus = "router.status"
-    case routerTrust = "router.trust"
+    case routerAdd = "router.add", routerRemove = "router.remove", routerList = "router.list", routerStatus = "router.status", routerTrust = "router.trust"
     /// folder.* and chat.* work in windows of this Mac alone; a chat is addressed by its number.
     case folderAdd = "folder.add"
     case folderRemove = "folder.remove"
@@ -203,34 +210,15 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case folderOpen = "folder.open", folderButtons = "folder.buttons", workspaceButtons = "workspace.buttons", resourceList = "resource.list", resourceShow = "resource.show",
          resourceAdd = "resource.add", resourceSet = "resource.set", resourceStart = "resource.start", resourceStop = "resource.stop", resourceRemove = "resource.remove"
     case chatList = "chat.list", chatNew = "chat.new"
-    case chatSend = "chat.send"
-    case chatRead = "chat.read"
-    case chatShow = "chat.show"
-    case chatRename = "chat.rename"
-    case chatRemove = "chat.remove"
+    case chatSend = "chat.send", chatRead = "chat.read", chatShow = "chat.show", chatRename = "chat.rename", chatRemove = "chat.remove"
     /// chatWaits is a Claude Code hook saying that its session waits for an answer, or works again; not in the catalog.
     case chatWaits = "chat.waits"
     /// automation.* drive the scheduled jobs of this Mac. Their background program answers them too while the app is closed.
-    case automationList = "automation.list"
-    case automationGet = "automation.get"
-    case automationAdd = "automation.add"
-    case automationRemove = "automation.remove"
-    case automationEnable = "automation.enable"
-    case automationRun = "automation.run"
-    case automationCancel = "automation.cancel"
-    case automationRuns = "automation.runs"
-    case automationLog = "automation.log"
-    case automationPreview = "automation.preview"
-    case automationStatus = "automation.status"
-    case automationSet = "automation.set"
-    case automationSecrets = "automation.secrets"
-    case automationSecretSet = "automation.secret.set"
-    case automationSecretRemove = "automation.secret.remove"
-    case automationMessage = "automation.message"
-    case automationReport = "automation.report"
-    case automationSession = "automation.session"
-    case automationIcon = "automation.icon"
-    case automationFolder = "automation.folder"
+    case automationList = "automation.list", automationGet = "automation.get", automationAdd = "automation.add", automationRemove = "automation.remove",
+         automationEnable = "automation.enable", automationRun = "automation.run", automationCancel = "automation.cancel", automationRuns = "automation.runs",
+         automationLog = "automation.log", automationPreview = "automation.preview", automationStatus = "automation.status", automationSet = "automation.set",
+         automationSecrets = "automation.secrets", automationSecretSet = "automation.secret.set", automationSecretRemove = "automation.secret.remove", automationMessage = "automation.message",
+         automationReport = "automation.report", automationSession = "automation.session", automationIcon = "automation.icon", automationFolder = "automation.folder"
     /// A viewer's helper claiming a remote overlay job; after an ok reply the connection carries job frames.
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an ok reply the connection carries page channel frames.
@@ -501,8 +489,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// width is window.resize width in points, ask.open width as an integer percent (10...100), or a floating
     /// overlay's content width in points for session.overlay.open/resize.
     public var width: Int?
-    /// height is window.resize height in points, or a floating overlay's content height in points for
-    /// session.overlay.open/resize.
+    /// height is window.resize height in points, a floating overlay's content height in points for
+    /// session.overlay.open/resize, or the requested height of a sidebar panel.
     public var height: Int?
     /// The sidebar divider position in points for `sidebar.width`, clamped server-side to
     /// `AppStore.sidebarWidthMin...sidebarWidthMax`. `Double`, not `width`'s `Int`: the divider drag writes a
@@ -547,8 +535,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// instead of explicit ids (the CLI's `--mru`). Mutually exclusive with
     /// `targets`/`close`, composes with the font flags; resolved app-side, which needs the store's recency.
     public var mru: Bool?
-    /// html is the absolute path of the page `session.overlay.open --html` shows instead of running `command`; `cwd`
-    /// is then WebKit's read grant.
+    /// html is the absolute path of the page `session.overlay.open --html` shows instead of running `command`, or the
+    /// page `sidebar.panel.open` shows; `cwd` is then WebKit's read grant.
     public var html: String?
     /// current makes `session.overlay.reload` reload the page the user navigated to, not the original file.
     public var current: Bool?
@@ -558,6 +546,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var url: String?
     /// javascript lets an `--html` or `--url` page run its own scripts (`--js`); off by default.
     public var javascript: Bool?
+    /// allWindows opens a `sidebar.panel.open` page in every window open now, each its own page; exclusive with `window`.
+    public var allWindows: Bool?
     /// acceptFiles hands a `--html --js` page the paths of files dropped or pasted on it (`--accept-files`); on
     /// `session.companion.page.attach` it says the asking Mac shows such a page.
     public var acceptFiles: Bool?
@@ -663,7 +653,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
                 placeholder: String? = nil, choices: [ControlAskChoice]? = nil, multiple: Bool? = nil,
                 checked: [String]? = nil, other: String? = nil, undoable: Bool? = nil, expectCompanions: [String]? = nil,
                 tint: String? = nil, tintOn: [String]? = nil, recipients: [String]? = nil,
-                identity: String? = nil, ack: Bool? = nil, ids: [String]? = nil) {
+                identity: String? = nil, ack: Bool? = nil, ids: [String]? = nil, allWindows: Bool? = nil) {
         self.name = name
         self.cwd = cwd
         self.targets = targets
@@ -774,6 +764,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
         self.identity = identity
         self.ack = ack
         self.ids = ids
+        self.allWindows = allWindows
     }
 }
 

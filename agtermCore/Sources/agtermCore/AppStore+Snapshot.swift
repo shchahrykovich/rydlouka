@@ -33,6 +33,7 @@ extension AppStore {
                                 flaggedOrder: flaggedIDs.isEmpty ? nil : flaggedIDs,
                                 folderListWidth: folderListWidth == AppStore.folderListWidthDefault ? nil : folderListWidth)
         snapshot.catalogOperations = catalogOperations
+        snapshot.sidebarPanel = sidebarPanelSnapshot
         return snapshot
     }
 
@@ -270,6 +271,7 @@ extension AppStore {
         folderListWidth = AppStore.clampSidebarWidth(snapshot.folderListWidth ?? AppStore.folderListWidthDefault)
         sidebarVisible = snapshot.sidebarVisible ?? true
         sidebarMode = snapshot.sidebarMode ?? .tree
+        sidebarPanel = snapshot.sidebarPanel?.makePanel()
         restoreFlaggedOrder(snapshot.flaggedOrder)
         restoreFocus(from: snapshot)
         if let id = snapshot.selectedSessionID, session(withID: id) == nil {

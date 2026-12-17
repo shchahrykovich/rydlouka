@@ -94,6 +94,9 @@ struct agtermApp: App {
         LaunchTrace.shared.mark(.initEntry)
         // before NSApplicationMain restores: windows opt out, so state left by an unclean exit restores none and no launch window opens
         UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
+        if !HtmlOverlayWebView.canSuppressFocusRequests {
+            AppStore.sidebarPanelUnavailable = HtmlOverlayWebView.focusSuppressionUnavailable
+        }
         #if DEBUG
         // in the environment, ahead of every reader of the variable and of every child that inherits it
         if let adopted = DebugStateDirectory.adopted(environment: ProcessInfo.processInfo.environment,
@@ -135,13 +138,11 @@ struct agtermApp: App {
         _claudeUsage = State(initialValue: ClaudeUsageModel.live(state: stateDirectory))
         actions.claudeUsage = _claudeUsage.wrappedValue
         captureOnExit = AppDelegate.makeExitCapture(settingsModel: settingsModel, zmxForeground: restored.daemonForeground)
-        welcomeDue = FirstRunWelcome.isDue(welcomeShown: settingsModel.settings.welcomeShown,
-                                           hasPriorState: hadPriorState)
+        welcomeDue = FirstRunWelcome.isDue(welcomeShown: settingsModel.settings.welcomeShown, hasPriorState: hadPriorState)
         let controlServer = ControlServer(library: library, actions: actions, settingsModel: settingsModel,
-                                          identity: Self.appIdentity,
-                                          zmxForegroundResolver: restored.foregroundResolver,
-                                          zmxDaemonForeground: restored.daemonForeground,
-                                          zmxClient: restored.zmxClient, zmxOutdatedBefore: restored.zmxOutdatedBefore)
+                                          identity: Self.appIdentity, zmxForegroundResolver: restored.foregroundResolver,
+                                          zmxDaemonForeground: restored.daemonForeground, zmxClient: restored.zmxClient,
+                                          zmxOutdatedBefore: restored.zmxOutdatedBefore)
         _controlServer = State(initialValue: controlServer)
         actions.remoteAttacher = controlServer
         actions.companionDuplicator = controlServer
@@ -325,8 +326,7 @@ struct agtermApp: App {
                         let paneServices = surfaceServices
                         PaneLead.reattach = { old, claim in Self.reattachPane(old, claim: claim, services: paneServices) }
                         PaneLead.replace = { old, launch, lead in
-                            Self.replacePane(old, launch: launch, lead: lead, cover: false, spawnFirst: true,
-                                             services: paneServices)
+                            Self.replacePane(old, launch: launch, lead: lead, cover: false, spawnFirst: true, services: paneServices)
                         }
                         PaneLead.roleChanged = { [library] view in
                             (view.session ?? view.scratchOwner).flatMap { library.store(forSession: $0.id) }?.leadRoleChanged()

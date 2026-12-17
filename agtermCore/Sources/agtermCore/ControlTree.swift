@@ -53,6 +53,8 @@ public struct ControlTree: Codable, Sendable, Equatable {
     /// tree is the live per-window read surface, and nothing needs width discovery ACROSS windows, which is
     /// the only thing the cached `window.list` copy would add.
     public let sidebarWidth: Double?
+    /// sidebarPanel is the window's HTML page docked above the sidebar footer, omitted when it has none; `tree` only.
+    public let sidebarPanel: ControlSidebarPanelNode?
     /// Whether the projected window's workspace focus FILTER is applied — the flag half of the focus set,
     /// whose member half is each workspace node's `focused`. Only ONE term of the row-visibility predicate;
     /// see `focused`. LIVE and `tree`-only (the bottom-bar toggle and the row menu flip it outside the
@@ -132,7 +134,8 @@ public struct ControlTree: Codable, Sendable, Equatable {
                 dashboardFontMode: String? = nil, pickPending: String? = nil, askPending: String? = nil,
                 app: AppIdentity? = nil, liveReset: ControlLiveResetReadback? = nil,
                 indexUnsaved: Bool? = nil, snapshotUnsaved: Bool? = nil, linkOpenMode: String? = nil,
-                sidebarDensity: String? = nil, sidebarWorkspaceWeight: String? = nil, canGoBack: Bool? = nil, canGoForward: Bool? = nil) {
+                sidebarDensity: String? = nil, sidebarWorkspaceWeight: String? = nil, canGoBack: Bool? = nil,
+                canGoForward: Bool? = nil, sidebarPanel: ControlSidebarPanelNode? = nil) {
         self.workspaces = workspaces
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
@@ -151,6 +154,7 @@ public struct ControlTree: Codable, Sendable, Equatable {
         self.sidebarFlaggedLayout = sidebarFlaggedLayout
         self.flaggedOrder = flaggedOrder
         self.sidebarWidth = sidebarWidth
+        self.sidebarPanel = sidebarPanel
         self.workspaceFilter = workspaceFilter
         self.quickVisible = quickVisible
         self.zoomedSurface = zoomedSurface

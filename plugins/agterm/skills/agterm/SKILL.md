@@ -4,9 +4,9 @@ description: >
   Drive agterm via agtermctl:
   manage/move sessions, companions, workspaces; split panes; run/hide/show/pin overlays;
   read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
-  name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent; keep pages/programs in a workspace;
+  name dev servers/HTML folders at NAME.localhost; write in a chat channel, task a folder's agent; keep pages/programs in a workspace;
   run a command or agent on a schedule;
-  post a HUD/caption/notification/sidebar activity line/progress bar; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
+  post a HUD/caption/notification/sidebar activity line/progress bar/HTML panel; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
   into or restart a pane by id, set clipboard, paste files/images, search scrollback; manage windows, font size,
   theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
   a closed window's screen; wait on events/agent status.
@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, make markdown pages easier to read (warm or paper page, narrow column, serif, larger text), show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, add a web page or a terminal app to the workspace, always run this program, stop it when it is not used, show a job in my workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, add a web page or a terminal app to the workspace, always run this program, stop it when it is not used, show a job in my workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, show a panel at the bottom of the sidebar, keep my usage limits in view, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -138,7 +138,8 @@ the read side of `sidebar flagged-layout`), `sidebarDensity` (`default` or `comp
 read side of `sidebar workspace-weight`), `flaggedOrder` (the window's flagged session ids in the flat list's
 saved order — the read side of `session flag move`, omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in
 points — the read side of `sidebar width`, on `tree` only), `windowView` (`terminal` or the sidebar menu view the
-window shows — the read side of `window view`), `workspaceFilter`, `quickVisible` (whether the
+window shows — the read side of `window view`), `sidebarPanel` (the window's sidebar panel, omitted
+with none), `workspaceFilter`, `quickVisible` (whether the
 quick terminal is shown — the read side of the write-only `quick` command; app-level, so every window
 reports the same value), `zoomedSurface`, the four `dashboard*` fields, `pickPending`, `askPending` (GUI asks only), and `app` (the
 serving app's `version`, plus `commit` when the build recorded one — the same value `agtermctl version`
@@ -556,10 +557,10 @@ omitted when expanded).
 - `session restore ("cmd" | --none | --clear) [--pane left|right] [--pane-id TOKEN]` — pin what a pane re-runs on
   the NEXT launch, overriding the captured foreground command. A `"cmd"` shell line pins it, `--none` pins
   nothing (a plain shell), `--clear` drops the override back to auto-capture. Written now, consumed on the
-  next launch (it never touches the running session), and STICKY — fires again on every restart until
-  cleared. It runs in `rerun` mode. In fresh-shell or live mode, a command or `--none` still saves policy
-  for a future rerun launch and returns a note naming the active mode; `--clear` works in every mode. A pin
-  never opts one session out of live mode. Deliberate pins bypass `restore-denylist.conf`. Read back as the tree node's
+  next launch (it never touches the running session), and STICKY — stays set until
+  cleared. It runs in `rerun` mode, and in `live` mode when the pane's live shell is gone. In fresh-shell mode,
+  a command or `--none` still saves policy for a future rerun or live launch and returns a note naming the
+  active mode; `--clear` works in every mode. A pin never opts one session out of live mode. Deliberate pins bypass `restore-denylist.conf`. Read back as the tree node's
   `restoreCommand`/`splitRestoreCommand`. `--pane right` needs a split; `scratch` is rejected. `--pane-id`
   (the shell's `$AGTERM_PANE_ID`) resolves the pane's live slot — unlike `session status`, a token that
   does not resolve errors unless `--pane` is also given. For a non-idempotent command like
@@ -764,7 +765,12 @@ default; app-wide, echoes the result; read back from `sidebarWorkspaceWeight`) �
 `sidebar width <points> [--window W]` (move the divider, clamped to 160...560pt; prints the stored width
 and reads back from the tree's top-level `sidebarWidth`) ·
 `window view <terminal|chat|automations|usage|router> [--window W]` (show a sidebar menu view over the terminal area, or
-return to the sessions; read back from `windowView`).
+return to the sessions; read back from `windowView`). ·
+`sidebar panel open --html FILE [--js] [--cwd DIR] [--height N] [--window W | --all-windows]` (a page of your own
+docked above the sidebar footer, one per window, replacing the one there; it takes clicks but never the keyboard,
+restores with its window, and reads back from the tree's top-level `sidebarPanel`) ·
+`sidebar panel reload|close|collapse|expand [--window W]`. Use it for something the user wants always in view, such
+as agent usage limits; reference.md has the details.
 Visibility/mode act on the frontmost window; `sidebar expand`/`collapse`/`width` default to the frontmost but take a
 `--window` selector to target any open window.
 
@@ -870,8 +876,8 @@ saved and attached again at the next launch; one whose session is gone from the 
 under the session on the origin later attach under a top-level row by themselves; see
 [details](reference.md#restore). An attached page row from another Mac shows the origin's page over its page channel and mirrors
 nothing beyond following its companions; one from agterm-server and an attached terminal row mirrors the origin session's status, context, `notify`
-notifications, HUD and the layout of attached panes over a stream that reconnects by itself
-([details](reference.md#restore)); read
+notifications, HUD and the layout of attached panes over a stream that reconnects by itself, except after the
+SSH agent refused its login, which `session reconnect` retries ([details](reference.md#restore)); read
 `presentation.state` in `tree`, and expect mirrored status, context and HUD to clear while it is down. An
 `ask open` or `session overlay open` newly aimed at the session on the origin goes to the attached Mac leading
 the target pane (session-wide work: the primary pane), else to the row holding the presenter role, and on a
@@ -1300,7 +1306,7 @@ A button outside a form needs `type="button"`.
 ```
 
 - A session command the page leaves untargeted acts on the page's own session (its own overlay commands
-  on its pane too), and a command addressing one window on the page's window; an explicit target or
+  on its pane too; a sidebar panel page uses the window's selected session, see reference.md), and a command addressing one window on the page's window; an explicit target or
   `--window` is used as given. Global commands stay global, and `window.go`, `sidebar` and `sidebar.mode`
   act from the frontmost window.
 - Rows written into the file are a snapshot. For a live list open the page with `--js` and call
