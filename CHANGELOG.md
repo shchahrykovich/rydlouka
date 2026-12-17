@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.12.0 - 2026-12-17
+
+### New Features
+
+- **Pin a page next to the session.** A page over a session (a picture, code, markdown, a PDF or a web page) has a pin button in its top strip. It moves the page into the other half of a split, and the session stays typable beside it. A second click puts the page back over the session. When you close a pinned page, a split that the pin made closes with it. `rydloukactl session overlay pin` does the same
+- **Reopen a closed page.** Closed pages are kept, also after a restart. The clock button in the title bar lists them under a line below the sessions, **File ▸ Open Recent** lists them under **Pages**, and **Reopen Last Closed Item** (⇧⌘T) reopens the page or session that closed last. `rydloukactl recent list` shows them as `page`
+- **Your own page in the sidebar.** `rydloukactl sidebar panel open --html FILE` shows an HTML page at the bottom of the sidebar, for example your usage limits. It takes clicks but not the keyboard, and it comes back with its window
+
+### Improved
+
+- the iPhone app, when you build it from this version: Compose and Insert are within reach of your thumb
+
+### Bug Fixes
+
+- the undo-close key did nothing after you closed a session of a server window or one attached from another Mac. It now reopens it, like **File ▸ Reopen Closed Item**
+- in Live sessions mode, a pane's restore command did not run when the pane's background process was gone
+- a remote window could lose its connection on a very large update
+- Rydlouka asked the SSH agent again after the agent had refused a login
+- a progress bar could show in another window than the session that reported it
+- the help in Settings for close, undo and attention named the default keys, not the keys you set
+
 ## v1.11.1 - 2026-12-16
 
 ### Improved
