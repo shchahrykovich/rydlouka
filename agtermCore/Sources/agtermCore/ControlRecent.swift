@@ -96,10 +96,11 @@ public enum RecentClosedTarget {
     }
 }
 
-/// RecentClosedChoice is the entry a `recent.open` target names: this host's own or an attached row's.
+/// RecentClosedChoice is the entry a `recent.open` target names: this host's own, an attached row's or a closed page.
 public enum RecentClosedChoice: Equatable, Sendable {
     case local(UUID)
     case remote(UUID)
+    case page(UUID)
 }
 
 extension RecentClosedTarget {

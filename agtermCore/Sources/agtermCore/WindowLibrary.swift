@@ -47,6 +47,8 @@ public final class WindowLibrary {
     public private(set) var recentClosedItems: [RecentClosedItem]
     /// remoteRecentClosedItems are the closed rows attached here from another host, newest first.
     public private(set) var remoteRecentClosedItems: [RemoteRecentClosedItem]
+    /// closedPages are the page overlays closed in any window, newest first.
+    public internal(set) var closedPages: [ClosedPage]
     /// attachedUndos are each window's undoable terminates of attached rows, oldest first, while their grace lasts.
     public internal(set) var attachedUndos: [UUID: [AttachedUndo]] = [:]
 
@@ -73,6 +75,7 @@ public final class WindowLibrary {
     /// The state directory (AGTERM_STATE_DIR-aware): the index here, per-window files in `windows/`.
     @ObservationIgnored let directory: URL
     @ObservationIgnored let recentClosedStore: RecentClosedStore
+    @ObservationIgnored let closedPageStore: ClosedPageStore
     /// One bounded run-identified ring shared by every window store for this library/app lifetime.
     @ObservationIgnored private let controlEventRing: ControlEventRing
     /// Every event after the ring sequences it, debounced `tree.changed` included: what `events.read` will show.
@@ -141,6 +144,7 @@ public final class WindowLibrary {
         self.directory = directory
         self.flaggedLayout = flaggedLayout
         self.recentClosedStore = RecentClosedStore(directory: directory)
+        self.closedPageStore = ClosedPageStore(directory: directory)
         self.controlEventRing = controlEventRing ?? ControlEventRing()
         self.paneFinalizer = paneFinalizer
         self.launchInventorySink = launchInventorySink
@@ -151,6 +155,7 @@ public final class WindowLibrary {
         self.windows = []
         self.recentClosedItems = recentClosedStore.load()
         self.remoteRecentClosedItems = recentClosedStore.loadRemote()
+        self.closedPages = closedPageStore.load()
         self.frontmostWindowID = nil
         bootstrap()
         if let launchInventorySink { launchInventorySink(prepareLaunchPaneInventory()) }
@@ -757,6 +762,7 @@ public final class WindowLibrary {
         )
         store.flaggedLayout = flaggedLayout
         store.recentClosedWindow = windowID
+        store.onPageClosed = { [weak self] in self?.recordClosedPage($0) }
         // a remote window's panes are daemons on its server, never killed here
         if !remote { store.heldElsewhere = { [weak self] in self?.held(outside: windowID) ?? AppStore.HeldElsewhere() } }
         return store

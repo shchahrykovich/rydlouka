@@ -141,11 +141,11 @@ struct agtermApp: App {
                                           identity: Self.appIdentity,
                                           zmxForegroundResolver: restored.foregroundResolver,
                                           zmxDaemonForeground: restored.daemonForeground,
-                                          zmxClient: restored.zmxClient,
-                                          zmxOutdatedBefore: restored.zmxOutdatedBefore)
+                                          zmxClient: restored.zmxClient, zmxOutdatedBefore: restored.zmxOutdatedBefore)
         _controlServer = State(initialValue: controlServer)
         actions.remoteAttacher = controlServer
         actions.companionDuplicator = controlServer
+        actions.pageReopener = controlServer
         LinkOpener.shared.mode = { settingsModel.settings.effectiveLinkOpenMode }
         LinkOpener.shared.selectSession = { [weak actions] id, origin, pane in
             actions?.followSessionLink(id, from: origin, pane: pane)

@@ -207,6 +207,8 @@ public final class AppStore {
     @ObservationIgnored let recentClosedStore: RecentClosedStore?
     @ObservationIgnored var recentClosedDidChange: (() -> Void)?
     @ObservationIgnored var recentClosedWindow: UUID?
+    /// onPageClosed keeps a page overlay the user closed, for Reopen.
+    @ObservationIgnored var onPageClosed: ((ClosedPage) -> Void)?
     @ObservationIgnored let controlEventSink: ((ControlEventDraft) -> Void)?
     /// The settled selected-pane identity per session that `pane.focused` diffs against.
     @ObservationIgnored var paneFocusBaseline: [UUID: UUID] = [:]

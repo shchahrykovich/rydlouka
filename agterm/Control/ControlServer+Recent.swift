@@ -4,13 +4,15 @@ import agtermCore
 extension ControlServer {
     func listRecentClosed() -> ControlResponse {
         ControlResponse(ok: true, result: ControlResult(recent: ControlRecentItem.merged(library.recentClosedItems,
-                                                                                     remote: library.remoteRecentClosedItems)))
+                                                                                     remote: library.remoteRecentClosedItems,
+                                                                                     pages: library.closedPages)))
     }
 
     /// The store swallows a failed write, so the reply is decided by the reloaded list, never by the call.
     func clearRecentClosed() -> ControlResponse {
         library.clearRecentClosedItems()
-        guard library.recentClosedItems.isEmpty else {
+        library.clearClosedPages()
+        guard library.recentClosedItems.isEmpty, library.closedPages.isEmpty else {
             return ControlResponse(ok: false, error: "could not clear recent items")
         }
         return ControlResponse(ok: true)
@@ -33,9 +35,10 @@ extension ControlServer {
         resolver.resolveOpenPlacementStore(window) { store in
             let items = library.recentClosedItems
             let id: UUID
-            switch RecentClosedTarget.resolve(target, in: items) {
+            switch RecentClosedTarget.resolve(target, in: items, remote: [], pages: library.closedPages) {
             case .failure(let error): return ControlResponse(ok: false, error: error.message)
-            case .success(let resolved): id = resolved
+            case .success(.page(let page)): return recentOpenPage(page, in: store)
+            case .success(.local(let resolved)), .success(.remote(let resolved)): id = resolved
             }
             guard !library.recentClosedItemLacksParent(id) else {
                 return ControlResponse(ok: false, error: Self.companionWithoutParentError)

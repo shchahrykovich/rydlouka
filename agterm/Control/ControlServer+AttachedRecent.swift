@@ -10,9 +10,10 @@ extension ControlServer {
     func attachedRecentRoute(_ request: ControlRequest) -> RemoteRoute? {
         guard request.cmd == .recentOpen, !library.remoteRecentClosedItems.isEmpty else { return nil }
         if let window = request.args?.window, resolver.placementStore(window)?.remoteActions != nil { return nil }
-        switch RecentClosedTarget.resolve(request.target, in: library.recentClosedItems, remote: library.remoteRecentClosedItems) {
+        switch RecentClosedTarget.resolve(request.target, in: library.recentClosedItems, remote: library.remoteRecentClosedItems,
+                                          pages: library.closedPages) {
         case .failure(let error): return .refused(ControlResponse(ok: false, error: error.message))
-        case .success(.local): return nil
+        case .success(.local), .success(.page): return nil
         case .success(.remote(let id)): return .reopenAttached(id, window: request.args?.window)
         }
     }

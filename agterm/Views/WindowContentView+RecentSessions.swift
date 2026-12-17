@@ -21,7 +21,7 @@ extension WindowContentView {
     /// (only the current session). Opening a popover is interactive-only, so it is control-API keep-in-sync
     /// exempt, like the bell opening the attention palette.
     var recentSessionsButton: some View {
-        let enabled = !recentSessions.isEmpty && !pick.modalPending
+        let enabled = !(recentSessions.isEmpty && library.closedPages.isEmpty) && !pick.modalPending
         return Button {
             guard !pick.modalPending else { return }
             recentSessionsShown.toggle()
@@ -45,7 +45,7 @@ extension WindowContentView {
             // suppression stays balanced across open/close and with the attention popover.
             if shown { store.suppressAutoFollow() } else { store.resumeAutoFollow() }
         }
-        .onChange(of: recentSessions.isEmpty) { _, empty in
+        .onChange(of: recentSessions.isEmpty && library.closedPages.isEmpty) { _, empty in
             // the only listed session exiting on its own fires no outside-click dismiss, so close the popover
             // ourselves when the list empties — else an empty sliver lingers under a now-disabled button.
             if empty { recentSessionsShown = false }
@@ -63,6 +63,16 @@ extension WindowContentView {
         VStack(spacing: 2) {
             ForEach(recentSessions, id: \.self) { id in
                 recentSessionRow(id)
+            }
+            if !library.closedPages.isEmpty {
+                if !recentSessions.isEmpty {
+                    Rectangle().fill(chromeText.opacity(0.15)).frame(height: 1).padding(.vertical, 4)
+                }
+                ClosedPagesPopoverList(pages: library.closedPages, foreground: chromeText, hoverColor: popoverHoverColor) { id in
+                    guard !pick.modalPending else { return }
+                    recentSessionsShown = false
+                    DispatchQueue.main.async { actions.openClosedPage(id) }
+                }
             }
         }
         .padding(6)
@@ -209,7 +219,7 @@ extension WindowContentView {
 /// pointer-hover highlight (`hoverColor`) and a full-row hit area (`.contentShape`), so the WHOLE row selects on click, not just the text. Kept a `Button` so it reads as an
 /// actionable control to VoiceOver; `accessibilityID` distinguishes the two popovers' rows for the tests.
 /// `isEnabled` false renders the row dimmed and inert, for an attention row whose window is under a cover.
-private struct SessionPopoverRow: View {
+struct SessionPopoverRow: View {
     let title: String
     let subtitle: String
     let remote: Bool

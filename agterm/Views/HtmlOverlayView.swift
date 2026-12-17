@@ -70,6 +70,7 @@ struct HtmlOverlayView: View {
                     EmptyView()
                 }
             }
+            pinButton
             sizeButton
             if hideShown {
                 button("minus", "Hide", "htmlOverlay.hide", enabled: true) {
@@ -172,6 +173,15 @@ struct HtmlOverlayView: View {
         return button(fills ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
                       fills ? "Full Size" : "Previous Size", "htmlOverlay.size", enabled: toggle != nil) {
             store.togglePageSize(overlay.id)
+        }
+    }
+
+    // always in the strip, and disabled where the page cannot move: a pinned page unpins, any other pins
+    private var pinButton: some View {
+        let pinned = store.htmlOverlaySlot(overlay.id)?.pane != nil
+        return button(pinned ? "pin.slash" : "pin", pinned ? "Unpin from Split" : "Pin to Split", "htmlOverlay.pin",
+                      enabled: store.pageSplitToggle(overlay.id) != nil) {
+            store.togglePageSplit(overlay.id)
         }
     }
 

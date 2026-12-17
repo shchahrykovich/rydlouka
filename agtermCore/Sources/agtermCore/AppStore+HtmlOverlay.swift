@@ -447,7 +447,7 @@ extension AppStore {
                                       chromeless: page.chromeless, zoom: zoom, id: page.id.uuidString,
                                       persistent: page.persistent, browse: page.browse, hidden: hidden ? true : nil,
                                       remote: remote ? true : nil, replica: page.replicaOf == nil ? nil : true,
-                                      clicked: page.clicked ? true : nil)
+                                      clicked: page.clicked ? true : nil, pinned: page.pin == nil ? nil : true)
     }
 
     /// htmlOverlay is the page in the slot `pane` addresses, or why that slot holds none.

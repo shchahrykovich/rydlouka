@@ -607,6 +607,7 @@ extension AppStore {
             if !stopInsteadOfClosing(sessionID) { closeSession(sessionID) }
             return true
         }
+        if let page = session.htmlOverlay { recordClosedPage(page, in: session, sizePercent: session.overlaySizePercent) }
         clearSessionOverlay(session)
         return true
     }
@@ -730,13 +731,17 @@ extension AppStore {
     /// on explicit close and when the program exits. No-op (false) with no overlay on that pane.
     @discardableResult public func closePaneOverlay(_ sessionID: UUID, pane: OverlayPane) -> Bool {
         guard let session = session(withID: sessionID), let overlay = session.paneOverlay(pane) else { return false }
-        if let page = overlay.html { dropPageCandidate(page.id.uuidString, in: session) }
+        if let page = overlay.html {
+            recordClosedPage(page, in: session, sizePercent: page.pin?.size?.sizePercent)
+            dropPageCandidate(page.id.uuidString, in: session)
+        }
         HtmlOverlayReleases.shared.release(overlay.html)
         session.setPaneOverlay(nil, pane: pane)
         clearProgress(of: session.paneOverlaySurface(pane), reason: .closed)
         session.paneOverlaySurface(pane)?.teardown()
         session.setPaneOverlaySurface(nil, pane: pane)
         if let replica = overlay.replica { session.onReplicaOverlayClosed?(replica.job) }
+        undoPinSplit(overlay.html?.pin, in: session, pane: pane)
         scheduleTreeChanged()
         return true
     }

@@ -25,6 +25,7 @@ struct ServerCommandPolicyTests {
         "makes a Mac viewer": [.zmxAttach, .zmxAttachGroup, .sessionRemoteNew],
         "UI-test seam": [.debugAppearance],
         "no remotes.conf on a server": [.remoteList],
+        "a Mac's own page pin; the owner approved no remote path": [.sessionOverlayPin],
         "deferred to docs/backlog/server-user-event-hooks.md": [.hooksList, .hooksReload],
     ]
 

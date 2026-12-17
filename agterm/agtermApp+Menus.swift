@@ -59,7 +59,7 @@ extension agtermApp {
         let recentSessions = library.recentClosedItems.filter { $0.kind == .session }
         let recentWorkspaces = library.recentClosedItems.filter { $0.kind == .workspace }
         let attached = library.remoteRecentClosedItems
-        if recentSessions.isEmpty && recentWorkspaces.isEmpty && attached.isEmpty {
+        if recentSessions.isEmpty && recentWorkspaces.isEmpty && attached.isEmpty && library.closedPages.isEmpty {
             Text("No Recent Items")
         } else {
             if !recentSessions.isEmpty {
@@ -83,6 +83,7 @@ extension agtermApp {
                     }
                 }
             }
+            closedPagesSection
             Divider()
             Button("Clear Menu") { actions.clearRecentClosedItems() }
         }
@@ -92,7 +93,7 @@ extension agtermApp {
     @ViewBuilder private func serverRecentMenu(_ items: [ControlRecentItem]) -> some View {
         let sessions = items.filter { $0.kind == RecentClosedKind.session.rawValue }
         let workspaces = items.filter { $0.kind == RecentClosedKind.workspace.rawValue }
-        if items.isEmpty {
+        if items.isEmpty && library.closedPages.isEmpty {
             Text("No Recent Items")
         } else {
             if !sessions.isEmpty {
@@ -109,8 +110,23 @@ extension agtermApp {
                     }
                 }
             }
+            closedPagesSection
             Divider()
-            Button("Clear Menu") { actions.clearServerRecent() }
+            Button("Clear Menu") {
+                actions.clearServerRecent()
+                library.clearClosedPages()
+            }
+        }
+    }
+
+    /// closedPagesSection lists the closed pages, which this Mac keeps whichever window is in front.
+    @ViewBuilder private var closedPagesSection: some View {
+        if !library.closedPages.isEmpty {
+            Section("Pages") {
+                ForEach(library.closedPages) { page in
+                    Button(page.subtitle.map { "\(page.title) - \($0)" } ?? page.title) { actions.openClosedPage(page.id) }
+                }
+            }
         }
     }
 

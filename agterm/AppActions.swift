@@ -342,6 +342,7 @@ final class AppActions {
 
     func openLatestRecentClosed() {
         guard uiActionsEnabled else { return }
+        if let page = newestClosedPage { return openClosedPage(page.id) }
         if serverRecentItems != nil { return openServerRecent(nil) }
         if let attached = newestAttachedRecent { return openAttachedRecent(attached.id) }
         guard let owner = library.reopenLatestRecentClosedReportingWindow() else { return }
@@ -350,6 +351,7 @@ final class AppActions {
 
     func clearRecentClosedItems() {
         library.clearRecentClosedItems()
+        library.clearClosedPages()
     }
 
     var closeGraceUndoEnabled: Bool {
@@ -394,6 +396,7 @@ final class AppActions {
     var hooksEditOverlaySession: UUID?
     weak var remoteAttacher: (any RemoteAttaching)?
     weak var companionDuplicator: (any CompanionDuplicating)?
+    weak var pageReopener: (any ClosedPageReopening)?
 
     /// Open `hooks.conf` in the user's editor in a 95% overlay over the active session, exactly like
     /// `editKeymap`; exiting reloads the hooks.

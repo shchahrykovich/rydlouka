@@ -43,7 +43,7 @@ public struct ControlDispatcher {
                 .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText,
                 .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayFollow,
                 .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand,
-                .sessionBackground,
+                .sessionOverlayPin, .sessionBackground,
                 .sessionText:
             return await dispatchSessionSurfaceCommand(request)
         case .sessionOverlayJobRun, .sessionOverlayPageServe:
@@ -555,6 +555,11 @@ public struct ControlDispatcher {
             return await dispatchSessionOverlayWrap(request)
         case .sessionOverlayExpand:
             return await dispatchSessionOverlayExpand(request)
+        case .sessionOverlayPin:
+            guard let mode = ControlToggleMode.parse(request.args?.mode) else {
+                return ControlResponse(ok: false, error: "invalid overlay pin mode: \(request.args?.mode ?? "toggle")")
+            }
+            return actions.setSessionOverlayPin(request.target, window: request.args?.window, mode: mode)
         case .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize, .sessionOverlayReload,
              .sessionOverlayNavigate, .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy,
              .sessionOverlayText, .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle:

@@ -597,6 +597,8 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     /// `AppStore.releaseHiddenClickedPage` decides whether a click replaces the page, and `hidden` here also
     /// covers states it leaves alone.
     public let clicked: Bool?
+    /// pinned is true for a page the pin moved into a split pane, omitted otherwise.
+    public let pinned: Bool?
 
     public init(pane: String?, file: String? = nil, cwd: String? = nil, url: String? = nil, image: String? = nil,
                 markdown: String? = nil, document: String? = nil, pdf: String? = nil, text: ControlTextOverlayNode? = nil, state: String,
@@ -604,9 +606,10 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
                 canGoForward: Bool? = nil, navigation: Bool? = nil, javascript: Bool = false, acceptFiles: Bool = false,
                 chromeless: Bool = false,
                 zoom: Double? = nil, id: String? = nil, persistent: Bool = false, browse: Bool = false,
-                hidden: Bool? = nil, remote: Bool? = nil, replica: Bool? = nil, clicked: Bool? = nil) {
+                hidden: Bool? = nil, remote: Bool? = nil, replica: Bool? = nil, clicked: Bool? = nil, pinned: Bool? = nil) {
         self.id = id
         self.clicked = clicked
+        self.pinned = pinned
         self.hidden = hidden
         self.remote = remote
         self.replica = replica
@@ -636,7 +639,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case pane, file, cwd, url, image, markdown, document, pdf, text, state, error, page, title, canGoBack, canGoForward, navigation, javascript
-        case acceptFiles, chromeless, persistent, browse, zoom, id, hidden, remote, replica, clicked
+        case acceptFiles, chromeless, persistent, browse, zoom, id, hidden, remote, replica, clicked, pinned
     }
 
     public init(from decoder: Decoder) throws {
@@ -668,6 +671,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
         remote = try c.decodeIfPresent(Bool.self, forKey: .remote)
         replica = try c.decodeIfPresent(Bool.self, forKey: .replica)
         clicked = try c.decodeIfPresent(Bool.self, forKey: .clicked)
+        pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned)
     }
 }
 

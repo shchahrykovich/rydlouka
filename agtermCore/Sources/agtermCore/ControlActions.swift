@@ -248,6 +248,9 @@ public protocol ControlActions {
     /// `result.text` names the state left.
     func setSessionOverlayExpand(_ target: String?, window: String?, pane: OverlayPane?,
                                  mode: ControlToggleMode) async -> ControlResponse
+    /// setSessionOverlayPin moves the session's page into a split pane or back over the session; `result.text` names the
+    /// state left, pinned or unpinned.
+    func setSessionOverlayPin(_ target: String?, window: String?, mode: ControlToggleMode) -> ControlResponse
     /// Answers the page in the addressed slot with `value` and closes it; `session.overlay.result --page` reads it.
     func submitSessionOverlay(_ target: String?, window: String?, pane: OverlayPane?, value: String) -> ControlResponse
     /// The selector outcome of page `pageID`, readable after the page and its session are gone.

@@ -299,6 +299,8 @@ public struct HtmlOverlay: Equatable, Sendable {
     /// floatingSize is the size a full session-wide page floated at before, which its strip's size button gives
     /// back; nil while it floats and for a page that opened full.
     public internal(set) var floatingSize: OverlayFloatingSize?
+    /// pin is how the strip's pin button moved this page into a split pane, which unpin undoes; nil for any other page.
+    public internal(set) var pin: PagePin?
     /// imagePixels is an image page's probed size, which it needs to be handed to another Mac.
     public let imagePixels: ImagePixels?
     public var loadState: HtmlLoadState = .loading

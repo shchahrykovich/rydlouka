@@ -93,6 +93,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.wrap"))
     }
 
+    func setSessionOverlayPin(_: String?, window _: String?, mode _: ControlToggleMode) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.pin"))
+    }
+
     func setSessionOverlayExpand(_: String?, window _: String?, pane _: OverlayPane?,
                                  mode _: ControlToggleMode) async -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.expand"))
