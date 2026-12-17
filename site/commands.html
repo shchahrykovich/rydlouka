@@ -2351,6 +2351,20 @@
             </p>
           </div>
           <div class="cmd">
+            <div class="sig">agtermctl session overlay pin [on|off|toggle] [--target T] [--window W]</div>
+            <div class="wire">session.overlay.pin</div>
+            <p>
+              Move the session's page into the split pane that is not focused, making or showing the split, put a pinned
+              page back over the session at its old size, or toggle between the two (the default), as the strip's pin
+              button does. Putting it back, or closing it, leaves the split as the pin found it. It acts on the
+              session-wide page, else on a pinned pane page, and is refused <code>no page</code> with neither and
+              <code>page cannot move: …</code> for a hidden page, a page another Mac or host opened or shows, or a taken
+              pane. agterm-server refuses it. <strong>Returns</strong> <code>result.text</code>, <code>pinned</code> or
+              <code>unpinned</code>; read back <code>htmlOverlays[].pinned</code>, true for a pinned page and omitted
+              otherwise.
+            </p>
+          </div>
+          <div class="cmd">
             <div class="sig">
               agtermctl session overlay open --html FILE|--url URL|--markdown FILE --companion [page flags] [--follow] [--target T]
               [--window W]
@@ -4574,7 +4588,7 @@
             <div class="sig">agtermctl recent list</div>
             <div class="wire">recent.list</div>
             <p>
-              List the recently closed sessions and workspaces that File ▸ Open Recent shows, newest first.
+              List the recently closed sessions, workspaces and pages that File ▸ Open Recent shows, newest first.
               <strong>Returns</strong>
               <code>result.recent</code>, one entry each: <code>id</code>, <code>kind</code> (<code>session</code> or
               <code>workspace</code>), <code>title</code>, <code>subtitle</code>, <code>closedAt</code> in Unix seconds,
@@ -4593,6 +4607,12 @@
             <p class="note">
               A parent entry's <code>sessionIDs</code> lists the parent then its companions, and its human row ends with
               <code>+N companion(s)</code>.
+            </p>
+            <p class="note">
+              A closed page is a <code>page</code> entry: <code>title</code> names the file or site and
+              <code>subtitle</code> its folder or address, with <code>host</code> for a page another Mac or host opened.
+              This Mac keeps the last 20 pages apart from the sessions, so the list can hold up to 20 of each. A list
+              of a server window or a window of another Mac has no pages.
             </p>
           </div>
 
@@ -4629,13 +4649,18 @@
               unreachable host keeps the entry for another try. <code>--window</code> naming a server window reopens
               that server's entry there.
             </p>
+            <p class="note">
+              A <code>page</code> entry opens over the active session of the window, closing a page already shown there.
+              A page another Mac or host opened is asked of that host for the session it covered; a refusal before the
+              request is sent keeps the entry. With no id the newest entry wins, page or session.
+            </p>
           </div>
 
           <div class="cmd">
             <div class="sig">agtermctl recent clear</div>
             <div class="wire">recent.clear</div>
             <p>
-              Empty the recently closed list. It answers ok only when the list is empty afterwards, so a failed write is
+              Empty the recently closed list, closed pages included. It answers ok only when the list is empty afterwards, so a failed write is
               an error. A target is refused. <code>--window</code> naming a server window empties that server's list,
               and one naming a window of another Mac empties that window's entries there; any other window empties this
               Mac's.

@@ -2,7 +2,7 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces; split panes; run/hide/show overlays;
+  manage/move sessions, companions, workspaces; split panes; run/hide/show/pin overlays;
   read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
   name dev servers and host HTML folders at NAME.localhost; write in a chat channel, task a folder's agent; keep pages/programs in a workspace;
   run a command or agent on a schedule;
@@ -103,7 +103,9 @@ have: a **split** pane (a second shell side by side), a **scratch** terminal (a 
 shell, toggled like the split), and an ephemeral **overlay** (runs one program on top, then vanishes).
 An overlay covers the whole session, or with `--pane left|right` exactly one split pane, leaving
 the sibling pane visible and usable. `--html FILE` puts a local HTML page there instead of a
-program, which is how to show the user an artifact you generated. The same session-wide slot also holds a **HUD**
+program, which is how to show the user an artifact you generated. `session overlay pin` moves the session's page
+into the split pane that is not focused, so the user reads it and types to the session at once; a closed page is a
+`page` entry in `recent list` and `recent open` shows it again. The same session-wide slot also holds a **HUD**
 (`session hud`), a small passive panel carrying a message instead of a program. A HUD can use the
 whole session or one pane as its placement bounds. The session keeps focus and stays typable
 under it.

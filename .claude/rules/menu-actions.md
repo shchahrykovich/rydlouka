@@ -363,8 +363,10 @@ paths:
   below 1000 lines. They use
   `SessionPopoverRow`: trailing status glyph, hover selection color, full-row hit target, terminal
   background, and chrome text.
-- Clock lists up to `maxCandidates` recent visible sessions excluding active and enables only with at
-  least two sessions. Selection records activity, selects, and focuses.
+- Clock lists up to `maxCandidates` recent visible sessions excluding active, then closed pages under a line in
+  `ClosedPagesPopoverList`, two rows tall and scrolling. It enables with another session or a closed page.
+  A session selection records activity, selects, and focuses; a page reopens through `AppActions.openClosedPage`,
+  which Reopen Last Closed Item and File ▸ Open Recent ▸ Pages share.
 - Bell lists all non-idle sessions across open windows, current included. Selection uses the same
   pane-aware reveal as the palette; see [[notifications]] for the cross-window raise.
 - Popover opens are keep-in-sync exempt. Synthesized XCUITest clicks inside `NSPopover` do not fire the

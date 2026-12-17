@@ -1504,6 +1504,13 @@ error keeps those names for compatibility.
   page, and `remote page: expand it on the Mac that shows it` from a presenting agterm without `page.expand`. Wire
   `mode`. Read back `htmlOverlays[].text.expand`, true while expanded and omitted otherwise. The page's Expand button
   and `e` toggle the same state.
+- `session overlay pin [on|off|toggle] [--target] [--window W]`
+  - move the session's page into the split pane that is not focused, making or showing the split, put a pinned page
+  back over the session at its old size, or toggle (the default); returns `result.text` `pinned` or `unpinned`.
+  Unpinning or closing the pinned page leaves the split as the pin found it. Acts on the session-wide page, else on
+  a pinned pane page. Refused `no page`, and `page cannot move: …` for a hidden page, a page another Mac or host
+  opened or shows, or a taken pane; agterm-server refuses the command. Wire `mode`. Read back
+  `htmlOverlays[].pinned`, true for a pinned page and omitted otherwise. The strip's pin button does the same.
 - `session overlay open --html FILE|--url URL|--markdown FILE --companion [page flags] [--follow] [--target] [--window W]`
   - open the page as a page companion of the target instead of in its overlay slot: a companion session
   (see `session new --parent`) that shows the page and never starts a shell. Its row sits under the parent,
@@ -3207,16 +3214,18 @@ here is app-global and touches only the captured commands, not those overrides.
 
 ## recent
 
-The File ▸ Open Recent list: sessions and workspaces closed recently, newest first, capped at 20 with
-the oldest dropped silently.
+The File ▸ Open Recent list: sessions, workspaces and pages closed recently, newest first, capped at 20 with
+the oldest dropped silently; pages are kept apart, 20 of them beside the sessions.
 
-`agtermctl recent list` — returns `result.recent[]`: `id`, `kind` (`session` | `workspace`), `title`,
+`agtermctl recent list` — returns `result.recent[]`: `id`, `kind` (`session` | `workspace` | `page`), `title`,
 `subtitle`, `closedAt` (Unix seconds), `workspaceID` (the parent workspace of a session entry, the
 workspace itself otherwise) and `sessionIDs`, the sessions a reopen brings back. Human output prints one
 row per entry with the full id. This is the read-back for `open` and `clear`. A parent entry's
 `sessionIDs` lists the parent then its companions, and its human row ends with `+N companion(s)`.
 A row attached from another host and closed here is a `remote` entry: `host` names that host and `sessionIDs`
 holds its session id there. A list with no remote entries carries no `host` field.
+A closed page is a `page` entry: `title` names the file or site, `subtitle` its folder or address, and `host` the
+Mac or host that opened it, if not this one. A server window's list, or one of another Mac, has no pages.
 
 `agtermctl recent open [ID] [--window W]` — reopen the entry with that id or unique prefix, or the newest
 with no id. The session returns under its original id. It goes to `--window` or the frontmost window,
@@ -3232,8 +3241,10 @@ Closed it errors `parent session is not open or in Recent Closed`.
 A `remote` entry attaches its session again while its host still lists it, placed back where the row was;
 otherwise the host reopens its own entry for that session first. It errors `the session on HOST is gone and HOST
 keeps no record of it` when neither works, and an unreachable host keeps the entry for another try.
+A `page` entry opens over the window's active session, closing a page shown there; a page another Mac or host
+opened is asked of that host for the session it covered. With no id the newest entry wins, page or session.
 
-`agtermctl recent clear` — empty the list; ok only when the list is empty afterwards.
+`agtermctl recent clear` — empty the list, closed pages included; ok only when the list is empty afterwards.
 
 `list` and `clear` refuse a target. With `--window` naming a server window, `list`, `open` and `clear` run on
 that server against the list it keeps; naming a window of another Mac, they act on that window's entries only,

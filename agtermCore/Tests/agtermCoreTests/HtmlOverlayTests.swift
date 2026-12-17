@@ -55,6 +55,26 @@ struct HtmlOverlayTests {
         session.splitSurface = SpySurface(paneToken: "right")
     }
 
+    @Test(arguments: [false, true])
+    func closingAPinnedPageLeavesTheSplitAsThePinFoundIt(splitBefore: Bool) throws {
+        if splitBefore { split() }
+        let released = recordReleases()
+        var closed: [ClosedPage] = []
+        store.onPageClosed = { closed.append($0) }
+        let picture = page()
+        #expect(store.openHtmlOverlay(session.id, pane: nil, overlay: picture, sizePercent: 95) == nil)
+
+        #expect(store.togglePageSplit(picture.id))
+        let pane = try #require(store.htmlOverlaySlot(picture.id)?.pane)
+        #expect(session.isSplit && !session.overlayActive && released().isEmpty)
+
+        #expect(store.closePaneOverlay(session.id, pane: pane))
+        #expect(store.session(withID: session.id) != nil)
+        #expect(session.isSplit == splitBefore)
+        #expect(released() == [picture.id])
+        #expect(closed.map(\.path) == ["/tmp/a/report.html"])
+    }
+
     private func recordReleases() -> () -> [UUID] {
         var released: [UUID] = []
         HtmlOverlayReleases.shared.onRelease = { released.append($0) }

@@ -91,7 +91,8 @@ extension AppStore {
     func undoPinSplit(_ pin: PagePin?, in session: Session, pane: OverlayPane) {
         // after a swap the split role holds the other terminal, which only hiding leaves alone
         switch pin?.split {
-        case .created where pane == .right: closeSplitPane(session.id)
+        // closeSplitPane would treat a split shell not yet started as the last pane and close the whole session
+        case .created where pane == .right: closeSplit(session.id)
         case .created, .shown: setSplitVisibility(session.id, shown: false)
         case .existing, nil: break
         }

@@ -249,7 +249,7 @@ renumbering. Do not reintroduce a count anywhere.
   `.flag`, `.tint`, `.icon`, `.info`, `.progress`, `.seen`, `.restore`, `.restart`, `.background`, `.overlay.open`, `.overlay.close`, `.overlay.resize`,
   `.overlay.reload`, `.overlay.navigate`,
   `.overlay.result`, `.overlay.submit`, `.overlay.copy`, `.overlay.text`, `.overlay.job.run`, `.overlay.page.serve`, `.overlay.hide`,
-  `.overlay.show`, `.overlay.toggle`, `.overlay.follow`, `.overlay.search`, `.overlay.changes`, `.overlay.files`, `.overlay.wrap`, `.overlay.expand`,
+  `.overlay.show`, `.overlay.toggle`, `.overlay.follow`, `.overlay.search`, `.overlay.changes`, `.overlay.files`, `.overlay.wrap`, `.overlay.expand`, `.overlay.pin`,
   `.hud.open`, `.hud.update`,
   `.hud.close`
 - `surface.zoom`, `surface.cursor`, `dashboard`, `pick.open`, `pick.result`, `pick.cancel`,
@@ -925,6 +925,15 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   size a full page goes back to, whichever of the two made it full. It stays visible and disabled where
   `pageSizeToggle` is nil. A replica page is one of those by the owner's approval: its origin sizes it, and no frame
   carries a resize back.
+- The strip's pin button and `session.overlay.pin` share `AppStore.togglePageSplit`, which moves the page between the
+  session slot and the unfocused pane without a release. `HtmlOverlay.pin` records the floating size and what the pin
+  did to the split; unpin and `closePaneOverlay` undo it through `undoPinSplit`, with `closeSplit`, never
+  `closeSplitPane`, which closes the whole session while the new split shell is not yet live. Replica pages and every
+  agterm-server window are refused by the owner's approval; read back `htmlOverlays[].pinned`.
+- Closed pages live in `closed-pages.json` (`ClosedPageStore`), never in `recent-closed.json`: an older build
+  decodes `RecentClosedKind` as a closed set and would load that whole file as empty. `recent.*` merges them as kind
+  `page` on this Mac's list only; a server or other-Mac list stays without them. A page answered with
+  `overlay.submit` is not kept.
 - `--width`/`--height` (`Session.overlayPoints`) override the percent per axis for a floating program or page.
   `OverlayPointSize.panelSize` is the one sizing function: `OverlayPanelStyle` lays out with it and the tree's
   `overlayWidth`/`overlayHeight` read back through it from `hudPaneFrames.detail`, so the two cannot disagree.
