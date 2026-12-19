@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.13.0 - 2026-12-19
+
+### New Features
+
+- **Snooze a session.** Right-click a session and choose **Snooze**, from 1 hour to 1 week. It leaves the sidebar with its companions, goes on running, and comes back in its place when the time is up. Until then it sends no banner, sound or badge. **Navigate ▸ Snoozed** and **Go to Snoozed…** in the action palette list the snoozed sessions, and opening one brings it back. Settings ▸ Notifications ▸ **Snoozed sessions** sets what happens when a snoozed session needs you: stay quiet, show while it is blocked, or come back. `rydloukactl session snooze` and `session unsnooze` do the same
+- **Read what a page shows.** `rydloukactl session overlay page` prints the HTML or the text of a web page shown over a session, as it is now, after its scripts and your login
+- `rydloukactl session select --no-reveal` selects a session and leaves a folded workspace or parent closed
+- the items of `rydloukactl pick` can have hidden text that the search also finds
+
+### Improved
+
+- the mark of a finished session is back after Rydlouka restarts or its window reopens, if its program kept running
+- the iPhone app, when you build it from this version: open, rename, duplicate, snooze and close sessions, and run your custom commands. It has a Settings screen, a filter for flagged sessions and smoother scrolling, and **Keep current size** shows a pane at the size it has on the Mac. Compose is now a panel at the top, and **Send** also presses Return
+
+### Bug Fixes
+
+- in a wide window, the details of a session in **Usage** were cut off, and you could not scroll to the last line
+- the usage limits of a Claude configuration showed 0% when its week was used on another Mac or on claude.ai. They now show the percentage that Claude Code reports
+- companions dropped between sessions could land in another place when the workspace has folders
+- a companion made a top-level session left the folder of its parent. It now stays there, right after the parent
+- `rydloukactl session restart` could fail on a pane that had just opened
+
 ## v1.12.0 - 2026-12-17
 
 ### New Features
