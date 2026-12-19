@@ -26,8 +26,10 @@ struct LimitsCard: View {
         return LimitsCard(logo: .claude, name: configuration.name, folder: configuration.folder, numbers: numbers,
                           todayCaption: week.map { "\(UsageFormat.dollars($0.todayMicros)) of \(UsageFormat.dollars($0.todayLimitMicros)) for today" },
                           weekStart: reset.map { $0.addingTimeInterval(-WeekStatus.length) }, comparison: snapshot?.comparison(now: now),
-                          failure: model.limitFailures[configuration.id], now: now)
+                          note: week == nil && snapshot?.plan?.isUsedElsewhere == true ? usedElsewhere : nil, failure: model.limitFailures[configuration.id], now: now)
     }
+
+    static let usedElsewhere = "Most of this use is not from sessions on this Mac, so today's part is not known."
 
     static func codex(_ codex: CodexUsage, limits: CodexLimits?, numbers: ClaudeLimitNumbers, now: Date) -> LimitsCard {
         LimitsCard(logo: .codex, name: "Codex", folder: Self.tilde(codex.home.path), numbers: numbers,

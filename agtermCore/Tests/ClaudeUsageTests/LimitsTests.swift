@@ -73,11 +73,31 @@ struct LimitsTests {
         #expect(week.usedPart == 0.5)
     }
 
+    @Test func aWeekUsedOutsideThisMacIsNotShownFromTheSessionsHere() throws {
+        func reading(_ percent: Double) -> UsageLimits {
+            UsageLimits(limits: [.init(label: "Current week", usedPercent: percent, resetsAt: date("2026-11-06T00:00:00Z"))], tips: [],
+                        readAt: date("2026-11-02T10:30:00Z"))
+        }
+        let now = date("2026-11-02T10:45:00Z")
+        let known = PlanState(limits: reading(0), weekMicros: 20_000_000)
+        #expect(WeekStatus(.updated(known, with: reading(20), costs: [:]), costs: [:], now: now, calendar: london) == nil)
+        #expect(WeekStatus(.updated(known, with: reading(3), costs: [:]), costs: [:], now: now, calendar: london) == nil)
+        #expect(WeekStatus(.updated(known, with: reading(0), costs: [:]), costs: [:], now: now, calendar: london)?.usedMicros == 0)
+
+        let here = [Int(date("2026-11-02T10:00:00Z").timeIntervalSince1970) / 3600: 2_000_000]
+        let plan = PlanState.updated(known, with: reading(10), costs: here)
+        let later = here.mapValues { $0 * 4 }
+        #expect(WeekStatus(plan, costs: later, now: now, calendar: london)?.usedPart == 0.4, "work after the reading counts at once")
+
+        let cents = here.mapValues { _ in 5000 }
+        #expect(PlanState.updated(nil, with: reading(1), costs: cents).weekMicros == nil, "a few cents do not tell the size of a week")
+    }
+
     @Test func aSmallPercentageKeepsTheKnownWeek() throws {
         let now = date("2026-11-02T10:00:00Z")
         let limits = try #require(UsageLimits.parse("Current week: 2% used · resets Nov 6 at 12am (UTC)", now: now))
         let costs = costs("2026-11-01T10:00:00Z")
-        #expect(PlanState.updated(PlanState(limits: limits, weekMicros: 7), with: limits, costs: costs).weekMicros == 7)
+        #expect(PlanState.updated(PlanState(limits: limits, weekMicros: 20_000_000), with: limits, costs: costs).weekMicros == 20_000_000)
         #expect(PlanState.updated(nil, with: limits, costs: costs).weekMicros == 500_000_000)
     }
 

@@ -6,21 +6,35 @@ import Foundation
 public struct PlanState: Codable, Equatable, Sendable {
     public var limits: UsageLimits
     public var weekMicros: Int?
+    /// What the sessions on this Mac had cost since the week's start when the limits were read; nil when it was not kept.
+    var readMicros: Int?
 
     /// A small percentage is rounded too much to tell the size of the week.
     private static let exactPercent = 5.0
+    /// No plan's week is worth less: a smaller result means that most of the use was not on this Mac.
+    static let smallestWeek = 5_000_000
 
     init(limits: UsageLimits, weekMicros: Int? = nil) {
         self.limits = limits
         self.weekMicros = weekMicros
     }
 
+    /// The limit was also used on another Mac or on claude.ai, so the sessions here do not tell how much of it is left.
+    public var isUsedElsewhere: Bool {
+        guard let percent = limits.week?.usedPercent, let readMicros else { return false }
+        guard readMicros > 0, let size = weekMicros, size >= Self.smallestWeek else { return percent >= 1 }
+        return abs(Double(readMicros) / Double(size) * 100 - percent) > 2
+    }
+
     static func updated(_ old: PlanState?, with limits: UsageLimits, costs: [Int: Int]) -> PlanState {
-        var state = PlanState(limits: limits, weekMicros: old?.weekMicros)
-        guard let week = limits.week, let reset = week.resetsAt, week.usedPercent >= (old?.weekMicros == nil ? 1 : exactPercent) else { return state }
-        let start = WeekStatus.start(reset: reset, now: limits.readAt)
-        let used = WeekStatus.cost(costs, start, limits.readAt)
-        if used > 0 { state.weekMicros = Int((Double(used) / (week.usedPercent / 100)).rounded()) }
+        let known = old?.weekMicros.flatMap { $0 >= smallestWeek ? $0 : nil }
+        var state = PlanState(limits: limits, weekMicros: known)
+        guard let week = limits.week, let reset = week.resetsAt else { return state }
+        let used = WeekStatus.cost(costs, WeekStatus.start(reset: reset, now: limits.readAt), limits.readAt)
+        state.readMicros = used
+        guard week.usedPercent >= (known == nil ? 1 : exactPercent) else { return state }
+        let size = Int((Double(used) / (week.usedPercent / 100)).rounded())
+        if size >= smallestWeek { state.weekMicros = size }
         return state
     }
 }
@@ -57,10 +71,11 @@ public struct WeekStatus: Codable, Equatable, Sendable {
         }
     }
 
-    /// nil until the limits were read and they told the size of the week.
+    /// nil until the limits were read and they told the size of the week, and while the limit is used elsewhere too.
     public init?(_ state: PlanState, costs: [Int: Int], now: Date, calendar: Calendar = .current) {
-        guard let reset = state.limits.week?.resetsAt, let size = state.weekMicros, size > 0 else { return nil }
+        guard let reset = state.limits.week?.resetsAt, let size = state.weekMicros, size >= PlanState.smallestWeek else { return nil }
         let start = Self.start(reset: reset, now: now)
+        if state.isUsedElsewhere, state.limits.readAt >= start { return nil }
         let end = start.addingTimeInterval(Self.length)
         var days: [Day] = []
         var day = start

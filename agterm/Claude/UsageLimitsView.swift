@@ -54,6 +54,7 @@ struct UsageLimitsView: View {
             let part = limit.usedPercent / 100
             bar("This week", part: part, color: UsageColor.week(LimitTone(used: part, resetsAt: limit.resetsAt, now: now)),
                 note: limit.resetsAt.map { "Resets \(UsageTime.reset($0))" } ?? "")
+            if model.snapshots[configuration.id]?.plan?.isUsedElsewhere == true { Text(LimitsCard.usedElsewhere).usageSecondary() }
         } else if failure == nil {
             Text(model.present.contains(configuration.id) ? "The limits were not read yet." : "There is no folder \(configuration.folder).").usageSecondary()
         }
