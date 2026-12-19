@@ -126,7 +126,7 @@ struct UsageSummaryView: View {
     @State private var openCause: String?
     @State private var showsAllTips = false
     @State private var showsAllCauses = false
-    @State private var showsDetails = false
+    @State var showsDetails = false
 
     private static let shownTips = 3
     private static let shownCauses = 6
@@ -229,7 +229,8 @@ struct UsageSummaryView: View {
     private var facts: some View {
         let subagents = detail.lanes.dropFirst()
         let calls = detail.lanes.reduce(0) { $0 + $1.usage.requests }
-        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 10) {
+        // not a Grid: beside a second column it takes the height of unwrapped lines, and the last ones are cut off
+        return VStack(alignment: .leading, spacing: 10) {
             line("Tokens", "\(UsageFormat.tokens(session.usage.total)), \(UsageLimitsView.percent(session.usage.cachedPart)) of the input came from the cache")
             line("Model calls", subagents.isEmpty ? "\(calls)" : "\(calls): \(detail.lanes[0].usage.requests) main, \(calls - detail.lanes[0].usage.requests) in \(subagents.count) "
                 + (subagents.count == 1 ? "subagent" : "subagents"))
@@ -255,7 +256,7 @@ struct UsageSummaryView: View {
     }
 
     private func line(_ name: String, _ value: String) -> some View {
-        GridRow {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(name).usageSecondary().frame(width: 114, alignment: .leading)
             Text(value).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
         }

@@ -79,6 +79,31 @@ final class ClaudeUsageViewTests: XCTestCase {
         XCTAssertTrue(UsageColumns(width: 900, hasConfiguration: true).shown.contains(.configuration))
     }
 
+    func testTheDetailsOfASessionEndInsideThePageInTwoColumns() throws {
+        let now = Date(timeIntervalSince1970: 1_800_014_400)
+        let lane = SessionDetail.Lane(id: SessionDetail.Lane.main, name: "Main", startedAt: now.addingTimeInterval(-86400), endedAt: now)
+        let tip = SessionDetail.Tip(kind: .manyCalls, title: "Bash calls", detail: "950 Bash calls", costMicros: 5, savingMicros: nil)
+        let detail = SessionDetail(id: "a", lanes: [lane], turns: [], costMicros: 5, causes: [], tips: [tip])
+        let opened = session(UUID().uuidString, directory: "/work/book-writing-agent/.claude/worktrees/wild-popping-kahan", branch: "author/romy-esterhall")
+        let page = UsageSummaryView(session: opened, detail: detail, week: nil, showsDetails: true)
+            .defaultScrollAnchor(.bottom).foregroundStyle(.black).background(.white).environment(\.colorScheme, .light)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = NSHostingView(rootView: page)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: image)
+
+        let scale = image.pixelsHigh / 200
+        func hasText(_ rows: Range<Int>) -> Bool {
+            rows.contains { y in (32 * scale ..< 500 * scale).contains { (image.colorAt(x: $0, y: y * scale)?.brightnessComponent ?? 1) < 0.5 } }
+        }
+        XCTAssertTrue(hasText(140 ..< 176))
+        XCTAssertFalse(hasText(176 ..< 200), "the last line runs over the bottom margin")
+    }
+
     func testTheLastUseNamesItsDayWhenItIsNotToday() throws {
         let calendar = Calendar.current
         let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12)))
