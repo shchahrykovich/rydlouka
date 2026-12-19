@@ -175,23 +175,22 @@ extension AppActions {
         store.noteUserActivity()
     }
 
-    /// promoteCompanions makes companions `ids` top-level sessions of a workspace for a sidebar drop, in order, before its
-    /// `slot`th top-level session, nil appending. Remote moves run sequentially and stop at the first failure without
-    /// rolling back earlier moves.
-    func promoteCompanions(_ ids: [UUID], inWorkspace workspaceID: UUID, slot: Int?, in store: AppStore) {
+    /// promoteCompanions makes companions `ids` top-level sessions at `promotion` for a sidebar drop, in order.
+    /// Remote moves run sequentially and stop at the first failure without rolling back earlier moves.
+    func promoteCompanions(_ ids: [UUID], to promotion: CompanionPromotion, in store: AppStore) {
         guard ids.count > 1 else {
-            if let id = ids.first { promoteCompanion(id, to: .workspace(workspaceID, slot: slot), in: store) }
+            if let id = ids.first { promoteCompanion(id, to: promotion, in: store) }
             return
         }
         let action = "Make Top-Level Session"
         if store.remoteActions != nil {
             // the server places by the original slot; repeated inserts after the same anchor reverse the send order
-            let placement = store.promotionPlacement(of: ids[0], .workspace(workspaceID, slot: slot))
+            let placement = store.promotionPlacement(of: ids[0], promotion)
             var ordered = ids
             if case .after = placement { ordered.reverse() }
             return performRemoteInOrder(ordered.map { .promoteCompanion($0, to: placement) }, in: store)
         }
-        let anchored = store.promotionAnchor(inWorkspace: workspaceID, slot: slot)
+        let anchored = if case .workspace(let id, let slot) = promotion { store.promotionAnchor(inWorkspace: id, slot: slot) } else { promotion }
         // a companion whose parent is not from its origin is promoted here, so each row keeps its step, local or forwarded
         let steps = ids.map { id in
             (forward: attachedForwarding(companionPromoteRequest(id, store.promotionPlacement(of: id, anchored)), row: id, in: store,
@@ -209,7 +208,7 @@ extension AppActions {
             }
             return
         }
-        switch store.promoteCompanions(ids, inWorkspace: workspaceID, slot: slot) {
+        switch store.promoteCompanions(ids, to: anchored) {
         case .failure(let refusal):
             showActionRefusal(refusal.message, action: action, over: ids[0], in: store)
         case .success:

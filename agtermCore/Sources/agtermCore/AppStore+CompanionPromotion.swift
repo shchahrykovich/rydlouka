@@ -6,7 +6,7 @@ public enum CompanionPromotion: Equatable, Sendable {
     case afterOwnGroup
     /// workspace lands before the `slot`th top-level session of the workspace, nil or past the end appending.
     case workspace(UUID, slot: Int?)
-    /// beside lands before or after the whole group of session `anchor`, its former parent's included.
+    /// beside lands before or after the whole group of session `anchor`, its former parent's included, in the same folder.
     case beside(UUID, after: Bool)
 }
 
@@ -44,7 +44,7 @@ extension AppStore {
             guard let row = session(withID: id) else { return .failure(.noSuchSession) }
             let held = snoozeHeldIDs()
             row.parentID = nil
-            row.folderID = nil
+            row.folderID = folder(beside: placement)
             relocate([id], toWorkspace: target.workspace, before: target.anchor, parentChanged: true)
             settleSnoozeShowing(since: held)
             holdSnoozeHiddenSelection()
@@ -53,11 +53,11 @@ extension AppStore {
         }
     }
 
-    /// promotionAnchor is where a batch promotes each companion so they land in order: before the top-level session now at
+    /// promotionAnchor is where a batch promotes each companion so they land in order: before the session of no folder now at
     /// `slot` of the workspace, since a raw slot would put each one ahead of the one promoted before it; nil or past the
     /// end appends.
     public func promotionAnchor(inWorkspace workspaceID: UUID, slot: Int?) -> CompanionPromotion {
-        let roots = workspaces.first { $0.id == workspaceID }?.sessions.filter { $0.parentID == nil }.map(\.id) ?? []
+        let roots = workspaces.first { $0.id == workspaceID }?.looseSessions.map(\.id) ?? []
         guard let slot, roots.indices.contains(max(0, slot)) else { return .workspace(workspaceID, slot: nil) }
         return .beside(roots[max(0, slot)], after: false)
     }
@@ -66,7 +66,12 @@ extension AppStore {
     /// in `ids` order, nil appending. It moves nothing unless `canPromoteCompanion` accepts every one.
     @discardableResult
     public func promoteCompanions(_ ids: [UUID], inWorkspace workspaceID: UUID, slot: Int?) -> Result<Void, CompanionPromotionRefusal> {
-        let placement = promotionAnchor(inWorkspace: workspaceID, slot: slot)
+        promoteCompanions(ids, to: promotionAnchor(inWorkspace: workspaceID, slot: slot))
+    }
+
+    /// promoteCompanions at one `placement` keeps the order of `ids` for an append or a before-anchor only.
+    @discardableResult
+    public func promoteCompanions(_ ids: [UUID], to placement: CompanionPromotion) -> Result<Void, CompanionPromotionRefusal> {
         for id in ids { if case .failure(let refusal) = canPromoteCompanion(id, to: placement) { return .failure(refusal) } }
         for id in ids { if case .failure(let refusal) = promoteCompanion(id, to: placement) { return .failure(refusal) } }
         return .success(())
@@ -89,6 +94,11 @@ extension AppStore {
             guard let location = location(ofSession: root) else { return .failure(.noSuchSession) }
             return .success((location.workspaceIndex, after ? topLevel(after: root, in: location.workspaceIndex) : root))
         }
+    }
+
+    private func folder(beside placement: CompanionPromotion) -> UUID? {
+        guard case .beside(let anchor, _) = placement else { return nil }
+        return folder(ofSession: anchor)?.id
     }
 
     /// promotionPlacement is `placement` as the anchor an owner elsewhere places companion `id` by, nil for

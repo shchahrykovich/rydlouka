@@ -366,6 +366,30 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertEqual(try node(docs.id).children.map(\.id), [first.id, other.id, loose.id])
     }
 
+    func testCompanionsDroppedBetweenSessionsLandThereInAWorkspaceWithFolders() throws {
+        _ = try session(in: docs)
+        let parent = try session(), last = try session()
+        let pair = try (0..<2).map { _ in try store.addCompanion(to: parent.id).get().id }
+        buildSidebar()
+        XCTAssertTrue(try drop(pair, onto: work, childIndex: 3))
+        coordinator.rebuildAndReload()
+        XCTAssertEqual(try node(work).children.map(\.id), [app.id, docs.id, parent.id] + pair + [last.id])
+    }
+
+    func testCompanionsDroppedInAProjectThatStandsForItsFolderLandWhereDropped() throws {
+        for count in [1, 2] {
+            let (site, folder) = try project("site\(count)")
+            let rows = try (0..<2).map { _ in
+                try XCTUnwrap(store.addSession(toWorkspace: site, cwd: "/tmp", select: false, folderID: folder.id)).id
+            }
+            let dragged = try (0..<count).map { _ in try store.addCompanion(to: rows[0]).get().id }
+            buildSidebar()
+            XCTAssertTrue(try drop(dragged, onto: site, childIndex: 1))
+            coordinator.rebuildAndReload()
+            XCTAssertEqual(try node(site).children.map(\.id), [rows[0]] + dragged + [rows[1]], "\(count) dragged")
+        }
+    }
+
     func testSeveralSessionsMoveIntoAFolderTogether() throws {
         let inside = try session(in: docs), last = try session(in: docs), first = try session(), second = try session()
         buildSidebar()

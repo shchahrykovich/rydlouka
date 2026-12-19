@@ -165,7 +165,7 @@ extension WorkspaceSidebar.Coordinator {
             return true
         }
         if let promotion = resolveCompanionPromotion(from: info, item: item, childIndex: index) {
-            actions.promoteCompanions(promotion.companions, inWorkspace: promotion.workspace, slot: promotion.slot, in: store)
+            actions.promoteCompanions(promotion.companions, to: promotion.placement, in: store)
             dropSucceeded = true
             return true
         }
@@ -427,7 +427,7 @@ extension WorkspaceSidebar.Coordinator {
     private struct CompanionPromotionDrop {
         let companions: [UUID]
         let workspace: UUID
-        let slot: Int?
+        let placement: CompanionPromotion
     }
 
     // a workspace row's children in the ordinary tree are its places and then its other rendered top-level sessions, and the
@@ -436,14 +436,19 @@ extension WorkspaceSidebar.Coordinator {
         let ids = draggedSessionIDs(from: info)
         guard nestsCompanions, !ids.isEmpty, ids.allSatisfy({ store.session(withID: $0)?.parentID != nil }),
               let (rowID, rowKind) = dropRow(item: item, childIndex: index), rowKind == .workspace else { return nil }
-        let roots = store.workspaces.first { $0.id == rowID }?.looseSessions ?? []
+        let workspace = store.workspaces.first { $0.id == rowID }
+        // a row that stands for its folder lists the sessions in and out of the folder together
+        let merged = workspace.flatMap(mergedFolder(of:)) != nil
+        let roots = (merged ? workspace?.sessions.filter { $0.parentID == nil } : workspace?.looseSessions) ?? []
         let slot = index == SidebarDrop.onItemIndex ? nil
             : SidebarDrop.fullSlot(visiblePositions: visiblePositions(roots), slot: max(0, index - placeRows(inWorkspace: rowID)))
+        let anchor = merged ? slot.flatMap { roots.indices.contains($0) ? roots[$0].id : nil } : nil
+        let placement = anchor.map { CompanionPromotion.beside($0, after: false) } ?? .workspace(rowID, slot: merged ? nil : slot)
         guard ids.allSatisfy({
-            if case .success = store.canPromoteCompanion($0, to: .workspace(rowID, slot: slot)) { return true }
+            if case .success = store.canPromoteCompanion($0, to: placement) { return true }
             return false
         }) else { return nil }
-        return CompanionPromotionDrop(companions: ids, workspace: rowID, slot: slot)
+        return CompanionPromotionDrop(companions: ids, workspace: rowID, placement: placement)
     }
 
     private func outlineSlot(forFlatIndex flat: Int, in workspaceID: UUID, moving ids: [UUID]) -> (SidebarNode?, Int) {
