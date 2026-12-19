@@ -209,7 +209,7 @@ struct agtermApp: App {
         _accessibilityObserver = State(initialValue: SystemAccessibilityObserver())
         // re-attempts surface creation on display wake: libghostty refuses to create one while the display
         // sleeps, which leaves a scheduled job's session realized-never and its --command unrun (#416).
-        _wakeObserver = State(initialValue: SystemWakeObserver())
+        _wakeObserver = State(initialValue: SystemWakeObserver { [weak library] in library?.sweepSnoozes() })
         _linkObserver = State(initialValue: RemoteLinkObserver { [weak controlServer] in
             controlServer?.retryRemoteLinksNow()
             settingsModel.remotes.recheck()
@@ -329,7 +329,8 @@ struct agtermApp: App {
                             Self.replacePane(old, launch: launch, lead: lead, cover: false, spawnFirst: true, services: paneServices)
                         }
                         PaneLead.roleChanged = { [library] view in
-                            (view.session ?? view.scratchOwner).flatMap { library.store(forSession: $0.id) }?.leadRoleChanged()
+                            let store = (view.session ?? view.scratchOwner).flatMap { library.store(forSession: $0.id) }
+                            store?.leadRoleChanged(pane: UUID(uuidString: view.paneToken))
                         }
                         PaneLead.reconnect = { old, cover, reclaim in
                             Self.reattachPane(old, claim: false, cover: cover, reclaim: reclaim, services: paneServices)
@@ -544,8 +545,7 @@ struct agtermApp: App {
         }
         let view = GhosttySurfaceView(workingDirectory: session.localWorkingDirectory(reported: session.initialCwd,
                                                                                    homeDirectory: NSHomeDirectory()),
-                                      fontSize: session.fontSize.map(Float.init),
-                                      env: Self.surfaceEnv(disposition: disposition, fallback: env), backedByZmx: disposition.backedByZmx)
+                                      fontSize: session.fontSize.map(Float.init), env: Self.surfaceEnv(disposition: disposition, fallback: env), backedByZmx: disposition.backedByZmx)
         view.returnsToFolder = session.startsInFolder(attaches: disposition.backedByZmx)
         let provider = LaunchSeedProvider.pane(session: session, pane: .left, disposition: disposition,
                                                policy: Self.launchSeedPolicy(ghostty, context: services.launchContext))

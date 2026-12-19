@@ -78,11 +78,11 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
-    // a folded folder shows what it hides, as a folded parent does
+    // a folded folder shows what it hides, as a folded parent does, less what a snooze holds
     private func hiddenSessions(inFolder id: UUID) -> [Session] {
         guard !expandedParentIDs.contains(id), let workspace = store.folder(withID: id)?.workspace else { return [] }
         let top = workspace.sessions(inFolder: id)
-        return top + top.flatMap { store.companions(of: $0.id) }
+        return (top + top.flatMap { store.companions(of: $0.id) }).filter { !store.snoozeHoldsDelivery($0) }
     }
 
     func foldedAttention(forFolder id: UUID) -> [CompanionStatus] {

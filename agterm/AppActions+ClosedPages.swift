@@ -14,7 +14,7 @@ extension AppActions {
         guard uiActionsEnabled, let pageReopener else { return }
         if let page = library.closedPages.first(where: { $0.id == id }), page.host != nil, let row = page.session,
            let owner = library.store(forSession: row), let window = library.windowID(for: owner) {
-            owner.selectSession(row)
+            owner.openSession(row)
             revealRestoredWindow(window)
         }
         guard let store = library.activeStore else { return }

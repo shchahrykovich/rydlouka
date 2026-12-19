@@ -112,7 +112,7 @@ extension WindowContentView {
     private func selectRecent(_ id: UUID) {
         guard !pick.modalPending else { return }
         store.noteUserActivity()
-        store.selectSession(id)
+        store.openSession(id)
         actions.focusActiveSession()
         recentSessionsShown = false
     }
@@ -230,13 +230,16 @@ struct SessionPopoverRow: View {
     let hoverColor: Color
     let accessibilityID: String
     var isEnabled = true
+    /// accessory is the row's trailing view, told whether the pointer is over the row.
+    var accessory: ((_ hovering: Bool) -> AnyView)?
     let onSelect: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: onSelect) {
             SessionSwitcherRow(title: title, subtitle: subtitle, foreground: foreground,
-                               status: status, statusColorHex: statusColorHex, statusShape: statusShape, remote: remote)
+                               status: status, statusColorHex: statusColorHex, statusShape: statusShape, remote: remote,
+                               accessory: accessory?(hovering && isEnabled))
                 .background(hovering && isEnabled ? hoverColor : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())

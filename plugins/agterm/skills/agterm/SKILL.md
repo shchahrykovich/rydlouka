@@ -2,13 +2,13 @@
 name: agterm
 description: >
   Drive agterm via agtermctl:
-  manage/move sessions, companions, workspaces; split panes; run/hide/show/pin overlays;
-  read exit status; show HTML pages, URLs or dev servers in an overlay/page row;
-  name dev servers/HTML folders at NAME.localhost; write in a chat channel, task a folder's agent; keep pages/programs in a workspace;
-  run a command or agent on a schedule;
+  manage/move/snooze sessions, companions, workspaces; split panes; run/hide/show/pin overlays;
+  read exit status; show HTML pages, URLs/dev servers in overlays/page rows, read page HTML;
+  name dev servers/HTML folders at NAME.localhost; write in chat channels, task folder agents; keep pages/programs in workspaces;
+  run commands/agents on a schedule;
   post a HUD/caption/notification/sidebar activity line/progress bar/HTML panel; message panes; show a picker/question/input dialog; show images/markdown/code/JSONL/PDF; type
-  into or restart a pane by id, set clipboard, paste files/images, search scrollback; manage windows, font size,
-  theme; reload/edit the keymap, hooks, ghostty config; run a custom command/file renderer; read
+  into or restart a pane by id, set clipboard, paste files/images, search scrollback; manage windows/font size/
+  theme; reload/edit keymap/hooks/ghostty config; run a custom command/file renderer; read
   a closed window's screen; wait on events/agent status.
   Covers window/workspace/session addressing, session links, AGTERM_* variables,
   other Macs' sessions/windows, agterm-server hosts, iPhone pairing, cookbook recipes, version/upgrades, troubleshooting,
@@ -18,7 +18,7 @@ when_to_use: >
   split the pane, print a link that jumps to a session, use my own renderer or viewer for clicked files, close the overlay, hide the overlay for a moment, show a message over the session, show a question dialog, agtermctl ask,
   ask the user to type a value or a message, let the user pick one or several items from a list,
   show an image inline, show this markdown file rendered, make markdown pages easier to read (warm or paper page, narrow column, serif, larger text), show this PDF, show this source file or log at a line, show me the diff of a file or the changes as links, tail or follow this log file, search the log or text page in the overlay, wrap long lines in the text or log page, show a JSONL file or expand its records, show this HTML page or artifact, make an HTML page or explainer for this and show
-  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, add a web page or a terminal app to the workspace, always run this program, stop it when it is not used, show a job in my workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, show a panel at the bottom of the sidebar, keep my usage limits in view, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
+  it, make a page that switches sessions or returns a choice, make a page that takes dropped or pasted files, preview the report you generated, show this URL or the running dev server, start npm run dev and give it a name, run the dev server, open my site at a name instead of a port, host this HTML page or report, serve this folder, name a database port, which dev servers are running, list or remove a route, trust the router certificate, write in the chat or channel, tell me in general when it is done, ask the agent of another folder to do something, run this every morning or every 5 minutes, do this tomorrow at 9, check something every week, keep this program running, add or change a cron job or automation, why did the job fail last night, which jobs run next, give the job a token, add this folder to the workspace, add a web page or a terminal app to the workspace, always run this program, stop it when it is not used, show a job in my workspace, keep me logged in to a page shown in an overlay, put a session outside any workspace, make a top-level session, search the scrollback, flag every session in a workspace, snooze or park a session or companion for a while, unsnooze it, tint a session or workspace row a color, set or change the icon of this workspace or session, draw an SVG icon for my workspace, add or remove a button on a folder or workspace row, show status or activity under a session in the sidebar, show a panel at the bottom of the sidebar, keep my usage limits in view, make a companion session, keep a related program next to a session, duplicate this session with its programs as a companion, make this session a companion, move a companion or a session with its companions under another session, open a sub-session under this one, fold a session's companions, show a page as a companion of this session, open a page as its own session row in the sidebar, run my custom command, send a message to the other pane or another agent, read my messages, wait for a message, tell me when the selected session changes, wait until that worker session finishes, watch a build's progress, show a progress bar for my job or hook in the sidebar, bring back the session I just closed, attach a session from another Mac, attach a remote session with all its companions, start a new session on another Mac or server, list the hosts in remotes.conf or which one is this Mac, open a remote window for my Linux server, run sessions on a Linux host with agterm-server, watch events or wait for a session on the agterm-server host, install agterm-server on a Linux host, pair my iPhone with this Mac or server, list or remove paired phones, why my iPhone got or missed an alert, detach or reattach a remote session, copy this to the clipboard, paste a screenshot into Claude Code in a remote session, was agterm upgraded under the running app, check for an agterm update, upgrade agterm without losing sessions, check my keymap.conf for errors before reload, what recipes are there,
   the keymap editor will not open.
 allowed-tools: Bash(agtermctl *)
 ---
@@ -264,7 +264,7 @@ the configured color or shape — the tint and the silhouette report the per-cal
 `statusChangedAt` (when that status was last set, in epoch seconds — the same clock as an event's `ts`;
 omitted before any set, and refreshed by every set including idle and a re-push of the SAME status, so
 `now - statusChangedAt` is how long ago the status was last written; automatic and manual clears count
-too; ephemeral, so it does not survive a restart), `lastSelectedAt` (when the session last became or
+too; retained for a restored completion), `lastSelectedAt` (when the session last became or
 stopped being its window's selected session, on the same clock; persisted, omitted when no selection has
 been recorded, so find sessions nobody has looked at in a while by age, not by absence), `background` (the background
 spec — image/text watermark or solid color — set via `session background`, omitted when none — the read side of set/clear),
@@ -312,7 +312,7 @@ session; an attached row is saved and attached again at relaunch, while a remote
 `presenters` (origin session: `viewers`, the attached streams showing it, `mirrors`, those without the
 presenter role, and `presenter: true` when one holds it), `followsCompanions` (an attached top-level row that
 attaches its origin's new companions under itself) and `remoteOverlays` (origin session: overlay slots a presenting Mac or a phone holds, a page's
-`pageID` and a phone's `device: iphone` included; HTML pages follow the same placement, see reference.md Remote sessions),
+`pageID` and a phone's `device` (`iphone` or `android`) included; HTML pages follow the same placement, see reference.md Remote sessions),
 `hasSplit` (whether a second pane exists at all, shown or hidden; omitted when there is none — read this
 rather than `split`, which is false for a split hidden with ⌘D even though its pane is still alive),
 `splitAxis` (`vertical` for left/right or `horizontal` for top/bottom; omitted without a split),
@@ -438,8 +438,9 @@ omitted when expanded).
 - `session close --window W --target UUID --expect-companions UUIDS` — close a session and its companions only
   if its companion IDs still match the set read from `tree`. Pass full UUIDs, including page
   companions, or `''` for none. A changed set or a companion pending undo leaves the group open.
-  Use the same full local window UUID in `--window` for the tree reads and the close.
-- `session select` · `session rename <name>` ([attached terminal sessions](reference.md#restore)) · `session reveal` (select the focused pane's cwd in Finder).
+  Use the same full window UUID in `--window` for the tree reads and the close; on agterm-server that is
+  the id `window list` reports.
+- `session select [--no-reveal]` · `session rename <name>` ([attached terminal sessions](reference.md#restore)) · `session reveal` (select the focused pane's cwd in Finder).
 - `session go --to next|prev|first|last|next-attention|prev-attention|back|forward|N` — move the selection between sessions; `N` is the 1-based place in sidebar order.
 - `session move <workspace>` (relocate) or `session move --to up|down|top|bottom` (reorder within the
   workspace) or `session move --after SID | --before SID` (place after/before an anchor session; the anchor carries its own
@@ -509,11 +510,16 @@ omitted when expanded).
   0.05..0.95). The grow options are
   aliases for growing the primary or split pane. Prints the applied fraction.
 - `session status <idle|active|completed|blocked> [--blink] [--auto-reset] [--if-idle] [--sound NAME] [--color #rrggbb] [--shape SHAPE] [--pane left|right|scratch] [--pane-id TOKEN]` — set the sidebar agent glyph (`--if-idle` applies it only to an idle row and is otherwise an ok no-op; `--sound default` or a system sound name plays a one-shot sound; `--color` tints the glyph for this call only, reverting on the next status set without it; `--shape` (one of the names `reference.md` lists) picks its silhouette for this call only and reverts the same way, read back as the tree `statusShape` field; `--pane` records which pane set it — `left`=main, `right`=split, `scratch` — so foreground typing in another pane won't clear it, and while the session is `blocked` a status from another pane that is not itself `blocked` leaves the block shown (still ok) so one pane's agent cannot erase the other's request for input, `idle` included since the bundled hooks emit it unprompted, and one pane finishing leaves the row on the other's work, the working panes reading back as the tree `activePanes` list; any user-initiated GUI selection (auto-follow, attention-nav ⌃⌥↑/↓, plain session nav, the command palettes, a Dock-menu session, a sidebar row click) reveals that pane when the status needs attention (`blocked`/`completed`); `active` preserves the existing pane selection; the pane reads back as the tree `statusPane` field; the socket `session go next-attention` only steps the selection, it does not itself reveal the pane; `--pane-id` is the hook-forwarded stable surface token (`$AGTERM_PANE_ID`) that resolves the pane's live slot and overrides a stale `--pane` after a promote + re-split — scripts set `--pane` directly and leave `--pane-id` to the hook).
+  An uncleared completion on a primary or split pane returns silently when its window reopens, agterm relaunches or its agterm-server restarts, but only on a pane whose program kept running, as in Live sessions mode or on an agterm-server.
 - `session wait --until STATUS [--until STATUS ...] [--timeout SECONDS]` — block until the session's agent
   status is one of the values, returning at once when it already is. Exit 0 and print the status on a match,
   2 when the session closes, 124 on timeout, 1 on failure. Use it to wait for a worker started with
   `session new --command`; in a reused session wait for `active` first. Details in reference.md.
 - `session flag [on|off|toggle|clear]` — flag a session for the flagged working-set view (`clear` unflags all; `workspace flag` covers one whole workspace). `session flag move --before|--after <sid>` reorders a flagged session within the flat list's saved order.
+- `session snooze --for 1h|4h|8h|1d|2d|1w [--wake never|while-blocked|on-blocked]` — park a session (and its
+  companions) out of the sidebar until the time is up, holding its banners, badges and phone alerts; `--wake` alone
+  changes the mode of a session's own snooze (on a companion hidden only by its parent, target the parent). `session unsnooze` brings it back now. Use it for a companion you opened for a
+  side job that will matter again later; the user sees it again in Navigate ▸ Snoozed. Details in reference.md.
 - `session context <TEXT|--clear> [--target] [--window W]` — set what the session is ABOUT, shown in the
   title bar: a PR number, an issue, the task in hand. Use it when you
   start work a session's name cannot describe. Exactly one of TEXT or `--clear`; a blank TEXT is an error,
@@ -586,7 +592,8 @@ omitted when expanded).
   `session overlay result [--pane left|right] | --page ID` ·
   `session overlay submit --value TEXT [--pane left|right]` ·
   `session overlay copy [--pane left|right]` ·
-  `session overlay text [--all] [--lines N] [--pane left|right]` — run a program (or show an HTML page, see
+  `session overlay text [--all] [--lines N] [--pane left|right]` ·
+  `session overlay page [--text] [--pane left|right]` — run a program (or show an HTML page, see
   [Displaying an HTML artifact](#displaying-an-html-artifact)) on top of a session; `--block`
   waits for a PROGRAM to exit and exits with its status, or for a PAGE to answer (see
   [Interactive pages](#interactive-pages)).
@@ -713,8 +720,9 @@ control command, the socket `dashboard` command is unchanged.
 
 **pick**: `pick [--prompt TEXT] [--query TEXT] [--select ID] [--allow-custom] [--follow] [--window W] [--no-block]`
 reads choices from stdin and opens the target window's native fuzzy picker. Supply nonblank lines (each line
-is both the id and label) or a JSON array of `{id,label,subtitle?,status?,statusColor?,statusShape?}` items (the
-status fields draw a trailing glyph, as `session status` does); typing matches labels only, and an
+is both the id and label) or a JSON array of `{id,label,subtitle?,search?,status?,statusColor?,statusShape?}` items (the
+status fields draw a trailing glyph, as `session status` does); typing matches labels, plus each item's hidden
+`search` text as plain substrings (content to find a row by, such as a session's recent output), and an
 empty query keeps the supplied order, so without `--select` the caller's first item is the one Return runs. `--query` prefills
 the field and filters on open, which re-ranks and drops that order. `--select ID` opens with that item
 highlighted and scrolled into view (it must name a supplied item; a `--query` that hides it leaves the first
@@ -804,7 +812,7 @@ the batch in one step. Mail is in memory only and is dropped when the pane close
 
 **font** — `font inc|dec|reset [--pane left|right|scratch]` — change a session pane's font size (omitted/`left` = main pane, `right` = the split pane, `scratch` = the scratch terminal). Read the resulting size back from `tree` (`fontSize`/`splitFontSize`/`scratchFontSize` per pane). A pane under an HTML overlay zooms the page instead, read back as `htmlOverlays[].zoom`.
 
-**keymap** — `keymap reload` — re-read `keymap.conf` (prints the parse-diagnostic count). `keymap run NAME [--target T] [--window W]` — start one of the user's custom commands by the name `keymap list` prints, against that session; the reply means it started, not that it succeeded. `keymap list` — show the resolved keymap AND the live menu key equivalents: every built-in with its current binds (the menu chord first, then any `|`-separated alternatives a key monitor delivers), the custom commands, the parse diagnostics, and what the menu bar is actually dispatching. Use it to check a rebind took effect, to find a free chord, or to spot a chord the keymap resolved but the menu is not carrying. `keymap check FILE` — validate a keymap file before it replaces `keymap.conf`, with no app needed: prints each parse diagnostic or `ok`, exits 1 on any or on an unreadable file. It never opens the socket, so live menu conflicts still need `keymap list`.
+**keymap** — `keymap reload` — re-read `keymap.conf` (prints the parse-diagnostic count). `keymap run NAME [--target T] [--window W] [--pane-id ID]` — start one of the user's custom commands by the name `keymap list` prints, against that session (its focused pane, or the one `--pane-id` names); the reply means it started, not that it succeeded. `keymap list` — show the resolved keymap AND the live menu key equivalents: every built-in with its current binds (the menu chord first, then any `|`-separated alternatives a key monitor delivers), the custom commands, the parse diagnostics, and what the menu bar is actually dispatching. Use it to check a rebind took effect, to find a free chord, or to spot a chord the keymap resolved but the menu is not carrying. `keymap check FILE` — validate a keymap file before it replaces `keymap.conf`, with no app needed: prints each parse diagnostic or `ok`, exits 1 on any or on an unreadable file. It never opens the socket, so live menu conflicts still need `keymap list`.
 
 Custom commands opt into a failure panel with `command "Build" [chord] --error-hud ./build.sh`, placed
 with `--error-position POS` and `--error-pane left|right`; see
@@ -1116,6 +1124,10 @@ agtermctl session overlay reload --target "$AGTERM_SESSION_ID"   # after rewriti
   `--navigation` adds back, forward, reload, open in browser, and Show in Finder for a file or Copy Link
   for a URL; use it when the page links to other pages.
   `session overlay navigate finder` reveals the current file; scripts read a URL from `tree`'s `htmlOverlays[].page`.
+- `session overlay page [--text]` prints the document an `--html` or `--url` page shows now: its HTML, or its
+  rendered text; `--json` adds `page` and `title`. It reads after the page's scripts and the user's login, so a
+  `--url --browse --js --persistent` page the user signed in to once can be read by a script. It answers only on
+  the Mac rendering the page, refuses a page still loading, and refuses one over 4 MiB (`--text` is smaller).
 - `--chromeless` (not with `--navigation`) drops the strip, for a dashboard or monitor meant to look
   native. The user then closes it with ⌘W, so give such a page its own
   `data-agterm="session.overlay.close"` button when it is not self-evident. A `--url` page takes it only

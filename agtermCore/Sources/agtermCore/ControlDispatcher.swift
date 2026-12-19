@@ -34,13 +34,17 @@ public struct ControlDispatcher {
             return dispatchIcon(request)
         case .iconGet:
             return dispatchIconGet(request)
+        case .sessionSnooze:
+            return dispatchSessionSnooze(request)
+        case .sessionUnsnooze:
+            return actions.unsnoozeSession(request.target, window: request.args?.window)
         case .sessionRestart:
             return await dispatchSessionRestart(request)
         case .sessionSplit, .sessionSplitClose, .sessionSwap, .sessionLead, .sessionScratch, .sessionFocus,
                 .sessionResize, .surfaceZoom, .surfaceCursor, .sessionType,
                 .sessionCopy, .sessionPaste, .sessionPasteText, .sessionSelectAll, .sessionSearch, .sessionOverlayOpen,
                 .sessionOverlayClose, .sessionOverlayResize, .sessionOverlayReload, .sessionOverlayNavigate,
-                .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText,
+                .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText, .sessionOverlayPage,
                 .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayFollow,
                 .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand,
                 .sessionOverlayPin, .sessionBackground,
@@ -60,7 +64,7 @@ public struct ControlDispatcher {
                 .workspaceMove, .workspaceFocus, .workspaceFilter, .workspaceCollapse, .workspaceExpand,
                 .workspaceFlag:
             return dispatchWorkspaceCommand(request)
-        case .quick, .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun,
+        case .quick, .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .keymapRunPane,
                 .configReload, .notify, .themeSet, .themeList, .sidebar, .sidebarMode, .sidebarFlaggedLayout,
                 .sidebarDensity, .sidebarWorkspaceWeight, .sidebarExpand, .sidebarCollapse, .sidebarWidth, .windowView,
                 .restoreClear, .restoreCapture, .version:
@@ -77,16 +81,7 @@ public struct ControlDispatcher {
         case .catalogSubscribe:
             return await actions.catalogSubscribe()
         case .catalogOp:
-            guard let opID = request.target?.trimmedOrNil, CatalogReceipt.isValidOpID(opID) else {
-                return ControlResponse(ok: false, error: "catalog.op requires an operation id")
-            }
-            let epoch = request.args?.epoch?.trimmedOrNil
-            let rev = request.args?.rev
-            guard (epoch == nil) == (rev == nil) else {
-                return ControlResponse(ok: false, error: "catalog.op takes epoch and rev together")
-            }
-            return actions.catalogOperation(opID, sent: epoch.flatMap { epoch in rev.map { CatalogPosition(epoch: epoch, rev: $0) } },
-                                            window: request.args?.window)
+            return dispatchCatalogOperation(request)
         case .hooksReload, .hooksList:
             return dispatchHooksCommand(request)
         case .recentList, .recentOpen, .recentClear, .sessionUndo:
@@ -261,7 +256,7 @@ public struct ControlDispatcher {
             // described by the target. The GUI half is the sidebar row's "Duplicate".
             return actions.duplicateSession(request.target, window: request.args?.window)
         case .sessionSelect:
-            return actions.selectSession(request.target, window: request.args?.window)
+            return actions.selectSession(request.target, window: request.args?.window, reveal: request.args?.noReveal != true)
         case .sessionGo:
             guard let dir = (request.args?.to).flatMap(SessionNavigation.init(wire:)) else {
                 return ControlResponse(ok: false, error: "session.go requires --to next|prev|first|last|next-attention|prev-attention|back|forward|N")
@@ -554,6 +549,8 @@ public struct ControlDispatcher {
             return await dispatchSessionOverlayChanges(request)
         case .sessionOverlayFiles:
             return await dispatchSessionOverlayFiles(request)
+        case .sessionOverlayPage:
+            return await dispatchSessionOverlayPage(request)
         case .sessionOverlayFollow:
             return await dispatchSessionOverlayFollow(request)
         case .sessionOverlayWrap:
@@ -592,12 +589,8 @@ public struct ControlDispatcher {
             return actions.reloadKeymap()
         case .keymapList:
             return actions.listKeymap()
-        case .keymapRun:
-            // matched exactly: trimming here would make a name that differs only by spaces unreachable
-            guard let name = request.args?.name, !name.isEmpty else {
-                return ControlResponse(ok: false, error: "keymap.run requires a command name")
-            }
-            return actions.runCustomCommand(name: name, target: request.target, window: request.args?.window)
+        case .keymapRun, .keymapRunPane:
+            return dispatchKeymapRun(request)
         case .version:
             return actions.appIdentity()
         case .configReload:

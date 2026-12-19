@@ -20,7 +20,7 @@ extension WorkspaceSidebar.Coordinator {
     /// The status a folded workspace shows for the sessions and channels it hides; idle while it is open or nothing in it has one.
     func foldedIndicator(of workspace: Workspace) -> AgentIndicator {
         guard isProjectTree, !expandedWorkspaceIDs.contains(workspace.id) else { return AgentIndicator() }
-        return (workspace.sessions.map(\.agentIndicator) + channelIndicators(of: workspace)).filter { $0.status != .idle }
+        return (workspace.sessions.filter { !store.snoozeHoldsDelivery($0) }.map(\.agentIndicator) + channelIndicators(of: workspace)).filter { $0.status != .idle }
             .min { $0.status.attentionRank < $1.status.attentionRank } ?? AgentIndicator()
     }
 

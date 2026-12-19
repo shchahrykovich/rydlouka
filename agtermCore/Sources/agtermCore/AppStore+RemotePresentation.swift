@@ -77,7 +77,9 @@ extension AppStore {
             AgentIndicator(status: $0.status, blink: $0.blink, autoReset: $0.autoReset ?? false, color: $0.color,
                            shape: $0.shape, statusPane: owner?.pane)
         } ?? AgentIndicator()
-        setAgentIndicator(indicator, forSession: id)
+        writeAgentIndicator(indicator, forSession: id, announce: status?.restored != true)
+        // set after the write, which already published, so `presentationStatus` stamps `restored` on later snapshots
+        session.statusRestored = status?.restored == true
         // the origin's word replaces any local pane activity, which a later local clear would otherwise bring back
         session.paneActivity.removeAll()
         session.remotePresentation?.activePanes = status.map(\.activePanes) ?? []
@@ -105,7 +107,10 @@ extension AppStore {
         if state.connection != connection { session.remoteConnectionRevision += 1 }
         if connection == .connected { armRemoteSeen(forSession: id) }
         guard state.connection == .connected, connection != .connected else { return }
+        // the glyph goes with the stream, but the wait it showed goes on; the reconnect snapshot decides
+        snoozeEpisodeKept = true
         withdrawRemoteReplicas(of: session)
+        snoozeEpisodeKept = false
     }
 
     /// setRemoteStreamPaused records whether `id`'s stream waits for an explicit retry.
@@ -218,6 +223,8 @@ extension AppStore {
         closeBridgedHud(forSession: id)
         // the origin takes a handed-over ask back when the stream goes, so the replica must not answer it
         if session.askReplica { session.releaseAsk() }
+        // an ended session also ends a wait an earlier dropped stream kept; a dropped stream skips this
+        noteSnoozeEpisode(session)
         SessionPickBook.shared.dropReplicas(forSession: id)
         orphanReplicaOverlays(of: session)
         closeReplicaPages(of: session)
@@ -242,7 +249,7 @@ extension AppStore {
         }
         session.setOverlayReplica(OverlayReplica(job: overlay.job), pane: pane)
         session.onReplicaOverlayClosed = closed
-        if overlay.follow { selectSession(id, recordsHistory: false) }
+        if overlay.follow { followSession(id) }
         return true
     }
 

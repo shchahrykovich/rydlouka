@@ -18,7 +18,7 @@ public struct ControlSurfaceNode: Codable, Sendable, Equatable {
     /// does not lead is covered and its reads come from the daemon. Nil until the pane's zmx reports a
     /// role, which a zmx or an origin without explicit leadership never does.
     public let lead: ZmxLeadRole?
-    /// device is what leads this pane when that is not a Mac, `iphone`; omitted otherwise and while this Mac leads it.
+    /// device is what leads this pane when that is not a Mac, `iphone` or `android`; omitted otherwise and while this Mac leads it.
     public let device: String?
     /// reconnect is present while this pane's ssh lost its connection and the app waits to attach it
     /// again, omitted otherwise.
@@ -338,7 +338,7 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     /// PER-CALL override only, exactly like `statusColor`.
     public let statusShape: String?
     /// When the status was last set, idle and repeated values included, as epoch seconds on the
-    /// `ControlEvent.ts` clock. Omitted before any set; never persisted.
+    /// `ControlEvent.ts` clock. Omitted before any set; retained for a restored completion.
     public let statusChangedAt: Double?
     /// activePanes lists the panes still reporting `active` (`"left"|"right"|"scratch"`), empty when none, whatever the row shows:
     /// a pane's turn end leaves the row on another pane's work, and this says which panes are working. Omitted
@@ -379,7 +379,7 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     /// so an absent pane inherits `background`; omitted when no pane has one.
     public let paneBackgrounds: PaneBackgrounds?
     /// The session's unseen-notification badge count; nil/omitted when zero. `notify` (and terminal OSC
-    /// 9/777) raise it, `session.seen` clears it. Ephemeral like `status` — never persisted, resets on restart.
+    /// 9/777) raise it, `session.seen` clears it. It resets on restart.
     public let unseen: Int?
     /// The default/left pane's live font size in points via `addressableSurface`: the main pane, or the
     /// promoted split survivor once the primary exited (the pane `font --pane left`, and the default, writes);
@@ -437,6 +437,15 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public let hiddenOverlays: [String]?
     /// progress lists each terminal's published OSC 9;4 report, panes then overlays; omitted when none reports.
     public let progress: [ControlPaneProgress]?
+    /// snoozedUntil is the epoch time the session's own snooze returns it; omitted without one.
+    public let snoozedUntil: Double?
+    /// snoozeEffectiveUntil is when the session returns, the later of its own and its parent's time; omitted when it is
+    /// not snoozed.
+    public let snoozeEffectiveUntil: Double?
+    /// snoozeWake is the governing wake mode (`never`, `while-blocked`, `on-blocked`), its own or its parent's.
+    public let snoozeWake: String?
+    /// snoozeShowing is whether the session shows for its episode under `while-blocked`; omitted when not snoozed.
+    public let snoozeShowing: Bool?
 
     public init(id: String, name: String, cwd: String, title: String? = nil, active: Bool, split: Bool,
                 hasSplit: Bool? = nil, backedByZmx: Bool?, splitAxis: String? = nil,
@@ -463,8 +472,13 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
                 hiddenOverlays: [String]? = nil, lastSelectedAt: Double? = nil,
                 tint: String? = nil, tintOn: [String]? = nil, parent: String? = nil, collapsed: Bool? = nil,
                 content: String? = nil, info: SessionInfo? = nil, remoteSessionID: String? = nil, followsCompanions: Bool? = nil,
-                progress: [ControlPaneProgress]? = nil) {
+                progress: [ControlPaneProgress]? = nil, snoozedUntil: Double? = nil, snoozeEffectiveUntil: Double? = nil,
+                snoozeWake: String? = nil, snoozeShowing: Bool? = nil) {
         self.progress = progress
+        self.snoozedUntil = snoozedUntil
+        self.snoozeEffectiveUntil = snoozeEffectiveUntil
+        self.snoozeWake = snoozeWake
+        self.snoozeShowing = snoozeShowing
         self.remoteSessionID = remoteSessionID
         self.followsCompanions = followsCompanions
         self.content = content
@@ -684,7 +698,7 @@ public struct ControlRemoteOverlayNode: Codable, Sendable, Equatable {
     public let sizePercent: Int?
     /// pageID names the page the slot holds, the id `htmlOverlays` reports; omitted for a program overlay.
     public let pageID: String?
-    /// device names the phone holding the slot (`iphone`); omitted for a Mac viewer or a slot nobody holds.
+    /// device names the phone holding the slot (`iphone` or `android`); omitted for a Mac viewer or a slot nobody holds.
     public let device: String?
 
     public init(pane: String?, sizePercent: Int?, pageID: String? = nil, device: String? = nil) {

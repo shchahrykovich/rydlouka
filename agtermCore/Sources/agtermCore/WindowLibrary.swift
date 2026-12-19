@@ -286,13 +286,18 @@ public final class WindowLibrary {
         openIDs().compactMap { stores[$0] }.flatMap { $0.workspaces.flatMap(\.sessions) }
     }
 
+    /// sweepSnoozes checks every open window's snooze return times; see `AppStore.sweepSnoozes`.
+    public func sweepSnoozes() {
+        openIDs().compactMap { store(for: $0) }.forEach { $0.sweepSnoozes() }
+    }
+
     /// The total unseen count across every session in every OPEN window — what the Dock badge shows,
-    /// rolling up the `Session.unseenCount` the sidebar's red pills track. Reads only observable state
-    /// (`windows`, each store's `workspaces`, `unseenCount`), so a `withObservationTracking` observer
+    /// rolling up the `Session.unseenCount` the sidebar's red pills track, less what a snooze holds. Reads only observable state
+    /// (`windows`, each store's `workspaces`, `unseenCount`, snooze state), so a `withObservationTracking` observer
     /// re-fires on a bump, a focus/select clear, and a session add/remove. A window CLOSE drops a store,
     /// which is NOT observable — the app refreshes the badge explicitly in the `willClose` teardown.
     public var totalUnseenCount: Int {
-        allOpenSessions().reduce(0) { $0 + $1.unseenCount }
+        openIDs().compactMap { stores[$0] }.reduce(0) { $0 + $1.countedUnseen($1.workspaces.flatMap(\.sessions)) }
     }
 
     /// Open-window count plus total sessions across them — the counts the quit confirmation reports.
@@ -415,6 +420,20 @@ public final class WindowLibrary {
         return info
     }
 
+    /// settleRestoredCompletions keeps a launch's saved completions only where the daemon that wrote them still runs,
+    /// which it can say only after the launch reap. Without a probe (any mode but Live) none survives. A socket the probe
+    /// cannot read counts as gone: nothing settles it again in this run.
+    public func settleRestoredCompletions() {
+        for store in stores.values { settleRestoredCompletions(of: store) }
+    }
+
+    private func settleRestoredCompletions(of store: AppStore) {
+        store.settleRestoredCompletions { pane in
+            guard case .running(let leader) = daemonProbe?(pane) else { return .absent }
+            return .running(leader: leader)
+        }
+    }
+
     /// Lazily builds (or returns the cached) `AppStore` from `windows/<id>.json`, marks the window open, and
     /// persists. Nil for an id with no index entry.
     ///
@@ -435,6 +454,8 @@ public final class WindowLibrary {
         let store = makeStore(for: id, persistence: persistence)
         let (snapshot, readable) = loadSnapshotForStore(persistence)
         store.restore(from: snapshot, launchRestore: launchRestore)
+        // a launch settles after its reap; a window reopened later has no reap to wait for
+        if !launchRestore { settleRestoredCompletions(of: store) }
         let minted = store.ensureRoot()
         stores[id] = store
         openSetVersion += 1

@@ -317,7 +317,7 @@ struct SocketClient {
         if let result = response.result, let app = result.app {
             return formatVersion(app, result: result)
         }
-        if let text = response.result?.text {
+        if let text = response.result?.text ?? response.result?.document.map({ $0.html ?? $0.text ?? "" }) {
             return text
         }
         if let exitCode = response.result?.exitCode {

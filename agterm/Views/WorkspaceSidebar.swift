@@ -111,11 +111,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
         _ = (RowIconImages.shared.revision, actions.router?.sessionNames, actions.automations?.snapshot)
         _ = (actions.chatCenter?.permissions, actions.chats?.activity, actions.chats?.waits)
         _ = (actions.chats?.channels, actions.chats?.unread, store.windowView, store.shownFolderID, store.shownAutomationID, store.shownChat)
-        _ = store.selectedSessionID
+        _ = store.selectedSessionID.map(store.suppressesReveal(of:))
         _ = store.sidebarSelectionIDs
         // sidebarMode flips the whole data source (tree ↔ flagged view), so a mode change must rebuild.
         _ = store.sidebarMode
         _ = store.flaggedOrder // the flat and plain rows follow it; a control move changes nothing else read here
+        _ = store.snoozeHiddenIDs() // a snooze, a return, an episode or a hold reshapes every layout
         // the marked set restricts the tree to its members while the filter is on; BOTH fields are read so
         // a membership change or a filter flip takes the rebuild branch.
         _ = store.focusedWorkspaceIDs
@@ -502,7 +503,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
             }
             deferredRebuild = false
             // a mode or layout switch moves the selected row, possibly under a collapsed workspace, while the
-            // selected id stays the same: forget the last reveal so the next `syncSelection` reveals it again.
+            // selected id stays the same: forget the last reveal so the next `syncSelection` reveals it again
+            // unless a `--no-reveal` select holds it.
             // Only a switch does this. Any other rebuild must leave a deliberate fold alone.
             let switched = store.sidebarMode != lastMode || flaggedLayout != lastFlaggedLayout
             if switched { lastRevealedSelection = nil }
@@ -551,7 +553,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 expandedParentIDs.formUnion(sessions.filter(\.isExpanded).map(\.id) + folders.filter(\.isExpanded).map(\.id))
             } else {
                 // flat flagged list: non-expandable session rows; no workspace nodes, so they leave the cache.
-                roots = store.orderedFlaggedSessions.map { session in
+                roots = flatFlaggedSessions.map { session in
                     seen.insert(session.id)
                     let row = node(for: session.id, kind: .session)
                     row.children = []
@@ -625,7 +627,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         func updateEmptyState() {
             guard let stack = emptyState, let label = emptyStateLabel, let add = emptyStateAddButton else { return }
             let color = (GhosttyApp.shared.terminalForegroundColor ?? .secondaryLabelColor).withAlphaComponent(0.6)
-            stack.isHidden = !(store.sidebarMode == .flagged && store.flaggedSessions.isEmpty)
+            stack.isHidden = !(store.sidebarMode == .flagged && store.navigableSessions.isEmpty)
             stack.superview?.needsLayout = true
             label.textColor = color
             add.attributedTitle = NSAttributedString(string: add.title, attributes: [
@@ -688,16 +690,22 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         func outlineViewItemDidExpand(_ notification: Notification) {
             guard let node = notification.userInfo?[Self.outlineItemUserInfoKey] as? SidebarNode else { return }
-            guard node.kind == .workspace else { return parentExpansionChanged(node, expanded: true) }
-            expandedWorkspaceIDs.insert(node.id)
-            // persist ONLY a genuine user expand: a programmatic reveal or rebuild re-apply sets
-            // suppressExpansionPersist, updating the visual set above without burning the persisted intent.
-            if !suppressExpansionPersist {
-                inactiveFold.restart(node.id)
-                store.setWorkspaceExpanded(node.id, expanded: true)
+            if node.kind == .workspace {
+                expandedWorkspaceIDs.insert(node.id)
+                // persist ONLY a genuine user expand: a programmatic reveal or rebuild re-apply sets
+                // suppressExpansionPersist, updating the visual set above without burning the persisted intent.
+                if !suppressExpansionPersist {
+                    inactiveFold.restart(node.id)
+                    store.setWorkspaceExpanded(node.id, expanded: true)
+                }
+                refreshFoldedStatus(of: node)
+                applyParentExpansion(under: node)
+            } else {
+                parentExpansionChanged(node, expanded: true)
             }
-            refreshFoldedStatus(of: node)
-            applyParentExpansion(under: node)
+            // a held `--no-reveal` selection has no highlight while folded away, and this expand may show its row;
+            // a held sync never expands, so it cannot re-enter here
+            if let selectedID = store.selectedSessionID, store.suppressesReveal(of: selectedID) { syncSelection() }
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -736,7 +744,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // the intrusive reveal (expanding a collapsed owner, scrolling into view) fires only when the selection
             // or its parent changes, so cwd/title/badge updates leave a user-collapsed workspace and scroll alone.
             let parentID = store.session(withID: selectedID).flatMap { $0.parentID ?? $0.folderID }
-            let selectionChanged = selectedID != lastRevealedSelection || parentID != lastRevealedParent
+            let suppressed = store.suppressesReveal(of: selectedID)
+            // left unrecorded while suppressed, so the plain select that ends it reveals the same session
+            if suppressed { lastRevealedSelection = nil }
+            let selectionChanged = !suppressed && (selectedID != lastRevealedSelection || parentID != lastRevealedParent)
             // a session selected by keyboard nav may live in a collapsed workspace, whose row is -1 until
             // expanded; expand its owner first so the row resolves. A VIEW action, so suppress the persist:
             // navigating into a deliberately collapsed workspace shows the session without un-collapsing it
@@ -756,7 +767,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 if selectedRow >= 0 { rows.insert(selectedRow) }
             }
             let row = outline.row(forItem: node)
-            guard row >= 0 else { return }
+            guard row >= 0 else {
+                if suppressed { outline.deselectAll(nil) }
+                return
+            }
             if rows.isEmpty { rows.insert(row) }
             if outline.selectedRowIndexes != rows {
                 outline.selectRowIndexes(rows, byExtendingSelection: false)
@@ -764,7 +778,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             if selectionChanged {
                 outline.scrollRowToVisible(row)
             }
-            lastRevealedSelection = selectedID
+            lastRevealedSelection = suppressed ? nil : selectedID
             lastRevealedParent = parentID
         }
 
@@ -803,7 +817,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // a genuine user row click (the applyingSelection guard skips programmatic sync, so auto-follow's
             // own jump never reaches here) counts as activity, buying the full idle grace before it pulls back.
             store.noteUserActivity()
-            let indicator = store.selectSession(activeID, sidebarSelection: selectedIDs)
+            let indicator = store.openSession(activeID, sidebarSelection: selectedIDs)
             // land on the selected session's blocked pane when it carries a pane-tagged block (else a
             // no-op), async so it runs after the selection + the sidebar's focus-restore settle.
             DispatchQueue.main.async { [weak self] in
@@ -897,22 +911,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
         func workspaceNode(forID id: UUID) -> SidebarNode? {
             roots.first(where: { $0.id == id })
         }
-    }
-}
-
-/// SidebarScrollView centers the flagged empty state below the safe area; the empty state is a
-/// non-scrolling accessory outside NSScrollView's tiled content.
-final class SidebarScrollView: NSScrollView {
-    weak var emptyState: NSView?
-
-    override func layout() {
-        super.layout()
-        guard let emptyState, !emptyState.isHidden else { return }
-        let size = emptyState.fittingSize
-        let width = min(size.width, max(0, bounds.width - 32))
-        let top = safeAreaInsets.top + 40
-        let y = isFlipped ? top : bounds.height - top - size.height
-        emptyState.frame = NSRect(x: ((bounds.width - width) / 2).rounded(), y: y.rounded(), width: width, height: size.height)
     }
 }
 

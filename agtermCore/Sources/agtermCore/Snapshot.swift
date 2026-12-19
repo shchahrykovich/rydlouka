@@ -258,6 +258,11 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     /// leads are the attach nonces each Live pane's next attach reclaims from, by pane identity
     /// (`ZmxLeadBook.savedLead`); a pane that followed has none.
     public var leads: [UUID: String]?
+    /// snoozedUntil is the session's own snooze return time in epoch seconds; nil = not snoozed.
+    public var snoozedUntil: Double?
+    /// snoozeMode is the raw `SnoozeWakeMode` of that snooze; an unknown value restores as quiet.
+    public var snoozeMode: String?
+    var completion: CompletionSnapshot?
 
     public init(id: UUID, paneIdentity: UUID? = nil, splitPaneIdentity: UUID? = nil,
                 customName: String?, cwd: String, isSplit: Bool? = nil, hasSplit: Bool? = nil,
@@ -270,8 +275,11 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
                 restoreCommand: String? = nil, splitRestoreCommand: String? = nil,
                 context: String? = nil, lastSelectedAt: Double? = nil, tint: SidebarTint? = nil,
                 parentID: UUID? = nil, collapsed: Bool? = nil, page: PageSnapshot? = nil, ended: Bool? = nil,
-                scratchPaneIdentity: UUID? = nil, leads: [UUID: String]? = nil) {
+                scratchPaneIdentity: UUID? = nil, leads: [UUID: String]? = nil,
+                snoozedUntil: Double? = nil, snoozeMode: String? = nil) {
         self.id = id
+        self.snoozedUntil = snoozedUntil
+        self.snoozeMode = snoozeMode
         self.leads = leads
         self.scratchPaneIdentity = scratchPaneIdentity
         self.page = page
@@ -315,7 +323,7 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         case foregroundCommand, splitForegroundCommand, initialCommand, commandWait
         case splitInitialCommand, splitCommandWait, backgroundWatermark, paneBackgrounds
         case restoreCommand, splitRestoreCommand, context, lastSelectedAt, tint, icon, parentID, folderID, resource, collapsed, page, ended
-        case scratchPaneIdentity, leads
+        case scratchPaneIdentity, leads, snoozedUntil, snoozeMode, completion
     }
 
     /// Custom decode so every optional is LOSSY, matching `Snapshot.init(from:)`: an unknown
@@ -365,6 +373,9 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
         ended = (try? c.decodeIfPresent(Bool.self, forKey: .ended)) ?? nil
         scratchPaneIdentity = (try? c.decodeIfPresent(UUID.self, forKey: .scratchPaneIdentity)) ?? nil
         leads = (try? c.decodeIfPresent([UUID: String].self, forKey: .leads)) ?? nil
+        snoozedUntil = (try? c.decodeIfPresent(Double.self, forKey: .snoozedUntil)) ?? nil
+        snoozeMode = (try? c.decodeIfPresent(String.self, forKey: .snoozeMode)) ?? nil
+        completion = (try? c.decodeIfPresent(CompletionSnapshot.self, forKey: .completion)) ?? nil
         // the only field checked for CONTENT, not just type: a hand-edited context carrying a newline or
         // 300 bytes would otherwise reach the title bar and the JSON read-back intact.
         let storedContext = (try? c.decodeIfPresent(String.self, forKey: .context)) ?? nil

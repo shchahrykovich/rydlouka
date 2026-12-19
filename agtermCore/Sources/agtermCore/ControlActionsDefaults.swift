@@ -24,6 +24,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.companion.page.attach"))
     }
 
+    func selectSession(_ target: String?, window: String?, reveal _: Bool) -> ControlResponse {
+        selectSession(target, window: window)
+    }
+
     // keeps an existing conformer's two-argument implementation answering
     func attachCompanionPage(_ target: String?, window: String?, acceptsFiles _: Bool) -> ControlResponse {
         attachCompanionPage(target, window: window)
@@ -81,6 +85,11 @@ public extension ControlActions {
     func setSessionOverlayVisibility(_: String?, window _: String?, pane _: OverlayPane?,
                                      mode: OverlayVisibilityMode) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.\(mode.rawValue)"))
+    }
+
+    func readSessionOverlayPage(_: String?, window _: String?, pane _: OverlayPane?,
+                                visibleText _: Bool) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.page"))
     }
 
     func setSessionOverlayFollow(_: String?, window _: String?, pane _: OverlayPane?,
@@ -230,6 +239,12 @@ public extension ControlActions {
 
     func runCustomCommand(name _: String, target _: String?, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("keymap.run"))
+    }
+
+    /// `agterm-linux` may implement only the unpinned method; a pinned run it cannot place is refused.
+    func runCustomCommand(name: String, target: String?, window: String?, paneID: String?) -> ControlResponse {
+        guard paneID == nil else { return ControlResponse(ok: false, error: ControlActionsUnsupported.message("keymap.run.pane")) }
+        return runCustomCommand(name: name, target: target, window: window)
     }
 
     func readRestoreMode() -> ControlResponse {
@@ -447,6 +462,14 @@ public extension ControlActions {
             return ControlResponse(ok: false, error: "session.overlay.resize: --width/--height are not supported by this control host")
         }
         return resizeSessionOverlay(target, window: window, sizePercent: sizePercent)
+    }
+
+    func snoozeSession(_: String?, window _: String?, until _: Date?, wake _: SnoozeWakeMode?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.snooze"))
+    }
+
+    func unsnoozeSession(_: String?, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.unsnooze"))
     }
 
     func setSessionContext(_: String?, window _: String?, context _: String?) -> ControlResponse {

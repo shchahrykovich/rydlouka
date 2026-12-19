@@ -30,6 +30,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionType = "session.type"
     case sessionStatus = "session.status"
     case sessionFlag = "session.flag"
+    case sessionSnooze = "session.snooze"
+    case sessionUnsnooze = "session.unsnooze"
     case sessionContext = "session.context"
     case sessionInfo = "session.info"
     case sessionProgress = "session.progress"
@@ -81,6 +83,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionOverlaySubmit = "session.overlay.submit"
     case sessionOverlayCopy = "session.overlay.copy"
     case sessionOverlayText = "session.overlay.text"
+    case sessionOverlayPage = "session.overlay.page"
     case sessionOverlayHide = "session.overlay.hide"
     case sessionOverlayShow = "session.overlay.show"
     case sessionOverlayToggle = "session.overlay.toggle"
@@ -146,6 +149,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case keymapReload = "keymap.reload"
     case keymapList = "keymap.list"
     case keymapRun = "keymap.run"
+    /// keymapRunPane is `keymap.run` in the pane `args.paneID` names, a separate name so an app predating it refuses it.
+    case keymapRunPane = "keymap.run.pane"
     case hooksReload = "hooks.reload"
     case hooksList = "hooks.list"
     case browserClear = "browser.clear"
@@ -295,6 +300,9 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// For `session.new`: create in the background without selecting or focusing (the CLI's `--no-select`);
     /// omitted/`false` keeps select-and-focus. Read back via the `tree` `active` flag — the new node is not it.
     public var noSelect: Bool?
+    /// noReveal is `session.select`'s `--no-reveal`: no expanding of the folded workspace or parent holding the
+    /// session and no scroll to it. A server predating it ignores it and reveals.
+    public var noReveal: Bool?
     /// Text to inject for `session.type` / `quick.type`; the search needle for `session.search`; the value
     /// for `session.context` mode `set`.
     public var text: String?
@@ -321,7 +329,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// background, same translucency), `session.hud.open`'s panel background (same rules; `session.hud.update`
     /// cannot change it — the surface reads it once at creation, so an update IGNORES this field and the live
     /// panel's color survives into the read-back), and `session.status`'s per-call glyph tint,
-    /// riding the ephemeral indicator so it lasts only to the next `session.status` without a color
+    /// lasting until the next `session.status` without a color
     /// (nil = the Settings color).
     public var color: String?
     /// The `#rrggbb` color of the HUD panel's TEXT for `session.hud.open`/`.update`; nil = the terminal
@@ -330,7 +338,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// place.
     public var textColor: String?
     /// The per-call glyph-SILHOUETTE override for `session.status`: a `StatusShape` raw value
-    /// (`StatusShape.validNamesList`), dispatcher-validated. Rides the ephemeral indicator,
+    /// (`StatusShape.validNamesList`), dispatcher-validated. Rides the indicator,
     /// lasting until the next `session.status` without a shape; nil = the Settings shape, else a circle.
     public var shape: String?
     /// The `background-image-opacity` for `session.background` (image + text), 0...1; nil = ghostty's 1.0.
@@ -540,6 +548,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var html: String?
     /// current makes `session.overlay.reload` reload the page the user navigated to, not the original file.
     public var current: Bool?
+    /// visibleText makes `session.overlay.page` return the page's rendered text instead of its HTML.
+    public var visibleText: Bool?
     /// navigation gives an `--html` or `--url` overlay its toolbar.
     public var navigation: Bool?
     /// url is the web page `session.overlay.open --url` shows instead of running `command`.
@@ -599,31 +609,27 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var viewer: String?
     /// context is an excerpt of the agent's text leading to an `ask.agent` question, shown with it in the phone list.
     public var context: String?
-    /// iconData is the base64 SVG or PNG a `session.icon`/`workspace.icon` set stores.
-    public var iconData: String?
-    /// iconState picks the images a row icon set or clear touches (`ControlIconUpdate.states`); a set defaults to normal,
-    /// a clear to both.
-    public var iconState: String?
-    /// iconTheme picks the light or dark image (`ControlIconUpdate.themes`); omitted touches both.
-    public var iconTheme: String?
-    /// icon names the image `icon.get` answers.
-    public var icon: String?
-    /// route is the route `router.add` adds.
-    public var route: LocalRoute?
+    public var iconData: String? // the base64 SVG or PNG a `session.icon`/`workspace.icon` set stores
+    public var iconState: String? // the images an icon set or clear touches (`ControlIconUpdate.states`); a set defaults to normal, a clear to both
+    public var iconTheme: String? // the light or dark image (`ControlIconUpdate.themes`); omitted touches both
+    public var icon: String? // the image `icon.get` answers
+    public var route: LocalRoute? // the route `router.add` adds
     public var chat: Int? // the number of a chat
-    /// automation holds what `automation.*` take besides the target.
-    public var automation: AutomationArgs?
-    /// session is the session a `folder.*` or `chat.*` command was run in: the author of a message, and the first place where a folder or a workspace is looked for.
-    public var session: String?
+    public var automation: AutomationArgs? // what `automation.*` take besides the target
+    public var session: String? // the session a `folder.*` or `chat.*` command was run in: a message's author, and where a folder or workspace is looked for first
     public var job: String? // the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session
     public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
     public var pageStyle: ControlPageStyle?, rowButton: RowButtonArgs?, resource: ResourceArgs? // what `page.style`, `workspace.buttons` and `folder.buttons`, and `resource.*` set
+    /// until is the epoch time a `session.snooze` returns the session at, absolute so every hop keeps one time.
+    public var until: Double?
+    /// wake is a `session.snooze` wake mode by its public name (`never`, `while-blocked`, `on-blocked`).
+    public var wake: String?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
                 createWorkspace: Bool? = nil, collapsed: Bool? = nil, minimized: Bool? = nil,
                 force: Bool? = nil, host: String? = nil,
-                noSelect: Bool? = nil,
+                noSelect: Bool? = nil, noReveal: Bool? = nil,
                 text: String? = nil, select: Bool? = nil, mode: String? = nil, axis: String? = nil,
                 command: String? = nil, wait: Bool? = nil, sizePercent: Int? = nil, full: Bool? = nil,
                 follow: Bool? = nil, message: String? = nil, detail: String? = nil, spinner: String? = nil,
@@ -667,6 +673,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
         self.force = force
         self.host = host
         self.noSelect = noSelect
+        self.noReveal = noReveal
         self.text = text
         self.select = select
         self.mode = mode
@@ -848,6 +855,8 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var token: String?
     /// The addressed surface's cursor position for `surface.cursor`.
     public var cursor: ControlCursor?
+    /// document is what an HTML overlay shows, as `session.overlay.page` read it.
+    public var document: ControlPageDocument?
     /// The app serving this socket, for `version`. The same value `tree` carries.
     public var app: AppIdentity?
     /// The build metadata of the bundle on disk, for `version`. Omitted when it cannot be read, which

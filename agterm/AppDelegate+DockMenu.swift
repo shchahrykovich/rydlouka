@@ -224,7 +224,7 @@ extension AppDelegate {
         else { return }
 
         store.noteUserActivity()
-        let indicator = store.selectSession(sessionID)
+        let indicator = store.openSession(sessionID)
         actions?.revealActiveBlockedPane(captured: indicator)
     }
 }

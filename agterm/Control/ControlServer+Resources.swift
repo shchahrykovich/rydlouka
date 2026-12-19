@@ -28,7 +28,7 @@ extension ControlServer {
                     return answer(link, in: store)
                 }
                 let (store, id) = try session(target, scope)
-                store.selectSession(id)
+                store.openSession(id)
                 return answer(id, in: store)
             case .start(let target):
                 let (store, id) = try resource(target, scope)

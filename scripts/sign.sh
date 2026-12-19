@@ -35,12 +35,12 @@ sign_app() {
   codesign --force --options runtime --timestamp --entitlements "$entitlements" --sign "$id" "$app"
   codesign --verify --deep --strict "$app"
   for helper in agtermctl zmx agterm-session-host agterm-automations; do
-    if codesign -d --entitlements - "$app/Contents/MacOS/$helper" 2>/dev/null | grep -q 'com.apple.security'; then
+    if grep -q 'com.apple.security' <<<"$(codesign -d --entitlements - "$app/Contents/MacOS/$helper" 2>/dev/null)"; then
       echo "$helper carries entitlements: --deep must not be used on the app sign" >&2
       return 1
     fi
   done
-  if codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'com.apple.security.cs.'; then
+  if grep -q 'com.apple.security.cs.' <<<"$(codesign -d --entitlements - "$app" 2>/dev/null)"; then
     echo "the Developer ID app carries a hardened-runtime exception; it must be signed with agterm.entitlements" >&2
     return 1
   fi

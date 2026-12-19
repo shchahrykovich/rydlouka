@@ -221,7 +221,8 @@ paths:
 - A session belongs to a folder through `Session.folderID` (`AppStore+WindowView`, `WorkspaceFolder.swift`), and its
   place in `Workspace.sessions` stays flat. Drops and Move to put any top-level session into a folder (`moveSessions(_:toFolder:at:)`),
   reorder it there or take it out; its directory stays its own. A companion alone is refused.
-- A folded folder shows what it hides with the marker of a folded parent.
+- A folded folder shows what it hides with the marker of a folded parent, less what a snooze holds, and so do a folded
+  workspace's status and every badge. A drop among a folder's rows counts only the shown ones (`visiblePositions`).
 - The hover buttons are one `RowButtonStrip`, filled when the pointer comes (`showRowButtons`) from the row's own set or
   `RowButton.defaults`. `WorkspaceSidebar+RowButtons.swift` owns which ones show and what a click does; `RowContent.buttons` reloads
   the row on a change, so a removed button never stays under the pointer. Settings hides a built-in one in every set, an own set included.
@@ -313,7 +314,27 @@ paths:
   flagged; flagged mode is cross-workspace and sticky.
 - Narrowing calls `reselectIfSelectionHidden` from `commitFocus`, `setSidebarMode`, both flag setters, and
   the end of restore after MRU seeding. Choose the most recent navigable session, then the first. Nil
-  selection and an empty visible set remain unchanged.
+  selection stays nil; with an empty visible set the selection stays unless a snooze hides it, which moves it to the
+  most recent session still shown in the whole tree, else to none.
+- Snoozed sessions split selection into two kinds of caller. An explicit open goes through `AppStore.openSession`
+  (or `wakeForOpen` where the caller writes the selection itself), which wakes a delivery-held target and the snoozed
+  parent still hiding it; a remote-window or attached row is woken on this Mac like a local one.
+  Explicit: a sidebar click, ⌃P, Ctrl-Tab, the Dock menu, the Recent popover, the attention palette and bell,
+  banner clicks, session links, the dashboard cell and `dashboard --target`, `session.select`, `session.search`,
+  `session.type --select`, `visitAttached`, Convert to Companion and pending-close undo asked on this host, and every
+  Recent Closed reopen, which also drops the reopened sessions' snoozes. A convert or undo a catalog viewer asks for
+  (a Mac's server window, `CatalogIntent.operation` on agterm-server) leaves a snooze that holds its target in place.
+  `dashboard --target` wakes only the sessions left after expansion and the cell cap, and `--mru` wakes none.
+  Everything else is automatic and never wakes: `followSession` for overlay, page and scratch `--follow` (an attached
+  row's included) and a server window's create-then-select (`selectWhenShown`) refuses a hidden session or one under a
+  snoozed parent, `addSession` never selects under a snoozed parent, close and workspace reselection,
+  `selectWorkspace`, mirror reconciliation and history steps skip hidden sessions, a mirror keeps a nil selection once
+  its window has shown rows (only an empty window or a removed selection takes the saved or first row), and auto-follow takes its targets from `attentionSessions`. `repairSnoozeHiddenSelection` runs after a snooze hides the
+  selected session or a move takes it under a snoozed parent. Anything else that hides it (an episode ending, a close,
+  promotion, a nest or move of other sessions, a catalog update that moved none of the selected row) holds it through
+  `holdSnoozeHiddenSelection` until the user leaves it; a return or a mode change never moves the selection.
+- Move Under lists no snoozed parent, and a nest or companion drop onto a snoozed parent is refused; the control
+  move is not, and the moved session inherits the snooze.
 - Known gaps are intentional: background `addSession(select: false)` and non-active `moveSession` can
   populate an empty visible set without selecting it. Explicit selection of an unflagged session while
   flagged also remains invisible rather than forcing a mode change.
@@ -414,6 +435,8 @@ paths:
   siblings, and the flat and plain lists reorder `flaggedOrder` (`moveFlagged`). Move Under is the reparenting path there.
 - `syncSelection` reveals on a change of the selected row's parent as well as of the selection
   (`lastRevealedParent`), so a companion moved under a folded parent or into another workspace stays in view.
+  A `reveals: false` open (`AppStore.suppressesReveal`) holds every reveal off until another selection or a parent
+  or folder change, a mode switch's included; an expand re-syncs only such a held selection, so its row gets its highlight.
 - Companion rows keep the `session-row` identifier with accessibility label `companion`; the value stays the name.
 - Convert to Companion, a companion move, a promotion and a parent's close can change a `parentID` after creation. A recorded parent can therefore be
   a companion by the time its child reopens: both session restore paths and a workspace reopen resolve it through

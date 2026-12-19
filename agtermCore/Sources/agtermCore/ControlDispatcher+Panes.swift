@@ -37,4 +37,19 @@ extension ControlDispatcher {
     func parseOverlayPane(_ raw: String?) -> PaneSelection<OverlayPane> {
         parsePane(raw, error: PaneOverlayError.invalidPane) { OverlayPane(controlName: $0) }
     }
+
+    func dispatchKeymapRun(_ request: ControlRequest) -> ControlResponse {
+        // matched exactly: trimming here would make a name that differs only by spaces unreachable
+        guard let name = request.args?.name, !name.isEmpty else {
+            return ControlResponse(ok: false, error: "\(request.cmd.rawValue) requires a command name")
+        }
+        var paneID: String?
+        if request.cmd == .keymapRunPane {
+            guard let token = request.args?.paneID, !token.isEmpty else {
+                return ControlResponse(ok: false, error: "keymap.run.pane requires a pane id")
+            }
+            paneID = token
+        }
+        return actions.runCustomCommand(name: name, target: request.target, window: request.args?.window, paneID: paneID)
+    }
 }

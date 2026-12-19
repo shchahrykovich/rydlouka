@@ -66,7 +66,7 @@ extension WorkspaceSidebar.Coordinator {
     /// `visibleWorkspaces`, so marking a workspace or flipping the focus filter counts as a shape change too.
     func currentShape() -> [TreeShape] {
         guard rendersWorkspaceRows else {
-            return [TreeShape(workspaceID: Self.flaggedShapeID, sessionIDs: store.orderedFlaggedSessions.map(\.id))]
+            return [TreeShape(workspaceID: Self.flaggedShapeID, sessionIDs: flatFlaggedSessions.map(\.id))]
         }
         return workspaceProjection.map {
             TreeShape(workspaceID: $0.workspace.id, sessionIDs: $0.sessions.map(\.id),
@@ -100,7 +100,7 @@ extension WorkspaceSidebar.Coordinator {
     func rowContent(forSession session: Session, workspaceName: String) -> RowContent {
         RowContent(label: rowLabel(for: session, workspaceName: workspaceName), hasSplit: session.hasSplit,
                    splitAxis: session.splitAxis,
-                   unseen: effectiveUnseen(session.unseenCount),
+                   unseen: effectiveUnseen(store.countedUnseen(of: session)),
                    indicator: session.agentIndicator, flagged: session.flagged,
                    focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
                    foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,

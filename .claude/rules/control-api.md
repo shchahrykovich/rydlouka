@@ -246,9 +246,9 @@ renumbering. Do not reintroduce a count anywhere.
 - `session.new`, `.duplicate`, `.remote.new`, `.companion.new`, `.companion.page`, `.companion.duplicate`, `.companion.convert`, `.companion.move`, `.companion.promote`, `.companion.page.attach`, `.page`, `.collapse`, `.expand`, `.close`, `.close.checked`, `.terminate`, `.select`, `.rename`, `.reveal`, `.move`, `.type`, `.split`,
   `.split.close`, `.swap`, `.lead`,
   `.scratch`, `.focus`, `.resize`, `.go`, `.copy`, `.paste`, `.paste.text`, `.selectall`, `.text`, `.search`, `.status`,
-  `.flag`, `.tint`, `.icon`, `.info`, `.progress`, `.seen`, `.restore`, `.restart`, `.background`, `.overlay.open`, `.overlay.close`, `.overlay.resize`,
+  `.flag`, `.snooze`, `.unsnooze`, `.tint`, `.icon`, `.info`, `.progress`, `.seen`, `.restore`, `.restart`, `.background`, `.overlay.open`, `.overlay.close`, `.overlay.resize`,
   `.overlay.reload`, `.overlay.navigate`,
-  `.overlay.result`, `.overlay.submit`, `.overlay.copy`, `.overlay.text`, `.overlay.job.run`, `.overlay.page.serve`, `.overlay.hide`,
+  `.overlay.result`, `.overlay.submit`, `.overlay.copy`, `.overlay.text`, `.overlay.page`, `.overlay.job.run`, `.overlay.page.serve`, `.overlay.hide`,
   `.overlay.show`, `.overlay.toggle`, `.overlay.follow`, `.overlay.search`, `.overlay.changes`, `.overlay.files`, `.overlay.wrap`, `.overlay.expand`, `.overlay.pin`,
   `.hud.open`, `.hud.update`,
   `.hud.close`
@@ -264,7 +264,7 @@ renumbering. Do not reintroduce a count anywhere.
   `.fullscreen`, `.minimize`, `.view`, `.remote.open`, `.remote.dismiss`, `.remote.reconnect`
 - `session.detach`, `session.reattach`, `workspace.detach`, `workspace.reattach`: a remote window's rows only
 - `session.reconnect`
-- `keymap.reload`, `keymap.list`, `keymap.run`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `page.style`, `config.reload`, `theme.set`, `theme.list`,
+- `keymap.reload`, `keymap.list`, `keymap.run`, `keymap.run.pane`, `hooks.reload`, `hooks.list`, `browser.clear`, `browser.links`, `page.style`, `config.reload`, `theme.set`, `theme.list`,
   `restore.capture`,
   `restore.clear`, `restore.mode`, `version`, `update.check`, `remote.list`
 - `recent.list`, `recent.open`, `recent.clear`, `session.undo`
@@ -357,7 +357,9 @@ while the book still holds it (`clear(_:sent:)`). Triggers are agterm's own stat
 opens the socket only for existing reads (`events.read`, `window.list`, `tree`), so there is no
 `session.wait` command and nothing new to read back. It cannot be a server command: the inline accept loop
 would hold the very status writes it waits for. It anchors the cursor BEFORE reading the tree, so a status
-set between the two is replayed, and resolves `--target` client-side with `ControlResolve.resolve`, the
+set between the two is replayed. A restored completion is silent, so a wait including `completed` also matches
+a status event whose `previous` is `completed`, and re-reads its window's tree after a batch holding that
+window's `tree.changed`, once the batch's own events are handled. It resolves `--target` client-side with `ControlResolve.resolve`, the
 server's own rule. `SocketClient` has no receive timeout and `runBlocking` waits indefinitely, so
 `SessionWaitWatchdog` enforces `--timeout` from a timer that exits 124 even while a send is blocked; a
 deadline check in the poll loop alone cannot.
@@ -454,6 +456,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   `AppStore` checks the group's parent links on the main actor before closing it. Duplicate UUIDs of group members
   in that window and any pending companion close the operation would finalize cause a refusal. The command never forwards to
   another host or takes a catalog receipt. Read back removals through `tree` and `result.closed`.
+  agterm-server serves it too, with its catalog id as the window. Both hosts set `CatalogVersions.checkedClose`, which
+  the phone reads from a fresh snapshot before it offers Close Session.
 - `session.close` keeps legacy one-target hard close. Repeated targets are atomic and deduplicated; one
   unique target remains the legacy hard path. Multi-target close follows `closeGraceUndoEnabled`, creates
   one grouped undo/reopen record, and returns actual `affected`; selecting any recent group member restores
@@ -526,12 +530,19 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   says the pane was closed: its exit is claimed by then, so nothing else would ever close a pane left
   without a shell. A session soft-closed during the restart has ITS pending close made final for the
   same reason, since undo would restore that dead pane; `finalizePendingClose(ofSession:)` leaves batch
-  mates and every other record undoable. Two refusals come BEFORE the kill: a session no longer in an
-  open store and a process table that cannot be read (the old program could not be tracked). A sleeping
-  display is not one: `spawnFirst` creates the surface for a view outside any window, which libghostty
-  did with the display asleep for 60 seconds (measured), unlike the deck's creation in #416. A new view
-  that still fails to create its surface is destroyed and the pane closed, so nothing stays armed to run
-  the line at a later wake. An unreadable process
+  mates and every other record undoable. Three refusals come BEFORE the kill: a session no longer in an
+  open store (by identity, since a Recent Closed reopen is a new object under the same ids and daemon name), a
+  process table that cannot be read (the old program could not be tracked), and a realized old pane whose zmx client
+  reported no lead role within `restartWaits.attach`. A sleeping display is not one: `spawnFirst` creates the
+  surface for a view outside any window, which libghostty did with the display asleep for 60 seconds (measured),
+  unlike the deck's creation in #416. A new view that still fails to create its surface is destroyed and the pane
+  closed, so nothing stays armed to run the line at a later wake.
+  The attach refusal exists because a pane's launcher attaches with a bare `zmx attach`, which creates the daemon
+  when none exists: a kill before that attach lets it recreate a bare one, which the restart's own client then
+  joins without running the line. The leader and the role are read in the same pass, with no suspension before the
+  kill, since a view can mount during the wait; a terminal started against a daemon predating lead reports (0.32)
+  cannot report, so it is refused until Reset Live Sessions recreates the daemon. An unrealized old pane is retired
+  right after the kill, so a layout or spawn grant during the waits cannot start it. An unreadable process
   table counts as "still running" for the wait, never as the program's end.
   `replacePane(spawnFirst:)` gives the new view the old one's frame and creates its surface BEFORE the old
   surface is freed. libghostty routes a queued child-exit by surface address, so a surface created after
@@ -612,6 +623,15 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   is `AppStore.navigationError`, never a wrap. The
   attention steps include `active` while the window's `attentionIncludesActive` tree field is true.
   They never cross windows; `attentionNavigationAcrossWindows` in the tree describes GUI navigation only.
+- `session.snooze` takes `until` (finite, future epoch seconds) and/or `wake`; `wake` alone is refused on a session
+  without a snooze of its own, so an expired snooze is never recreated. `session.unsnooze` on a companion its snoozed parent
+  hides clears the parent too. Both act per window: a remote-window row is saved in `RemoteWindowViewState.SessionView`,
+  an attached row in its snapshot, and neither reaches the server or origin, which keeps alerting. agterm-server serves
+  both for its own sessions, which is how the phone snoozes a server's session. The catalog's `CatalogSessionFields.snooze`
+  (`SnoozeWire`) is present on every session, since `showing` travels without a snooze of the session's own; the
+  phone tells a host predating snooze by its refusal of `session.snooze`.
+  Read back the node's `snoozedUntil`, `snoozeEffectiveUntil`, `snoozeWake`, `snoozeShowing`; [[sidebar]] owns
+  which callers wake a snoozed session.
 - `notify` requires body, defaults title and session, skips OSC focus suppression, increments unseen, and
   posts under the session's control slot (see [[notifications]]). When banners are disabled, return `ControlNotify.bannersOffNote` (#286); delivered
   requests omit text. Read through `unseen`.
@@ -827,8 +847,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   (`session.status`'s `parsePane`, so the role and position aliases resolve and a raw client gets the same
   pinned rejection) and the arm takes the parsed value, never a spelling. `.selectall` stays on main, its
   `session.copy` read-back having no pane either. Omitted, and for select-all always, the pane is
-  `Session.addressableSurface = surface ?? splitSurface`, never focus-aware `activeSurface`, so select-all
-  and copy share one pane. Read paste through text and select-all through copy.
+  `Session.addressableSurface`, never focus-aware `activeSurface`, so select-all and copy share one pane.
+  It is `surface` alone, as is an explicit left pane, by `--pane` or `--pane-id`, and `font.*`'s, so main-pane input
+  never reaches the split terminal; a promoted split survivor is already `surface`. Read paste through text and
+  select-all through copy.
 - `session.paste.text` (CLI `session paste --stdin`) is its own wire command, never a `text` field on
   `session.paste`: an older app already decodes `args.text` and would ignore it, pasting the clipboard instead.
   It goes through `bindingSurface` plus `--pane-id` (`Session.paneAddress`), then `insertPasted`, which is
@@ -960,6 +982,12 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   a caller's program. `overlay.text` validates `--all`/`--lines` through the same `parseBufferExtent` as
   `session.text`, before the pane, so identical flags produce the identical first error. These are reads,
   so they add no read-back field.
+- `session.overlay.page` reads a file or URL page's main frame (`HtmlOverlayPage.readDocument`): one
+  `callAsyncJavaScript` in the `agterm-read` world, which runs no page code and so passes no user gesture on, returning
+  address, title and body together so `page` names the document read. Only where it renders: a slot with
+  `remoteOverlays[].page` (another Mac or the phone) is refused, never relayed, since the page carries that
+  device's logins; agterm-server refuses it by design. The read is bounded at 5 s because the serial accept loop waits
+  on it, and a body over `ControlPageDocument.maxBytes` is refused rather than cut. A read, so no read-back field.
 - `session.hud.*` puts a passive message panel in the SESSION-WIDE overlay slot rather than adding a cover,
   so the Command-W ladder, `coverHidesActiveSession`, `searchTarget`, and session-close teardown are
   unchanged. It is control-native: no menu item, chord, or palette entry, a deliberate exemption from
@@ -1391,7 +1419,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - `HtmlBridge` speaks the wire protocol only (`{cmd, target, args}`, dotted names, typed fields) and
   fills only what a page left out: its session for session-targeted commands (the `session.` names bar
   `new`, `remote.new`, `go`, `undo`, `close.checked`, `overlay.job.run` and `overlay.page.serve`, plus `notify`,
-  the `font.*` trio, `keymap.run` and a non-GUI `ask.open` or `ask.agent`), its pane
+  the `font.*` trio, `keymap.run`, `keymap.run.pane` and a non-GUI `ask.open` or `ask.agent`), its pane
   for its own overlay commands, its window as `target` for the window-object commands and as `args.window`
   otherwise. An explicit target, `active`, window or batch resolves as over the socket; `zmx.attach`,
   `zmx.attach.group`, `dashboard`, `recent.open` and `session.flag clear` (`clearsFlags`: clear ignores its target, so it
@@ -1405,6 +1433,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   panel's file, dropping `current`), and its other own-overlay commands are refused `a sidebar panel has no overlay slot`.
   `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve` and
   `session.companion.page.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.
+  `session.overlay.page` is refused too: a file page shown on another Mac would read a page rendered here.
 - The theme, markdown renderer, adapter and helper scripts install as ONE set: removing user scripts removes them
   all, so a separate install would lose the adapter or the renderer at the next theme change. Theme styling
   (`styled`) and the bridge (`bridged`) are separate eligibilities: a markdown or text page wears the theme with no bridge. Release unregisters the handlers;
@@ -1644,8 +1673,12 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   turns an unknown status into idle and an unknown shape into the Settings one.
   Picks share the window modal slot with GUI asks. Terminal asks use separate session slots.
   A background window is raised only when `follow` is set.
-- Caller-supplied rows match on their label only. Subtitles are displayed but never searched, so
-  consequence text cannot filter a safe row out and leave a destructive one preselected. An empty query
+- Caller-supplied rows match on their label and their hidden `search` text (`pickRank`). Subtitles are displayed
+  but never searched, so consequence text cannot filter a safe row out and leave a destructive one preselected.
+  A session-bound pick using `search` goes only to a presenter listing `PresentationHub.pickSearchKind`
+  (`pick.search`), through `supports(pick:owner:)` at every hand-off; an older one would drop the field and offer a
+  different row for the same query. `ZmxLead.takesInstead(.pick)` checks only `pick.request`, so a headless server can
+  pick an older lead, and the pick then waits for a capable viewer. An empty query
   preserves caller item order; a prefilled `query` re-ranks and drops that order. The palette trims
   whitespace and newlines before deciding, so a blank `query` counts as empty — `fuzzyScore` consumes a
   newline the trim would otherwise keep, scoring every row 0 and losing the order to the A→Z tie-break.
@@ -1771,7 +1804,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 ## Status, notifications, and flags
 
 - `session.status` accepts idle/active/completed/blocked, blink, auto-reset, optional sound, `#rrggbb`
-  color, fixed shape set, and pane. Build a fresh ephemeral indicator so omitted overrides clear.
+  color, fixed shape set, and pane. Build a fresh indicator so omitted overrides clear.
   `ifIdle` makes a write on a non-idle row `StatusWriteResult.skipped`: ok, no change, stamp, event or sound.
   It is checked before pane precedence and records no pane activity.
 - Validate sound before mutation and target playback. `default`/`beep` beeps; named system/custom sounds
@@ -1796,7 +1829,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   `ControlProtocol.swift` imports no Foundation. It shares the `ControlEvent.ts` clock so a poller can
   compare the two, and `setAgentIndicator` stamps it BEFORE the unchanged-indicator early return, which is
   what makes every set, including idle and repeated values, refresh the age. Automatic and manual clears
-  also count. Ephemeral: never persisted, absent before any set and after restore.
+  also count. The timestamp is retained for a restored or promoted completion. See [[notifications]].
 - Pane is left/right/scratch, nil meaning left. It controls pane-scoped keystroke clearing and GUI
   blocked/completed reveal. Control attention navigation changes selection only.
 - Pane also decides PRECEDENCE, and every write but an `ifIdle` skip is accepted. `Session.paneActivity` keeps the
@@ -2010,6 +2043,9 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   command per name, so a name is the address; `CustomCommand.id` is minted per parse and never one.
   Ok means the process started: the command is detached, so its exit status is not the reply's, and a
   launch failure is an error carrying the reason.
+- `keymap.run.pane` is `keymap.run` in the left or right pane `args.paneID` names, resolved by
+  `Session.panePlacement`; a scratch or unknown id is refused. It is a separate name so an app predating it
+  refuses the request instead of running in the focused pane; `agtermctl keymap run --pane-id` sends it.
 - `keymap.reload` shares GUI reload and returns diagnostic count. `keymap.list` reports:
   resolved built-in actions and override state; live AppKit menu equivalents/menu/title/selector; path;
   custom commands with `repeats` and `errorHud` (booleans), `errorPosition` (canonical, default center), and optional
@@ -2777,7 +2813,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   it on attach and on each `.agtermAppearanceChanged` while `phonesUseTheme` is on, and `PresentationAppearance.empty`
   otherwise, which withdraws a look already sent without a frame a 0.47.1 phone cannot read; the hub sends only a
   change. agterm-server sends none. Without a look the phone draws iOS's own light or dark colors
-  (`PresentationAppearance.phone`). The phone applies a look as libghostty-vt defaults, so a program's OSC colors and
+  (`PresentationAppearance.phone`) and its canvas moves text under a 7:1 contrast with its cell's background
+  (`ContrastFloor`), since programs send exact colors picked for the Mac's background. The phone applies a look as libghostty-vt defaults, so a program's OSC colors and
   DECSCUSR still win, and sets the cursor defaults only when they change, since either setter undoes DEC mode 12.
 - A rename of an attached terminal row goes through `AppStore.renameSession(_:to:origin:)`: local for a page, an
   observer, a pre-stream binding, or a connected origin without the kind; refused `notConnected` with no client or
@@ -2829,7 +2866,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   hidden `agtermctl phone upgrade --key`, which gives a managed `restrict,pty` line `AuthorizedPhones.options`; only
   `changed` redials, while `current` or a failure pins the page's failure. An `--accept-files` page takes no files there.
 - A viewer's hello `device` names what it runs on; the origin publishes each pane leader's device in a
-  `lead.device` frame (`PresentationHub.publishLeadDevices`), which feeds the cover's "In use from iPhone"
+  `lead.device` frame (`PresentationHub.publishLeadDevices`), which feeds the cover's "In use from <device>"
   title and the tree's `surfaces[].device`.
 - A catalog hello with `activity` asks for status changes as they happen. They come from a separate
   `.activity` epoch hub (`OriginCatalog`), so they move no plain-catalog revision.
@@ -3190,7 +3227,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   stays on the surface while the pane leads and moves to the daemon only while it is covered. That read
   alone keeps the one-hop window after a demotion.
 - Commands that act on the pane's OWN surface are refused while it is covered, with `pane is covered
-  while another Mac leads it; take the lead first (session lead)`: `session.paste`, `.selectall`, `.copy`,
+  while another device leads it; take the lead first (session lead)`: `session.paste`, `.selectall`, `.copy`,
   and a `session.search` that opens, updates or navigates, judged on the PINNED `searchSurface` when a
   search is open. They would otherwise answer ok for a paste the daemon drops or select text laid out
   for another grid. `session.search --to close` stays available, being cleanup. A pane that leads keeps
