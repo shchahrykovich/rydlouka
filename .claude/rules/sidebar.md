@@ -427,7 +427,7 @@ paths:
   and so do several companions, in sidebar order: each lands before the top-level row at that slot (`promotionAnchor`), while a
   server window sends the original slot's placement, in reverse when it is an after-anchor.
   The slot counts sessions of no folder; in a row that stands for its folder it counts all, and the companion is placed `beside` one.
-  `beside` also joins the anchor's folder, because `workspaces` always lists a folder's sessions first.
+  `beside` also joins the anchor's folder, and `afterOwnGroup` stays in the parent's, because `workspaces` always lists a folder's sessions first.
   Several companions dropped in a gap within a group or on a companion keep the sibling-only rule and ask `canMoveSessions`;
   on the center of a top-level row they nest.
   A drag holding a top-level session nests only on such a center. Either way every dragged row is top-level or every one a companion,

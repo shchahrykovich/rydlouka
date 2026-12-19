@@ -88,6 +88,18 @@ struct WorkspaceFolderTests {
         #expect(store.folder(ofSession: loose.id) == nil)
     }
 
+    @Test func aCompanionPromotedWithoutAPlaceStaysInTheFolderAfterItsParent() throws {
+        let app = try add("app"), docs = try add("slide shows")
+        let first = try session(in: app), last = try session(in: app), other = try session(in: docs)
+        _ = try session()
+        let ofFirst = try store.addCompanion(to: first.id, options: CompanionOptions(cwd: "/tmp")).get()
+        let ofLast = try store.addCompanion(to: last.id, options: CompanionOptions(cwd: "/tmp")).get()
+        try store.promoteCompanion(ofFirst.id, to: .afterOwnGroup).get()
+        try store.promoteCompanion(ofLast.id, to: .afterOwnGroup).get()
+        #expect(current.sessions(inFolder: app.id).map(\.id) == [first, ofFirst, last, ofLast].map(\.id))
+        #expect(current.sessions(inFolder: docs.id).map(\.id) == [other.id])
+    }
+
     @Test func removingAFolderKeepsItsSessionsAndFiles() throws {
         let app = try add("app")
         let inside = try session(in: app)

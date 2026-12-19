@@ -2,7 +2,7 @@ import Foundation
 
 /// CompanionPromotion is where a companion made a top-level session lands.
 public enum CompanionPromotion: Equatable, Sendable {
-    /// afterOwnGroup lands right after the group the companion leaves.
+    /// afterOwnGroup lands right after the group the companion leaves, in the same folder.
     case afterOwnGroup
     /// workspace lands before the `slot`th top-level session of the workspace, nil or past the end appending.
     case workspace(UUID, slot: Int?)
@@ -43,8 +43,9 @@ extension AppStore {
         case .success(let target):
             guard let row = session(withID: id) else { return .failure(.noSuchSession) }
             let held = snoozeHeldIDs()
+            let folder = folder(forPromoting: id, to: placement)
             row.parentID = nil
-            row.folderID = folder(beside: placement)
+            row.folderID = folder
             relocate([id], toWorkspace: target.workspace, before: target.anchor, parentChanged: true)
             settleSnoozeShowing(since: held)
             holdSnoozeHiddenSelection()
@@ -96,9 +97,12 @@ extension AppStore {
         }
     }
 
-    private func folder(beside placement: CompanionPromotion) -> UUID? {
-        guard case .beside(let anchor, _) = placement else { return nil }
-        return folder(ofSession: anchor)?.id
+    private func folder(forPromoting id: UUID, to placement: CompanionPromotion) -> UUID? {
+        switch placement {
+        case .afterOwnGroup: folder(ofSession: id)?.id
+        case .beside(let anchor, _): folder(ofSession: anchor)?.id
+        case .workspace: nil
+        }
     }
 
     /// promotionPlacement is `placement` as the anchor an owner elsewhere places companion `id` by, nil for
