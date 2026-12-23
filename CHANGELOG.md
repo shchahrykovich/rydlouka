@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.15.0 - 2026-12-23
+
+### New Features
+
+- **A new folder view.** The file list is quieter, and a switch above it chooses what it shows: Files, Changes or Sizes
+- **Changes** shows the files changed since the last commit, with their lines. It also lists the other git worktrees with work that is not in the main branch, so you can review them. Rydlouka only reads the repository
+- **Sizes** shows the space each folder takes on disk, largest first, and the largest files
+- **Edit a text file in the folder view.** Click **Edit** or press ⌘E, and ⌘S to save. The text is also saved when you open another file, press Esc, leave the folder or quit. If the file changed on disk, nothing is overwritten, and you choose which text to keep
+- **Find files by name** in the whole folder with ⌘F
+- `rydloukactl folder show --list files|changes|sizes` chooses the list
+
+### Bug Fixes
+
+- ⌘F in a folder opened the search of the terminal hidden behind it
+- long lines in the folder view were cut. Now they wrap
+
 ## v1.14.0 - 2026-12-23
 
 ### New Features
