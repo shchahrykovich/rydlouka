@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.14.0 - 2026-12-23
+
+### New Features
+
+- **Faster pages for code, logs, diffs and markdown.** They are now native views, not web pages. Find works like the terminal search, and code and logs use the terminal font and size. `]` and `[` go to the next and previous heading in markdown. Your choices in Settings ▸ Pages still apply
+- **CSV and TSV files open as tables.** The first row stays in view while you scroll. The **Columns** button shows the file as it is written
+- **Reload a page with ⌘R.** It reloads the page in front of you. **View ▸ Reload Page** does the same
+- **Show only chosen sessions in the sidebar.** `rydloukactl sidebar projection` saves a named list of sessions and shows it. Channels, folders and automations are hidden while the list is shown
+- `rydloukactl insert` puts text into the page field or question that has the keyboard
+- `rydloukactl session overlay open --url` has two new options: `--esc` closes or hides the page with Esc, and `--file-drops` lets a local web app take files that you drop on it
+
+### Improved
+
+- **Usage ▸ Limits** also shows the other limits of your plan, such as "This week, Fable"
+- an approval prompt of the agy agent shows the session as blocked. Install the agent hooks again to get this
+- the iPhone app, when you build it from this version: images in the terminal, a sideways swipe between split panes, links you can open or copy from a selection, saved Compose drafts, and a clear reason when a host cannot be reached
+
+### Bug Fixes
+
+- **Usage** counted Opus 5.6 and Fable 5.2 at the higher prices of older models. Stored costs are calculated again
+- a long line, such as a URL, was cut into parts when a session was attached again. Sessions that already run keep the old behavior until you restart them
+- dragging a window by its title bar could do nothing on macOS 27.2 and later
+- a web page flashed white when it opened over a dark theme
+- a file dropped on a dialog, picker or search bar went to the terminal behind it
+- a finished Codex session could stay marked as blocked because of a question inside a code block
+- agterm-server on Linux could leak memory
+
 ## v1.13.0 - 2026-12-19
 
 ### New Features
