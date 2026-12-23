@@ -122,7 +122,9 @@ public enum FolderGit {
         return named(patch, old: (file as NSString).lastPathComponent, new: (file as NSString).lastPathComponent)
     }
 
-    private static let diffOptions = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=dirty"]
+    // any other submodule format starts a git inside the submodule, which follows that repository's settings
+    private static let diffOptions = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=dirty",
+                                      "--submodule=short"]
 
     private static func mainBranches(in folder: String) -> [Main] {
         let remote = line(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], in: folder).flatMap { ref in
@@ -200,9 +202,12 @@ public enum FolderGit {
     }
 
     /// Settings that empty the filters the repository's own configuration names. Those of the user's configuration, such as Git LFS, stay.
-    private static func neutral(in folder: String) -> [String: String] {
+    /// nil when a name is not plain ASCII: it could not be given back to git byte for byte, and its filter would run.
+    private static func neutral(in folder: String) -> [String: String]? {
         let query = ["--includes", "--null", "--name-only", "--get-regexp", "^filter\\..*\\.(clean|smudge|process|required)$"]
-        let keys = Set(["--local", "--worktree"].flatMap { output(["config", $0] + query, in: folder).map { fields($0) } ?? [] })
+        let names = ["--local", "--worktree"].flatMap { (output(["config", $0] + query, in: folder) ?? Data()).split(separator: 0) }
+        guard names.allSatisfy({ $0.allSatisfy { $0 < 0x80 } }) else { return nil }
+        let keys = Set(names.map { String(decoding: $0, as: UTF8.self) })
         var settings = ["GIT_CONFIG_COUNT": "\(keys.count)"]
         for (index, key) in keys.enumerated() {
             settings["GIT_CONFIG_KEY_\(index)"] = key
@@ -222,7 +227,10 @@ public enum FolderGit {
             .merging(["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_LITERAL_PATHSPECS": "1",
                       "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none", "LC_ALL": "C"]) { $1 }
         // reading files is what runs filters
-        if arguments.first == "diff" { process.environment?.merge(neutral(in: folder)) { $1 } }
+        if arguments.first == "diff" {
+            guard let settings = neutral(in: folder) else { return nil }
+            process.environment?.merge(settings) { $1 }
+        }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

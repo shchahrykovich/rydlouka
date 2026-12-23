@@ -95,6 +95,50 @@ extension FolderGitTests {
         #expect(FolderGit.patch(of: change, in: root.path, since: nil).contains("+two"))
         #expect(!FileManager.default.fileExists(atPath: mark))
     }
+
+    @Test func neitherASubmoduleNorAFilterNameThatIsNotTextStartsAProgram() throws {
+        let program = try #require(FolderGit.programs.first(where: FileManager.default.isExecutableFile(atPath:)))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("agterm-git-\(UUID().uuidString)").resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inner = root.appendingPathComponent("inner"), file = root.appendingPathComponent("a.txt")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        func git(_ folder: URL, _ arguments: String...) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: program)
+            process.arguments = ["-C", folder.path, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"] + arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0, "\(arguments)")
+        }
+        let filter = Data("own".utf8) + [0xFF]
+        for folder in [inner, root] {
+            try git(folder, "init", "-q", "-b", "main")
+            try "one\n".write(to: folder.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            if folder == root { try (Data("a.txt filter=".utf8) + filter).write(to: root.appendingPathComponent(".gitattributes")) }
+            try git(folder, "add", "-A")
+            try git(folder, "commit", "-q", "-m", "one")
+        }
+        try "two\n".write(to: inner.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        try git(inner, "commit", "-q", "-a", "-m", "two")
+        let external = root.appendingPathComponent(".git/external").path, clean = root.appendingPathComponent(".git/clean").path
+        try git(inner, "config", "diff.external", "touch '\(external)'; true")
+        try git(root, "config", "diff.submodule", "diff")
+
+        let change = try #require(FolderGit.read(root.path)?.uncommitted.first)
+        #expect(change.path == inner.path)
+        #expect(FolderGit.patch(of: change, in: root.path, since: nil).contains("+Subproject commit"))
+        #expect(!FileManager.default.fileExists(atPath: external))
+
+        let config = root.appendingPathComponent(".git/config")
+        let section = Data("[filter \"".utf8) + filter + Data("\"]\n\tclean = \"touch '\(clean)'; cat\"\n".utf8)
+        try (Data(contentsOf: config) + section).write(to: config)
+        try "two\n".write(to: file, atomically: true, encoding: .utf8)
+        _ = FolderGit.read(root.path)
+        _ = FolderGit.patch(of: FolderChange(path: file.path, kind: .changed), in: root.path, since: nil)
+        #expect(!FileManager.default.fileExists(atPath: clean))
+    }
 }
 
 struct FolderSizesTests {
