@@ -78,7 +78,7 @@ final class ControlServer {
     var hudAutoHide: [UUID: HudAutoHide] = [:]
     /// Live info-line expiry timers, one per session; `ControlServer+SessionInfo` owns the logic.
     var infoAutoHide: [UUID: InfoAutoHide] = [:]
-    /// hudGeometryPending holds the sessions whose HUD body rewrite is queued for this main-actor turn.
+    /// hudGeometryPending holds the sessions whose HUD layout update is queued for this main-actor turn.
     var hudGeometryPending: Set<UUID> = []
     /// The clock HUD expiry deadlines are stamped from.
     var hudClock: () -> Date = Date.init
@@ -829,7 +829,7 @@ final class ControlServer {
                 .configReload, .themeSet, .themeList,
                 .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarWorkspaceWeight, .sidebarExpand,
                 .sidebarCollapse, .sidebarWidth, .windowView, .sidebarPanelOpen, .sidebarPanelClose, .sidebarPanelReload,
-                .sidebarPanelCollapse, .sidebarPanelExpand, .sessionType, .sessionCopy,
+                .sidebarPanelCollapse, .sidebarPanelExpand, .sidebarProjectionSet, .sidebarProjectionShow, .sidebarProjectionDelete, .sessionType, .sessionCopy,
                 .sessionPaste, .sessionPasteText, .sessionSelectAll,
                 .sessionSearch, .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize,
                 .sessionOverlayReload, .sessionOverlayNavigate,
@@ -843,7 +843,7 @@ final class ControlServer {
                 .sessionDetach, .sessionReattach, .sessionReconnect, .workspaceDetach, .workspaceReattach,
                 .restoreClear, .restoreCapture, .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree,
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck, .remoteList,
-                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence,
+                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence, .insert,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
                 .folderMove, .folderSession, .folderTake, .folderOpen, .folderButtons, .workspaceButtons,
                 .resourceList, .resourceAdd, .resourceSet, .resourceShow, .resourceStart, .resourceStop, .resourceRemove,

@@ -77,6 +77,9 @@ final class AppActions {
     /// palette. Wired in the scene `.task`.
     var palette: PaletteController?
 
+    // the switcher leaves first responder in place while cycling
+    weak var sessionSwitcher: SessionSwitcher?
+
     /// Both theme slots captured when the picker opened, restored on Esc/cancel. Snapshotting the WHOLE pair
     /// keeps the revert flip-safe across a mid-preview macOS appearance switch, whichever slot the preview
     /// wrote. `themePreviewActive` gates preview/commit/cancel so the hooks are inert outside the picker.
@@ -525,12 +528,11 @@ final class AppActions {
         toggleFlag(id)
     }
 
-    /// Flip the sidebar between the workspace tree and the flagged working-set view. Shared by the
-    /// bottom-bar toggle, the View menu, the palette and `sidebar.mode`; `ContentView` animates the switch.
+    /// toggleFlaggedView flips the sidebar between the workspace tree and the flagged view, and leaves a projection for
+    /// the tree; the footer, View menu, palette and keymap share it.
     func toggleFlaggedView() {
         guard uiActionsEnabled else { return }
-        guard let store else { return }
-        store.setSidebarMode(store.sidebarMode == .flagged ? .tree : .flagged)
+        store?.applySidebarViewMode(.toggle)
     }
 
     /// Unflag every session across all workspaces, confirming first when at least one is flagged (a bulk
@@ -870,7 +872,7 @@ final class AppActions {
     /// terminal, as on the sidebar.
     static func htmlPageOwnsKeys(responder: NSResponder?, session: Session?) -> Bool {
         let view = responder as? NSView
-        if let view, sequence(first: view, next: \.superview).contains(where: { $0 is HtmlOverlayWebView }) {
+        if let view, sequence(first: view, next: \.superview).contains(where: { $0 is OverlayPageView }) {
             return true
         }
         if view is GhosttySurfaceView { return false }

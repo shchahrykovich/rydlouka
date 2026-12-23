@@ -77,15 +77,16 @@ extension WorkspaceSidebar.Coordinator {
 
     /// The visible content of every row, for the snapshot a rebuild takes and for the next diff against it.
     func rowContents() -> [(UUID, RowContent)] {
-        store.workspaces.flatMap { workspace in
-            [(workspace.id, rowContent(forWorkspace: workspace))] + placeContents(of: workspace)
-                + workspace.sessions.map { ($0.id, rowContent(forSession: $0, workspaceName: workspace.name)) }
+        let (shows, projected) = (rowFilter(), store.projectedSessionIDs)
+        return store.workspaces.flatMap { workspace in
+            [(workspace.id, rowContent(forWorkspace: workspace, shows: shows))] + placeContents(of: workspace)
+                + workspace.sessions.map { ($0.id, rowContent(forSession: $0, workspaceName: workspace.name, projected: projected)) }
         }
     }
 
     /// The visible content of a workspace row.
-    func rowContent(forWorkspace workspace: Workspace) -> RowContent {
-        let badge = workspaceBadge(workspace)
+    func rowContent(forWorkspace workspace: Workspace, shows: (Session) -> Bool) -> RowContent {
+        let badge = workspaceBadge(workspace, shows: shows)
         return RowContent(label: workspace.name, hasSplit: false, splitAxis: .leftRight,
                           unseen: badge.count, notifies: badge.notifies,
                           indicator: foldedIndicator(of: workspace), flagged: false,
@@ -97,13 +98,13 @@ extension WorkspaceSidebar.Coordinator {
 
     /// The visible content of a session row.  Both callers pass the owning
     /// `workspaceName` in, so the label needs no per-session lookup and the reconcile stays linear.
-    func rowContent(forSession session: Session, workspaceName: String) -> RowContent {
+    func rowContent(forSession session: Session, workspaceName: String, projected: Set<UUID>?) -> RowContent {
         RowContent(label: rowLabel(for: session, workspaceName: workspaceName), hasSplit: session.hasSplit,
                    splitAxis: session.splitAxis,
                    unseen: effectiveUnseen(store.countedUnseen(of: session)),
                    indicator: session.agentIndicator, flagged: session.flagged,
                    focusMember: false, presentationNotice: presentationNotice(for: session), tint: session.tint, icon: customIcon(session),
-                   foldedAttention: foldedAttention(forSession: session.id), companion: session.parentID != nil,
+                   foldedAttention: foldedAttention(forSession: session.id, projected: projected), companion: session.parentID != nil,
                    info: sessionInfo(for: session), active: !session.isStopped,
                    symbol: session.resource?.rule.symbolName(isPage: session.content == .page))
     }

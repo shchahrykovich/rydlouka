@@ -116,7 +116,7 @@ extension WorkspaceSidebar.Coordinator {
             field.setAccessibilityLabel(workspace?.name ?? "")
             // roll-up badge so an unseen notification stays visible when the workspace is collapsed
             // (gated by the Settings badge toggle, like the session badge below)
-            if let badge = workspace.map(workspaceBadge) {
+            if let badge = workspace.map({ workspaceBadge($0, shows: rowFilter()) }) {
                 applyBadge(toCell: cell, count: badge.count)
                 cell.badge.color = badge.notifies ? MarkColor.notifications : MarkColor.messages
             }
@@ -136,7 +136,7 @@ extension WorkspaceSidebar.Coordinator {
             field.setAccessibilityIdentifier("session-row")
             // the row's value carries its name, so the companion role goes in the label
             field.setAccessibilityLabel(session?.parentID != nil ? "companion" : nil)
-            cell.setCompanionMarker(foldedAttention(forSession: node.id))
+            cell.setCompanionMarker(foldedAttention(forSession: node.id, projected: store.projectedSessionIDs))
             applyBadge(toCell: cell, count: effectiveUnseen(session.map(store.countedUnseen(of:)) ?? 0))
             cell.statusIcon.apply(effectiveIndicator(forSession: node.id))
             cell.setProgress(rowProgress(for: session))
@@ -390,11 +390,7 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
-    /// The row's label: the session `displayName` in tree mode, its `listLabel` in the flagged layouts, and
-    /// `label : workspace` in the `flat` one, so a flagged row from a different workspace stays distinguishable. The cell path (`cellForRow`) only has the node id, so it resolves
-    /// the session by id (and the workspace only in flagged mode, where the name is shown — tree mode
-    /// skips that O(n) scan); the reconcile path passes the already-loaded session + name (see
-    /// `rowLabel(for:workspaceName:)`) to stay off the O(n) lookups.
+    // the cell path has only the node id; the reconcile path passes the loaded session and name to skip these O(n) lookups
     private func rowLabel(forSession id: UUID) -> String {
         guard let session = store.session(withID: id) else { return "" }
         let workspaceName = flaggedLayout == .flat ? store.workspace(forSession: id)?.name ?? "" : ""

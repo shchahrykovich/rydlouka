@@ -39,7 +39,7 @@ struct PaneEnvironment {
     var presenceCleared: @MainActor () async -> Void = {}
     /// pageHost serves handed-over pages' channels and forwards; nil refuses pages that need either.
     var pageHost: PageHost?
-    /// keepsHostSize is the Keep current size setting, read before each attach.
+    /// keepsHostSize is read before each attach.
     var keepsHostSize: @MainActor () -> Bool = { false }
     /// hostGrid is nil when the read failed.
     var hostGrid: @MainActor (CatalogPane) async -> PtyGrid? = { _ in nil }
@@ -604,6 +604,8 @@ final class PaneSession {
             }
             client?.refreshLeads()
             if attach == nil, phase == .opening || phase == .reconnecting { startAttach() }
+            // the stream can drop alone, and a lead kept through it gets no new role report
+            if phase == .live, tracker?.role == .leader { pages.reopenLink(pane: pane.identity) }
         case .unsupported:
             agreed = false
             dropAsk(refuse: false)
@@ -710,6 +712,7 @@ final class PaneSession {
         phase = .live
         reachedLive = true
         retheme()
+        pages.reopenLink(pane: pane.identity)
         syncPageInput()
         awaitingOutput = true
         Task { [weak self, env] in
@@ -881,6 +884,7 @@ final class PaneSession {
             phase = .gone
             return
         }
+        pages.dropLink(pane: pane.identity)
         select(sibling)
         show(sibling.identity)
         phoneSize = false

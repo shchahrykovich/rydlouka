@@ -61,8 +61,8 @@ extension ControlServer: ClosedPageReopening {
         let viewer = source.kind.isViewer
         return ControlSessionOverlayOpenOptions(command: "", cwd: nil, wait: false, sizePercent: page.kind == .image ? nil : page.sizePercent,
                                                 backgroundColor: nil, page: source, navigation: page.navigation,
-                                                javascript: page.javascript, acceptFiles: page.acceptFiles,
-                                                chromeless: page.chromeless, persistent: page.persistent, browse: page.browse,
+                                                javascript: page.javascript, acceptFiles: page.acceptFiles, fileDrops: page.fileDrops == true,
+                                                chromeless: page.chromeless, persistent: page.persistent, browse: page.browse, esc: page.esc,
                                                 clicked: viewer || page.browse,
                                                 textLog: log ? TextLog(tail: TextPage.defaultTail, follow: true) : nil)
     }

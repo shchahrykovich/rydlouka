@@ -98,6 +98,76 @@ struct TerminalViewTests {
         #expect(arrows.isEmpty)
     }
 
+    // a real pan reports zero translation at .began, which read every sideways start as vertical
+    @Test(arguments: [("kept", -200.0, 0.0, 10.0, 0), ("kept split", -10.0, -3000.0, 10.0, 0), ("kept split", -100.0, -3000.0, 10.0, 1),
+                      ("kept split", -100.0, -3000.0, 600.0, 0), ("fitted split", -100.0, 0.0, 10.0, 0), ("fitted split", -100.0, -3000.0, 10.0, 1),
+                      ("fitted split", 260.0, 0.0, 10.0, -1)])
+    func aSidewaysDragPansAKeptGridToItsEdgeAndOnlyThenTurnsToTheSplitPaneBesideIt(setup: String, past: Double, flick: Double, rise: Double, step: Int) {
+        let kept = setup.hasPrefix("kept")
+        let screen = TerminalScreen(cols: 200, rows: 5)
+        var arrows: [Data] = []
+        screen.openInput(typed: { _ in }, gesture: { arrows.append($0) })
+        screen.feed(Data("\u{1b}[?1049h\u{1b}[?1007h".utf8))
+        let host = TerminalHost()
+        host.frame = CGRect(x: 0, y: 0, width: 320, height: 200)
+        host.attach(screen)
+        host.canvas.terminal = screen.terminal
+        if kept { host.fixed = KeptGrid(grid: PtyGrid(cols: 200, rows: 5), pane: UUID()) }
+        var turned: [Int] = []
+        if setup.hasSuffix("split") { host.switchPane = { turned.append($0) } }
+        let pan = FixedPan()
+        host.addGestureRecognizer(pan)
+        let edge = kept ? 200 * host.canvas.cell.width - 320 : 0
+        let travel = CGFloat(past) - (past < 0 ? edge : 0)
+
+        let steps: [(UIGestureRecognizer.State, CGPoint, CGPoint)] = [(.began, .zero, CGPoint(x: past < 0 ? -900 : 900, y: rise)),
+                                                                     (.changed, CGPoint(x: travel, y: -60), CGPoint(x: 0, y: 2000)),
+                                                                     (.ended, .zero, CGPoint(x: flick, y: 2000))]
+        for (state, moved, speed) in steps {
+            pan.moved = moved
+            pan.speed = speed
+            pan.state = state
+            host.scrolled(pan)
+        }
+        host.tick(0.05)
+        #expect(arrows.isEmpty)
+        #expect(turned == (step == 0 ? [] : [step]))
+        #expect(host.canvas.origin.x == (past < 0 ? edge : 0))
+    }
+
+    // a swipe over a page went to iOS's Back, and one that takes every drag would leave a wide table unscrollable
+    @Test(arguments: [(0.0, -1.0, true), (0.0, 1.0, false), (150.0, 1.0, true), (300.0, -1.0, false)])
+    func aWideTableInAPageKeepsADragOnlyWhileItHasMoreToShow(offset: Double, dx: Double, scrolls: Bool) {
+        let page = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let table = UIScrollView(frame: CGRect(x: 10, y: 10, width: 300, height: 80))
+        table.contentSize = CGSize(width: 600, height: 80)
+        table.contentOffset.x = offset
+        page.addSubview(table)
+
+        #expect(PageSwipe.scrolls(page, at: CGPoint(x: 50, y: 50), by: dx) == scrolls)
+        #expect(!PageSwipe.scrolls(page, at: CGPoint(x: 50, y: 300), by: dx))
+    }
+
+    // a slow drag of a selection handle that waited for the swipe switched panes instead
+    @Test func aPagesScrollingAndBackWaitForTheSwipeButItsSelectionHandlesDoNot() {
+        let screen = UIView(), page = UIView(), scroll = UIScrollView(), handle = UIView()
+        screen.addSubview(page)
+        page.addSubview(scroll)
+        scroll.addSubview(handle)
+        let swipe = PageSwipe { _, _ in }
+        swipe.attach(to: page)
+        let pan = page.gestureRecognizers![0]
+        func waits(_ view: UIView, _ other: UIGestureRecognizer = UIPanGestureRecognizer()) -> Bool {
+            view.addGestureRecognizer(other)
+            return swipe.gestureRecognizer(pan, shouldBeRequiredToFailBy: other)
+        }
+
+        #expect(waits(screen))
+        #expect(waits(scroll))
+        #expect(!waits(handle))
+        #expect(!waits(screen, UIScreenEdgePanGestureRecognizer()))
+    }
+
     // a glide that ran out short of half a row eased back against its own direction
     @Test(arguments: [(52.0, -16.0), (52.0, 16.0), (-300.0, 9.0), (2500.0, -0.5), (-2500.0, 0.0)])
     func aLandingGlideOnlyMovesAheadAndRestsOnAWholeRow(velocity: Double, carry: Double) throws {
@@ -124,8 +194,9 @@ struct TerminalViewTests {
 }
 
 private final class FixedPan: UIPanGestureRecognizer {
-    private var speed: CGFloat = 2000
-    override func translation(in view: UIView?) -> CGPoint { .zero }
-    override func velocity(in view: UIView?) -> CGPoint { CGPoint(x: 0, y: speed) }
-    override func setTranslation(_ translation: CGPoint, in view: UIView?) { speed = 0 }
+    var moved = CGPoint.zero
+    var speed = CGPoint(x: 0, y: 2000)
+    override func translation(in view: UIView?) -> CGPoint { moved }
+    override func velocity(in view: UIView?) -> CGPoint { speed }
+    override func setTranslation(_ translation: CGPoint, in view: UIView?) { speed = .zero }
 }

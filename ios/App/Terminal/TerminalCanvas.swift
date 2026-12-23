@@ -16,7 +16,7 @@ final class TerminalCanvas: UIView {
     var selection: TerminalSelection? {
         didSet { setNeedsDisplay() }
     }
-    /// visibleHeight is how much of the canvas the keyboard leaves; the drawing moves up so the cursor row shows in it.
+    /// visibleHeight is how much of the canvas the keyboard or an editor over its bottom leaves; the drawing moves up so the cursor row shows in it.
     var visibleHeight: CGFloat? {
         didSet { if visibleHeight != oldValue { setNeedsDisplay() } }
     }
@@ -45,8 +45,19 @@ final class TerminalCanvas: UIView {
     var blinks = false {
         didSet { if blinks != oldValue { syncBlink() } }
     }
+    /// hidesCursor hides the cursor while another editor holds the caret.
+    var hidesCursor = false {
+        didSet {
+            guard hidesCursor != oldValue else { return }
+            syncBlink()
+            // a steady cursor has no timer for syncBlink to restart, so its visibility is set here
+            if blinkTimer == nil { setCursorHidden(hidesCursor) }
+        }
+    }
     private var drawn: [VTRowID: (cells: [VTCell], row: Row)] = [:]
     private var drawnColors: Colors?
+    // images at the size they are drawn, since scaling one again for every frame of a scroll drops frames
+    private let scaled = NSCache<NSString, CGImage>()
     private var face: Face
     // the cursor has a layer of its own so a blink toggles it without redrawing the rows
     private let cursorLayer = CALayer()
@@ -80,6 +91,7 @@ final class TerminalCanvas: UIView {
         isOpaque = true
         contentMode = .redraw
         layer.addSublayer(cursorLayer)
+        scaled.totalCostLimit = 32 << 20
     }
 
     /// Face is the three fonts of one size and the cell they share.
@@ -129,9 +141,12 @@ final class TerminalCanvas: UIView {
         }
         context.translateBy(x: -origin.x, y: cell.height - shift - origin.y)
         context.textMatrix = .identity
-        for (y, row) in prepare(frame) {
-            draw(row, at: CGFloat(y) * cell.height, in: context)
-        }
+        let rows = prepare(frame)
+        drawImages(of: frame, .belowBackground, in: context)
+        for (y, row) in rows { drawBackgrounds(row, at: CGFloat(y) * cell.height, in: context) }
+        drawImages(of: frame, .belowText, in: context)
+        for (y, row) in rows { drawText(row, at: CGFloat(y) * cell.height, in: context) }
+        drawImages(of: frame, .aboveText, in: context)
         drawSelection(frame, in: context)
         drawCursor(frame)
         framed(Self.color(frame.background), CGFloat(frame.cells.count) * cell.height - shift - origin.y)
@@ -200,7 +215,7 @@ final class TerminalCanvas: UIView {
         format.opaque = false
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             context.cgContext.textMatrix = .identity
-            draw(row, at: 0, in: context.cgContext)
+            drawText(row, at: 0, in: context.cgContext)
         }.cgImage
     }
 
@@ -211,11 +226,11 @@ final class TerminalCanvas: UIView {
 
     // 0.6 s is Ghostty's blink interval
     private func syncBlink() {
-        let run = cursorBlinks && blinks && window != nil
+        let run = cursorBlinks && blinks && !hidesCursor && window != nil
         guard run != (blinkTimer != nil) else { return }
         blinkTimer?.invalidate()
         blinkTimer = nil
-        setCursorHidden(false)
+        setCursorHidden(hidesCursor)
         guard run else { return }
         blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.setCursorHidden(!(self?.cursorLayer.isHidden ?? true)) }
@@ -302,7 +317,45 @@ final class TerminalCanvas: UIView {
         return end
     }
 
-    private func draw(_ row: Row, at top: CGFloat, in context: CGContext) {
+    private func drawImages(of frame: VTFrame, _ layer: VTImage.Layer, in context: CGContext) {
+        for piece in frame.images where piece.layer == layer {
+            let box = CGRect(x: piece.rect.minX * cell.width, y: piece.rect.minY * cell.height,
+                             width: piece.rect.width * cell.width, height: piece.rect.height * cell.height)
+            let (x, y) = (box.width / piece.source.width, box.height / piece.source.height)
+            let scale = window?.screen.scale ?? 3
+            func pixels(_ length: CGFloat) -> CGFloat { (length * scale).rounded() / scale }
+            let size = CGSize(width: pixels(CGFloat(piece.image.width) * x), height: pixels(CGFloat(piece.image.height) * y))
+            context.saveGState()
+            // the whole image clipped, since a cell that covers part of it leaves pieces, and crops would show their edges
+            context.clip(to: box)
+            // a placement can run past the last column, where a kept-size pane leaves empty space
+            context.clip(to: CGRect(x: 0, y: box.minY, width: CGFloat(frame.cols) * cell.width, height: box.height))
+            context.translateBy(x: pixels(box.minX - piece.source.minX * x), y: pixels(box.minY - piece.source.minY * y) + size.height)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(sized(piece, to: size, scale: scale), in: CGRect(origin: .zero, size: size))
+            context.restoreGState()
+        }
+    }
+
+    /// sized is the piece's image in the canvas's own pixels, or as it came when that would take more than two screens.
+    private func sized(_ piece: VTImage, to size: CGSize, scale: CGFloat) -> CGImage {
+        let (width, height) = (Int((size.width * scale).rounded()), Int((size.height * scale).rounded()))
+        guard width > 0, height > 0, size.width * size.height <= 2 * bounds.width * bounds.height else { return piece.image }
+        let key = "\(piece.generation) \(width) \(height)" as NSString
+        if let image = scaled.object(forKey: key) { return image }
+        guard let space = PngDecoder.space,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else {
+            return piece.image
+        }
+        context.interpolationQuality = .high
+        context.draw(piece.image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage() else { return piece.image }
+        scaled.setObject(image, forKey: key, cost: width * height * 4)
+        return image
+    }
+
+    private func drawBackgrounds(_ row: Row, at top: CGFloat, in context: CGContext) {
         let scale = window?.screen.scale ?? 3
         for background in row.backgrounds {
             // both edges on device pixels, so neighboring cells share an edge and no seam shows between them
@@ -311,6 +364,10 @@ final class TerminalCanvas: UIView {
             context.setFillColor(background.color)
             context.fill(CGRect(x: left, y: top, width: right - left, height: cell.height))
         }
+    }
+
+    private func drawText(_ row: Row, at top: CGFloat, in context: CGContext) {
+        let scale = window?.screen.scale ?? 3
         let ascent = CTFontGetAscent(face.regular)
         for run in row.runs {
             context.saveGState()

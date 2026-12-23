@@ -29,9 +29,10 @@ final class SessionSwitcher {
     /// recent-sessions popover so the two list the same sessions.
     static let maxCandidates = 10
 
-    init(library: WindowLibrary, canSwitch: @escaping () -> Bool) {
-        self.library = library
-        self.canSwitch = canSwitch
+    init(actions: AppActions) {
+        self.library = actions.library
+        self.canSwitch = { actions.uiActionsEnabled }
+        actions.sessionSwitcher = self
     }
 
     /// Install the local monitors once: `.keyDown` for Ctrl+Tab / Ctrl+Shift+Tab / Esc, and
@@ -73,17 +74,17 @@ final class SessionSwitcher {
         if isActive, !event.modifierFlags.contains(.control) { commit() }
     }
 
-    /// Snapshot the MRU order (live sessions only, capped at `maxCandidates`) and pre-select the previous
-    /// session; no-op with fewer than two sessions. Scoped to the VISIBLE/FILTERED set (`navigableSessions`
-    /// — the flagged set in flagged mode, the MARKED workspaces' sessions while the filter applies, else
-    /// all), so clearing the flag or suspending the filter restores the full MRU.
+    /// Snapshot the MRU order of what the sidebar lists (`navigableSessions`, live sessions only, capped at
+    /// `maxCandidates`) and pre-select the previous session; no-op with nothing else to switch to.
     private func begin() {
         guard let store else { return }
         let valid = Set(store.navigableSessions.map(\.id))
         let order = store.sessionRecency.top(Self.maxCandidates, in: valid)
-        guard order.count > 1 else { return }
+        // when the sidebar hides the current session, the first candidate is already the previous session
+        let start = order.first == store.selectedSessionID ? 1 : 0
+        guard order.indices.contains(start) else { return }
         candidates = order
-        index = 1
+        index = start
         isActive = true
     }
 

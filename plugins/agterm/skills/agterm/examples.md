@@ -547,6 +547,23 @@ agtermctl sidebar mode tree                               # back to the full tre
 agtermctl session flag clear                              # unflag everything in the window
 ```
 
+## Show only some sessions in the sidebar
+
+A projection is a named list of sessions the sidebar shows in place of the tree, under their workspace rows.
+It lives in memory per window, so a script or custom command rebuilds it after a restart.
+
+```bash
+agtermctl sidebar projection set work "$AGTERM_SESSION_ID" a1b2 c3d4   # store it (does not show it)
+agtermctl sidebar projection show work                                 # the sidebar now lists only these
+ids=$(agtermctl tree --json | jq -r '[.result.tree.workspaces[].sessions[]
+  | select((.status // "idle") != "idle") | .id] | .[]')
+agtermctl sidebar projection set busy $ids                             # sessions with a status right now
+agtermctl sidebar projection show busy
+agtermctl sidebar mode tree                                            # back to the ordinary tree
+```
+
+The `recent-projection` cookbook recipe keeps such a list current from `status` and `statusSince`.
+
 ## Acknowledge a driven session's notifications without stealing focus
 
 An orchestrator relaying a session's output elsewhere (Telegram, another agent) fires `notify` to signal
@@ -600,12 +617,9 @@ agtermctl workspace focus off --target a1b2                   # unmark it; the t
 member with the whole tree still on screen and applied ONCE with `workspace filter on`. `workspace
 filter off` suspends it WITHOUT losing the set, so peeking at everything and coming back costs one call
 each way. Membership reads back per workspace as `focused`, the flag as the tree-level
-`workspaceFilter`, and a workspace row renders iff
-`sidebarVisible && ((sidebarMode == "tree" && (!workspaceFilter || focused)) || (sidebarMode == "flagged" &&
-sidebarFlaggedLayout == "tree" && one of its sessions is flagged))` — no workspace row renders at
-all with the sidebar hidden or under the flat flagged list, and the flagged tree ignores the filter; in `tree`
-mode with the filter off the whole tree is on screen regardless of membership, and only with the filter
-on does visibility narrow to the members. `filter on` with nothing marked is refused, so an applied
+`workspaceFilter` (the full row-visibility rule is on the `focused` field in reference.md's `tree` section). In
+the ordinary tree with the filter off the whole tree is on screen regardless of membership, and only with the
+filter on does visibility narrow to the members; the flagged view and a projection ignore it. `filter on` with nothing marked is refused, so an applied
 filter always has a visible member and the pair can never disagree with what is on screen.
 
 ```bash
@@ -1083,7 +1097,7 @@ pane supplies the size, 80% cap, anchor, and 10% edge margin; `--sticky` drops t
 lifts the WIDTH cap to 100. A hidden pane keeps its HUD and shows it again
 when restored; closing the pane closes its HUD.
 
-`session hud update` repaints in place, no re-spawn and no blink, and it replaces the whole spec: `--detail`,
+`session hud update` repaints in place with no blink, and it replaces the whole spec: `--detail`,
 the spinner, `--text-color`, `--pane`, and `--pane-id` are dropped unless repeated. `--spinner-style bar|braille|circle|blocks|dot` picks the look and
 turns the spinner on by itself (`dot` blinks instead of animating, for a panel up for minutes), and an
 update may switch style mid-flight; `--spinner-style none` stops it, which is also what a read-back's

@@ -13,7 +13,7 @@ final class HostSessions {
         case noOpenWindows
         case cannotServe(String)
         /// unanswered is a host that did not say what it serves; a refresh or the next connection asks again.
-        case unanswered
+        case unanswered(String)
     }
 
     /// Catalog is one catalog the list shows: a Mac window's, or agterm-server's with no window.
@@ -56,6 +56,9 @@ final class HostSessions {
     private(set) var waking = false
 
     private var blocked: Availability?
+    /// probing is true while a connection's `version` call runs; a stream's reason from before it does not apply yet.
+    private var probing = false
+    var drafts = ComposeDrafts()
     private var server: CatalogFeed?
     private var mac: MacFeed?
     private var folds: [UUID?: Set<UUID>] = [:]
@@ -90,6 +93,8 @@ final class HostSessions {
     }
 
     var availability: Availability {
+        // the reason is from the last connection; while the link is down its own failure is the one shown
+        if case .unanswered = blocked, link.state != .connected { return .waiting }
         if let blocked { return blocked }
         if let server { return server.refusal.map(Availability.cannotServe) ?? .serving }
         guard let mac else { return .waiting }
@@ -97,6 +102,9 @@ final class HostSessions {
         if !mac.windows.isEmpty { return .serving }
         return mac.listed ? .noOpenWindows : .waiting
     }
+
+    /// dropped is why the session list's stream last ended while connected, nil while that connection is checked.
+    var dropped: String? { probing ? nil : server?.dropped ?? mac?.dropped }
 
     /// windows is a Mac's open windows in its window order, the last list kept while the stream is reached again.
     var windows: [CatalogWindowEntry] { mac?.windows ?? [] }
@@ -190,12 +198,14 @@ final class HostSessions {
         case page(PageSession)
     }
 
-    func open(_ id: UUID, window: UUID?, pane showing: UUID? = nil) -> Opened? {
+    /// open shows a page or a pane. `keeping` nil follows Keep current size on each attach; a choice lasts across split
+    /// switches until the pane closes.
+    func open(_ id: UUID, window: UUID?, pane showing: UUID? = nil, keeping: Bool? = nil) -> Opened? {
         if let snapshot = catalogs.first(where: { $0.window == window })?.snapshot,
            let session = Self.session(id, in: snapshot), session.fields.page != nil {
             return openPage(session, window: window).map(Opened.page)
         }
-        return openPane(id, window: window, pane: showing).map(Opened.pane)
+        return openPane(id, window: window, pane: showing, keeping: keeping).map(Opened.pane)
     }
 
     private func openPage(_ session: CatalogSession, window: UUID?) -> PageSession? {
@@ -217,11 +227,11 @@ final class HostSessions {
 
     private var pageHost: PageHost {
         PageHost(channel: { [link] in link.pageLink($0) }, forward: { [link] in link.pageForward($0, onRefused: $1) },
-                 upgradeKey: { [link] in await link.upgradeKey() })
+                 upgradeKey: { [link] in await link.upgradeKey() }, connected: { [link] in link.state == .connected })
     }
 
     /// openPane shows `id` from the catalog of `window`, on `pane` when given, after the pane shown before it has left.
-    func openPane(_ id: UUID, window: UUID?, pane showing: UUID? = nil) -> PaneSession? {
+    func openPane(_ id: UUID, window: UUID?, pane showing: UUID? = nil, keeping: Bool? = nil) -> PaneSession? {
         notice = nil
         if let pane, pane.sessionID == id, pane.phase != .closed, !pane.isLeaving { return pane }
         guard let host = store.hosts.first(where: { $0.id == hostID }), kind != nil,
@@ -242,7 +252,7 @@ final class HostSessions {
         }
         environment.presenceCleared = { await presence.cleared() }
         environment.pageHost = pageHost
-        environment.keepsHostSize = { [defaults] in defaults.bool(forKey: KeepHostSize.key) }
+        environment.keepsHostSize = { [defaults] in keeping ?? defaults.bool(forKey: KeepHostSize.key) }
         environment.hostGrid = { [link, address = host.address] pane in
             guard let argv = try? RemoteSession.screenCommand(host: address, endpoint: pane.endpoint, daemon: pane.daemon) else { return nil }
             let result = await link.run(argv, deadline: 5)
@@ -394,6 +404,10 @@ final class HostSessions {
         case .refused(let error): .refused(error)
         case .unanswered: .unanswered
         }
+    }
+
+    func flag(_ id: UUID, on: Bool, window: UUID?) async -> Outcome {
+        Self.outcome(await run(SessionAction.flagArguments(id, on: on, window: window)))
     }
 
     /// holds says a snooze holds `id` in `window`'s catalog, so opening it first ends that snooze, as a Mac click does.
@@ -579,6 +593,7 @@ final class HostSessions {
     func pause() {
         loading?.cancel()
         loading = nil
+        probing = false
         server?.close()
         mac?.close()
     }
@@ -604,15 +619,24 @@ final class HostSessions {
 
     private func load() {
         loading?.cancel()
+        probing = true
         loading = Task { [weak self] in await self?.loadServed() }
     }
 
     /// loadServed reads `version` on every connection: a Mac updated or downgraded since the last one serves its windows
     /// only when it says so now.
     private func loadServed() async {
+        defer { if !Task.isCancelled { probing = false } }
         guard let host = store.hosts.first(where: { $0.id == hostID }),
               let argv = try? RemoteSession.controlCommand(host: host.address, arguments: ["version"]) else { return }
-        let result = await link.run(argv)
+        if case .unanswered = blocked { blocked = nil }
+        var result: (status: Int32, stdout: String) = (-1, "")
+        var thrown: String?
+        do {
+            result = try await link.attempt(argv)
+        } catch {
+            thrown = LinkFailure.words(error)
+        }
         guard !Task.isCancelled else { return }
         var everyWindow = Host.Kind.servesEveryWindow(stdout: result.stdout)
         switch Host.Kind.probe(status: result.status, stdout: result.stdout) {
@@ -624,10 +648,10 @@ final class HostSessions {
         case .cannotServe:
             blocked = .cannotServe("\(host.name) cannot serve its sessions; update agterm there or run agterm-server")
             return
-        case .noAnswer:
+        case .noAnswer(let why):
             // a host that served on an earlier connection keeps its stream, whose feed reports what fails now
             guard server != nil || mac != nil else {
-                blocked = .unanswered
+                blocked = .unanswered(thrown ?? why)
                 return
             }
             everyWindow = true

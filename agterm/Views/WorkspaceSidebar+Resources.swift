@@ -24,7 +24,7 @@ extension WorkspaceSidebar.Coordinator {
 
     /// The jobs a workspace shows; one that is gone from Automations has no row.
     func automationRows(of workspace: Workspace) -> [WorkspaceAutomation] {
-        guard store.sidebarMode == .tree else { return [] }
+        guard store.showsOrdinaryTree else { return [] }
         guard let jobs = actions.automations?.snapshot?.jobs else { return workspace.automations }
         return workspace.automations.filter { link in jobs.contains { $0.id == link.job } }
     }

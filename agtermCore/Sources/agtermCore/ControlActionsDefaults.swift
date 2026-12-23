@@ -144,6 +144,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("ask.result"))
     }
 
+    func insertText(window _: String, target _: InsertTarget, text _: String) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("insert"))
+    }
+
     func cancelAsk(_: String, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("ask.cancel"))
     }
@@ -411,6 +415,24 @@ public extension ControlActions {
 
     func setWindowView(_: WindowView, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: "window.view is not supported by this control host")
+    }
+
+    /// setSidebarViewMode forwards a nil window to the frontmost-window form and refuses a named one.
+    func setSidebarViewMode(_ mode: ControlSidebarViewMode, window: String?) -> ControlResponse {
+        guard window == nil else { return ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.mode --window")) }
+        return setSidebarViewMode(mode)
+    }
+
+    func setSidebarProjection(_: String, sessions _: [String], window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.projection.set"))
+    }
+
+    func showSidebarProjection(_: String, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.projection.show"))
+    }
+
+    func deleteSidebarProjection(_: String, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.projection.delete"))
     }
 
     func openSidebarPanel(_: ControlSidebarPanelOpenOptions, window _: String?) -> ControlResponse {

@@ -4,7 +4,7 @@ import AppKit
 /// How bright the rows of the ordinary tree are: a workspace or folder where nothing runs, a stopped page or app and the
 /// channels stand behind the rest, and what waits for the user is at full strength. A workspace with one folder of its name stands for the folder.
 extension WorkspaceSidebar.Coordinator {
-    var isProjectTree: Bool { store.sidebarMode == .tree }
+    var isProjectTree: Bool { store.showsOrdinaryTree }
 
     /// The folder a workspace row stands for, so the folder has no row of its own.
     func mergedFolder(of workspace: Workspace) -> WorkspaceFolder? {

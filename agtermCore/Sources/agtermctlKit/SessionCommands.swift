@@ -632,6 +632,11 @@ struct Session: ParsableCommand {
                 (an `agterm:files` event), never their contents.
                 """)
             var acceptFiles = false
+            @Flag(name: .customLong("file-drops"), help: """
+                With --url, --js and --chromeless, let files dropped on the page reach it as in a browser: the page, and the \
+                server it came from, can read the contents of every file and folder dropped. Pasted files stay refused.
+                """)
+            var fileDrops = false
             @Flag(name: .long, help: """
                 With --html, or --url on 127.0.0.1, ::1 or localhost, show the page without agterm's strip naming it; \
                 ⌘W or session overlay close closes it.
@@ -639,6 +644,7 @@ struct Session: ParsableCommand {
             var chromeless = false
             @Flag(name: .long, help: Open.persistentHelp) var persistent = false
             @Flag(name: .long, help: Open.browseHelp) var browse = false
+            @Option(name: .long, help: Open.escHelp) var esc: String?
             @Option(name: .long, help: """
                 Working directory (default: the session's current directory). With --html, grants read access \
                 inside this directory; relative links resolve beside FILE. Without --cwd, the page has no file access.
@@ -690,6 +696,12 @@ struct Session: ParsableCommand {
                 if !javascript { throw ValidationError("--accept-files requires --js") }
             }
 
+            private func validateFileDrops() throws {
+                guard fileDrops else { return }
+                if url == nil || !javascript || !chromeless { throw ValidationError("--file-drops requires --url, --js and --chromeless") }
+                if let rowFlag { throw ValidationError("--file-drops cannot be combined with \(rowFlag)") }
+            }
+
             private var rowFlag: String? { companion ? "--companion" : page ? "--page" : nil }
 
             // the app opens a page path in its own process, where a `<(...)` path names its own descriptor;
@@ -725,6 +737,7 @@ struct Session: ParsableCommand {
                 if navigation, command != nil { throw ValidationError("--navigation requires --html, --url or --markdown") }
                 if javascript, command != nil { throw ValidationError("--js requires --html or --url") }
                 try validateAcceptFiles()
+                try validateFileDrops()
                 if chromeless, command != nil { throw ValidationError("--chromeless requires --html or a loopback --url") }
                 if chromeless, navigation { throw ValidationError("--chromeless cannot be combined with --navigation") }
                 if chromeless, browse { throw ValidationError("--chromeless cannot be combined with --browse") }
@@ -733,6 +746,7 @@ struct Session: ParsableCommand {
                 }
                 if persistent, url == nil { throw ValidationError("--persistent requires --url") }
                 if browse, url == nil { throw ValidationError("--browse requires --url") }
+                try validateEsc()
                 if url != nil, cwd != nil { throw ValidationError("--cwd cannot be combined with --url") }
                 if let backgroundColor, !WatermarkConfig.isValidColorHex(backgroundColor) {
                     throw ValidationError("background-color must be a #rrggbb hex value")
@@ -761,8 +775,9 @@ struct Session: ParsableCommand {
                                                                      html: html.map(Overlay.absolutePath),
                                                                      navigation: navigation ? true : nil, url: url,
                                                                      javascript: javascript ? true : nil, acceptFiles: acceptFiles ? true : nil,
+                                                                     fileDrops: fileDrops ? true : nil,
                                                                      chromeless: chromeless ? true : nil, persistent: persistent ? true : nil,
-                                                                     browse: browse ? true : nil,
+                                                                     browse: browse ? true : nil, esc: esc,
                                                                      image: image.map(Overlay.absolutePath),
                                                                      markdownFile: markdown.map(Overlay.absolutePath),
                                                                      textFile: text.map(Overlay.absolutePath),
@@ -942,5 +957,12 @@ extension Session.Overlay.Open {
         }
         if text != nil, pageOnly { throw ValidationError("--text takes no \(pageOnlyFlags)") }
         if pdf != nil, pageOnly { throw ValidationError("--pdf takes no \(pageOnlyFlags)") }
+    }
+
+    fileprivate func validateEsc() throws {
+        guard let esc else { return }
+        if url == nil { throw ValidationError("--esc requires --url") }
+        if let rowFlag { throw ValidationError("\(rowFlag) takes no --esc: its page is the session") }
+        if PageEscape(rawValue: esc) == nil { throw ValidationError("--esc must be close or hide") }
     }
 }

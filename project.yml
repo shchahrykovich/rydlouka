@@ -41,6 +41,9 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.9.6
+  SwiftHighlight:
+    url: https://github.com/CreatureSurvive/SwiftHighlight
+    exactVersion: 1.0.0
 
 targets:
   agterm:
@@ -57,7 +60,6 @@ targets:
           - "Resources/terminfo"
           - "Resources/zmx"
           - "Resources/agent-status"
-          - "Resources/hud"
           # the launchd file of the automations, which the helper phase puts in Contents/Library
           - "LaunchAgents"
           - "Resources/markdown"
@@ -88,12 +90,6 @@ targets:
       # Lands at Contents/Resources/agent-status — the installer copies it from
       # there to ~/.config/agterm/agent-status.
       - path: agterm/Resources/agent-status
-        type: folder
-        buildPhase: resources
-      # The session.hud panel painter. Folder reference (not the default "group") so hud.sh keeps its
-      # exec bit. Lands at Contents/Resources/hud — ControlServer.helperCommand() resolves it there and
-      # shell-escapes it into the overlay command.
-      - path: agterm/Resources/hud
         type: folder
         buildPhase: resources
       # The markdown page renderer and stylesheet, with the vendored libraries' LICENSE files, which a group
@@ -234,6 +230,7 @@ targets:
       - package: agtermCore
         product: RouterServer
       - package: Sparkle
+      - package: SwiftHighlight
       - sdk: AppKit.framework
       # libghostty calls Text Input Source Services (TISCopyCurrentKeyboard…)
       # which live in Carbon; required to link the prebuilt xcframework.

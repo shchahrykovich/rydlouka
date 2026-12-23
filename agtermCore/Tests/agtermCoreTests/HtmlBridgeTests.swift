@@ -68,7 +68,7 @@ struct HtmlBridgeTests {
     }
 
     @Test(arguments: ["zmx.present", "catalog.subscribe", "session.overlay.job.run", "session.overlay.page.serve", "zmx.reset",
-                      "session.overlay.page"])
+                      "session.overlay.page", "insert"])
     func refusedCommandsNeverReachDispatch(_ cmd: String) {
         guard case .failure(let error) = build(#"{"cmd":"\#(cmd)"}"#) else { Issue.record("\(cmd) must be refused"); return }
         #expect(error.message == HtmlBridgeError.unsupported(cmd).message)
@@ -117,5 +117,13 @@ struct HtmlBridgeTests {
         let named = try request(#"{"cmd":"sidebar.panel.open","args":{"html":"/p.html","allWindows":true,"window":"W2"}}"#)
         #expect(named.args?.window == "W2")
         #expect(try request(#"{"cmd":"tree","args":{"allWindows":true}}"#).args?.window == "W1")
+    }
+
+    @Test func aPagesSidebarModeStaysOnTheFrontmostWindowWhileItsProjectionsTakeItsOwn() throws {
+        #expect(try request(#"{"cmd":"sidebar.mode","args":{"mode":"toggle"}}"#).args?.window == nil)
+        #expect(try request(#"{"cmd":"sidebar.mode","args":{"mode":"tree","window":"W2"}}"#).args?.window == "W2")
+        #expect(try request(#"{"cmd":"sidebar.projection.show","args":{"name":"mine"}}"#).args?.window == "W1")
+        #expect(try request(#"{"cmd":"sidebar.projection.delete","target":"active","args":{"name":"mine"}}"#).args?.window == "W1")
+        #expect(try request(#"{"cmd":"sidebar.projection.set","args":{"name":"mine","window":"W2"}}"#).args?.window == "W2")
     }
 }

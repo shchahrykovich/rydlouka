@@ -32,13 +32,14 @@ extension WorkspaceSidebar.Coordinator {
 
     private func quietWorkspaceIDs() -> Set<UUID> {
         guard isProjectTree, let outline = outlineView else { return [] }
+        let shows = rowFilter()
         let shown = [store.currentWorkspaceID, store.shownChat?.workspace, store.soleFocusedWorkspaceID,
                      store.shownFolderID.flatMap { store.folder(withID: $0)?.workspace.id },
                      store.shownAutomationID.flatMap { store.automation(withID: $0)?.workspace.id }]
         return Set((0 ..< outline.numberOfRows).compactMap { row in
             guard let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace, outline.isItemExpanded(node),
                   !shown.contains(node.id), let workspace = store.workspaces.first(where: { $0.id == node.id }),
-                  !workspace.hasRunningSessions, workspaceBadge(workspace).count == 0,
+                  !workspace.hasRunningSessions, workspaceBadge(workspace, shows: shows).count == 0,
                   channelIndicators(of: workspace).allSatisfy({ $0.status == .idle }) else { return nil }
             return node.id
         })

@@ -26,7 +26,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case workspaceExpand = "workspace.expand"
     case workspaceFlag = "workspace.flag"
     case workspaceTint = "workspace.tint"
-    case workspaceIcon = "workspace.icon"
+    case workspaceIcon = "workspace.icon", sessionIcon = "session.icon"
     case sessionType = "session.type"
     case sessionStatus = "session.status"
     case sessionFlag = "session.flag"
@@ -36,7 +36,6 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionInfo = "session.info"
     case sessionProgress = "session.progress"
     case sessionTint = "session.tint"
-    case sessionIcon = "session.icon"
     /// iconGet answers one row icon image by name, for a viewer showing this host's rows.
     case iconGet = "icon.get"
     case sessionSeen = "session.seen"
@@ -112,6 +111,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sidebarPanelReload = "sidebar.panel.reload"
     case sidebarPanelCollapse = "sidebar.panel.collapse"
     case sidebarPanelExpand = "sidebar.panel.expand"
+    case sidebarProjectionSet = "sidebar.projection.set", sidebarProjectionShow = "sidebar.projection.show", sidebarProjectionDelete = "sidebar.projection.delete"
     case notify
     case fontInc = "font.inc"
     case fontDec = "font.dec"
@@ -122,7 +122,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case windowGo = "window.go"
     case windowClose = "window.close"
     case windowRename = "window.rename"
-    case windowView = "window.view"
+    case windowView = "window.view", pageStyle = "page.style"
     case windowDelete = "window.delete"
     case windowResize = "window.resize"
     case windowMove = "window.move"
@@ -155,7 +155,6 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case hooksList = "hooks.list"
     case browserClear = "browser.clear"
     case browserLinks = "browser.links"
-    case pageStyle = "page.style"
     case configReload = "config.reload"
     case themeSet = "theme.set"
     case themeList = "theme.list"
@@ -198,26 +197,20 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case questionAnswer = "question.answer"
     /// questionPresence is a phone opening or leaving a pane, which keeps that pane's agent questions in its terminal.
     case questionPresence = "question.presence"
+    /// insert types text into the focused field of a page or ask the user is looking at, refusing anything else.
+    case insert = "insert"
     case recentList = "recent.list"
     case recentOpen = "recent.open"
     case recentClear = "recent.clear"
     /// router.* drive the app's router for `*.localhost` names; they are app-global and answer for this Mac alone.
     case routerAdd = "router.add", routerRemove = "router.remove", routerList = "router.list", routerStatus = "router.status", routerTrust = "router.trust"
     /// folder.* and chat.* work in windows of this Mac alone; a chat is addressed by its number.
-    case folderAdd = "folder.add"
-    case folderRemove = "folder.remove"
-    case folderList = "folder.list"
-    case folderShow = "folder.show"
-    case folderTask = "folder.task"
-    case folderMove = "folder.move"
-    case folderSession = "folder.session"
-    case folderTake = "folder.take"
+    case folderAdd = "folder.add", folderRemove = "folder.remove", folderList = "folder.list", folderShow = "folder.show", folderTask = "folder.task",
+         folderMove = "folder.move", folderSession = "folder.session", folderTake = "folder.take"
     case folderOpen = "folder.open", folderButtons = "folder.buttons", workspaceButtons = "workspace.buttons", resourceList = "resource.list", resourceShow = "resource.show",
          resourceAdd = "resource.add", resourceSet = "resource.set", resourceStart = "resource.start", resourceStop = "resource.stop", resourceRemove = "resource.remove"
-    case chatList = "chat.list", chatNew = "chat.new"
-    case chatSend = "chat.send", chatRead = "chat.read", chatShow = "chat.show", chatRename = "chat.rename", chatRemove = "chat.remove"
-    /// chatWaits is a Claude Code hook saying that its session waits for an answer, or works again; not in the catalog.
-    case chatWaits = "chat.waits"
+    case chatList = "chat.list", chatNew = "chat.new", chatSend = "chat.send", chatRead = "chat.read", chatShow = "chat.show", chatRename = "chat.rename", chatRemove = "chat.remove"
+    case chatWaits = "chat.waits" // a Claude Code hook: its session waits for an answer, or works again; not in the catalog
     /// automation.* drive the scheduled jobs of this Mac. Their background program answers them too while the app is closed.
     case automationList = "automation.list", automationGet = "automation.get", automationAdd = "automation.add", automationRemove = "automation.remove",
          automationEnable = "automation.enable", automationRun = "automation.run", automationCancel = "automation.cancel", automationRuns = "automation.runs",
@@ -306,8 +299,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// Text to inject for `session.type` / `quick.type`; the search needle for `session.search`; the value
     /// for `session.context` mode `set`.
     public var text: String?
-    /// For `chat.send`: absolute paths of the files the message carries, copied into the chat.
-    public var files: [String]?
+    public var files: [String]? // for `chat.send`: absolute paths of the files the message carries, copied into the chat
     /// Whether `session.type` may select the session first when its surface is not ready (main pane only).
     /// Realization itself no longer depends on it: the main pane polls with or without `select`.
     public var select: Bool?
@@ -327,15 +319,14 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// mode-`color` solid background (required, no opacity — it honors the Settings window translucency).
     /// Also `session.overlay.open`'s own background, independent of the session's (nil = the default theme
     /// background, same translucency), `session.hud.open`'s panel background (same rules; `session.hud.update`
-    /// cannot change it — the surface reads it once at creation, so an update IGNORES this field and the live
+    /// cannot change it, so an update ignores this field and the live
     /// panel's color survives into the read-back), and `session.status`'s per-call glyph tint,
     /// lasting until the next `session.status` without a color
     /// (nil = the Settings color).
     public var color: String?
     /// The `#rrggbb` color of the HUD panel's TEXT for `session.hud.open`/`.update`; nil = the terminal
     /// foreground. Separate from `color` because a HUD sets both halves independently, and unlike `color` an
-    /// UPDATE honors it: it rides the body file's header the helper re-reads, so the live panel recolors in
-    /// place.
+    /// update can change the foreground in place.
     public var textColor: String?
     /// The per-call glyph-SILHOUETTE override for `session.status`: a `StatusShape` raw value
     /// (`StatusShape.validNamesList`), dispatcher-validated. Rides the indicator,
@@ -561,12 +552,17 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// acceptFiles hands a `--html --js` page the paths of files dropped or pasted on it (`--accept-files`); on
     /// `session.companion.page.attach` it says the asking Mac shows such a page.
     public var acceptFiles: Bool?
+    /// fileDrops lets a loopback `--url --js --chromeless` page take dropped files as ordinary drops, contents
+    /// included (`--file-drops`).
+    public var fileDrops: Bool?
     /// chromeless opens an `--html` page, or a `--url` page on a loopback host, with no identity strip (`--chromeless`).
     public var chromeless: Bool?
     /// persistent opens a `--url` page on the saved browser store (`--persistent`) instead of an in-memory one.
     public var persistent: Bool?
     /// browse lets a `--url` page's main frame leave its first origin for any HTTP(S) site (`--browse`).
     public var browse: Bool?
+    /// esc is what a `--url` page's unhandled Esc does, `close` or `hide` (`--esc`).
+    public var esc: String?
     /// image is the absolute path of the picture `session.overlay.open --image` shows instead of running `command`.
     public var image: String?
     /// markdownFile is the absolute path of the markdown file `session.overlay.open --markdown` renders; its
@@ -612,10 +608,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var iconData: String? // the base64 SVG or PNG a `session.icon`/`workspace.icon` set stores
     public var iconState: String? // the images an icon set or clear touches (`ControlIconUpdate.states`); a set defaults to normal, a clear to both
     public var iconTheme: String? // the light or dark image (`ControlIconUpdate.themes`); omitted touches both
-    public var icon: String? // the image `icon.get` answers
-    public var route: LocalRoute? // the route `router.add` adds
-    public var chat: Int? // the number of a chat
-    public var automation: AutomationArgs? // what `automation.*` take besides the target
+    // the image `icon.get` answers, the route `router.add` adds, the number of a chat, what `automation.*` take besides the target
+    public var icon: String?, route: LocalRoute?, chat: Int?, automation: AutomationArgs?
     public var session: String? // the session a `folder.*` or `chat.*` command was run in: a message's author, and where a folder or workspace is looked for first
     public var job: String? // the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session
     public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
@@ -624,6 +618,10 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var until: Double?
     /// wake is a `session.snooze` wake mode by its public name (`never`, `while-blocked`, `on-blocked`).
     public var wake: String?
+    /// ask is the ask id `insert` types into: a session's `ask.id` or a window's `askPending`.
+    public var ask: String?
+    /// sessions are the session targets `sidebar.projection.set` stores, in any order; empty is a valid set.
+    public var sessions: [String]?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -651,8 +649,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
                 light: String? = nil, dark: String? = nil,
                 close: Bool? = nil, fontSize: Double? = nil, autoSize: Bool? = nil, mru: Bool? = nil,
                 html: String? = nil, current: Bool? = nil, navigation: Bool? = nil, url: String? = nil,
-                javascript: Bool? = nil, acceptFiles: Bool? = nil, value: String? = nil, page: String? = nil, chromeless: Bool? = nil,
-                persistent: Bool? = nil, browse: Bool? = nil, image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil,
+                javascript: Bool? = nil, acceptFiles: Bool? = nil, fileDrops: Bool? = nil, value: String? = nil, page: String? = nil, chromeless: Bool? = nil,
+                persistent: Bool? = nil, browse: Bool? = nil, esc: String? = nil, image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil,
                 line: Int? = nil,
                 tail: Int? = nil, followFile: Bool? = nil,
                 cancelButton: String? = nil, input: String? = nil,
@@ -746,11 +744,13 @@ public struct ControlArgs: Codable, Sendable, Equatable {
         self.url = url
         self.javascript = javascript
         self.acceptFiles = acceptFiles
+        self.fileDrops = fileDrops
         self.value = value
         self.page = page
         self.chromeless = chromeless
         self.persistent = persistent
         self.browse = browse
+        self.esc = esc
         self.image = image
         self.markdownFile = markdownFile
         self.textFile = textFile
@@ -801,8 +801,7 @@ public struct ControlRequest: Codable, Sendable, Equatable {
 /// for `session.copy`. All optional.
 public struct ControlResult: Codable, Sendable, Equatable {
     public var id: String?
-    /// iconData is `icon.get`'s image, base64.
-    public var iconData: String?
+    public var iconData: String? // `icon.get`'s image, base64
     /// Applied window frame dimensions in integer points, echoed by `window.resize`.
     public var width: Int?
     public var height: Int?
@@ -919,11 +918,12 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var routes: [ControlRouteNode]? // every route for `router.list`, and the one added or removed for the other two
     public var router: ControlRouterStatus? // the state `router.status`, `router.trust` and `router.list` answer with
     /// folders answer `folder.*`, chats and chatMessages answer `chat.*`.
-    public var folders: [ControlFolderNode]?
-    public var chats: [ControlChatNode]?
-    public var chatMessages: [ControlChatMessage]?
+    public var folders: [ControlFolderNode]?, chats: [ControlChatNode]?, chatMessages: [ControlChatMessage]?
     public var automation: AutomationReply?, rowButtons: ControlRowButtons?, resources: [ControlResourceNode]? // answer `automation.*`, `*.buttons` and `resource.*`
     public var remotes: ControlRemoteList?
+    /// insert is `unconfirmed` on an `insert` refusal sent after `insertText:` when delivery could not be
+    /// confirmed: the field may have changed.
+    public var insert: String?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
                 windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,

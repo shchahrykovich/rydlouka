@@ -381,9 +381,9 @@ extension agtermApp {
                 .disabled(!PaletteCommand.toggleWorkspaceCollapse.isEnabled(in: context))
                 // flip the sidebar between the workspace tree and the flagged working-set view. one
                 // 2-state item, keyless by default (rebindable via toggle_flagged_view); control sidebar.mode.
-                // Disabled with nothing to show (tree mode + no flags), live in flagged mode so it can
+                // disabled with nothing to show (tree mode + no flags), live in flagged mode and a projection so it can
                 // always switch back to the tree.
-                let flaggedMode = library.activeStore?.sidebarMode == .flagged
+                let flaggedMode = library.activeStore.map { !$0.showsOrdinaryTree } == true
                 Button { actions.toggleFlaggedView() } label: {
                     Label(flaggedMode ? "Show All Sessions" : "Show Flagged Sessions", systemImage: "flag")
                 }
@@ -463,6 +463,11 @@ extension agtermApp {
                 }
                 .keyboardShortcut(shortcut(for: .toggleOverlay))
                 .disabled(!PaletteCommand.toggleOverlay.isEnabled(in: context))
+                // a disabled item keeps no chord, or DisabledMenuChord would take ⌘R from the terminal
+                let pageReloadable = PaletteCommand.reloadPage.isEnabled(in: context)
+                Button { actions.reloadPage() } label: { Label("Reload Page", systemImage: "arrow.clockwise") }
+                    .keyboardShortcut(pageReloadable && actions.pageReloadChordAllowed ? shortcut(for: .reloadPage) : nil)
+                    .disabled(!pageReloadable)
                 // search the focused terminal's scrollback. data-driven shortcut (⌘F default), no hardcoded
                 // literal; the bar's open/close toggle lives in onSearchStart.
                 Button { actions.toggleSearch() } label: { Label("Find…", systemImage: "magnifyingglass") }

@@ -102,6 +102,10 @@ paths:
   The archive's own .app is development-signed (`aps-environment` development), which the push relay rejects.
   An "Unable to Verify App" that a retry does not clear was once a stuck Secure Enclave attestation,
   fixed by restarting the phone.
+  The export fails while the Mac screen is locked; wait for the unlock, which
+  `ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw -` reports as anything but `true`.
+  To check push on the installed build, ask Eugene a real AskUserQuestion at once while he locks the phone; the alert
+  reaching the lock screen is the pass.
 - A TestFlight archive is built from the release tag's commit after `scripts/setup-ios.sh` and `xcodegen generate` in
   `ios/`, with `ios/Package.resolved` swapped into `agtermCore/Package.resolved` and restored after, as
   `scripts/test-ios.sh` does. Archive Release for `generic/platform=iOS` with `-onlyUsePackageVersionsFromResolvedFile`,
@@ -141,5 +145,7 @@ paths:
   newer than it answers "too old". Give the fixture a `ForceCommand` script that prepends the Debug bundle's
   `Contents/MacOS` and runs `"$SSH_ORIGINAL_COMMAND"` with `/bin/sh -c`; a running phone link keeps the old config
   until the app reconnects.
+  `phone pair` refuses an sshd with `ForceCommand`: pair against a copy of the config without it, then restart sshd
+  with the full config.
 - Before creating the sessions the phone should open, run the Debug `agtermctl restore mode live --socket
   <state>/agterm.sock` and relaunch: a Mac host must be in Live mode, and a pane joins zmx only when it is created.

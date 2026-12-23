@@ -1,6 +1,6 @@
 /// PageStyle is how a reading page, a markdown or text file agterm renders, is set: Settings ▸ Pages and
-/// `page.style`. Every value reaches the page as a custom property of the theme stylesheet, so `page.css` owns
-/// the look and this type only the choices.
+/// `page.style`. A web page gets every value as a custom property of the theme stylesheet, where `page.css` owns
+/// the look; the Mac's native page reads them through `NativeTextTheme`.
 public struct PageStyle: Equatable, Sendable {
     /// Tone is the page's colors: the terminal theme's, or a fixed warm dark or paper set that replaces them.
     public enum Tone: String, CaseIterable, Sendable {
@@ -33,19 +33,25 @@ public struct PageStyle: Equatable, Sendable {
         self.size = size
     }
 
-    /// properties are the custom properties `page.css` reads; the values are fixed here, so none can close the
-    /// single-quoted string the theme script carries them in.
-    var properties: String {
-        let measure = width == .narrow ? "39em" : "55em"
-        let family = font == .sans ? "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif"
-            : "Charter, \"Iowan Old Style\", Georgia, serif"
-        let pixels = switch size {
+    /// measure is the width of the text column, in multiples of `points`.
+    public var measure: Int { width == .narrow ? 39 : 55 }
+
+    /// points is the body text's size before the page zoom.
+    public var points: Int {
+        switch size {
         case .small: 15
         case .medium: 16
         case .large: 18
         }
+    }
+
+    /// properties are the custom properties `page.css` reads; the values are fixed here, so none can close the
+    /// single-quoted string the theme script carries them in.
+    var properties: String {
+        let family = font == .sans ? "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif"
+            : "Charter, \"Iowan Old Style\", Georgia, serif"
         let paint = tone.colors.map { "--agterm-page-paint: \($0.background); " } ?? ""
-        return "--agterm-page-measure: \(measure); --agterm-page-font: \(family); --agterm-page-size: \(pixels)px; \(paint)"
+        return "--agterm-page-measure: \(measure)em; --agterm-page-font: \(family); --agterm-page-size: \(points)px; \(paint)"
     }
 }
 

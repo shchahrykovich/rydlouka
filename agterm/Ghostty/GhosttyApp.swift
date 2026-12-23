@@ -166,6 +166,11 @@ final class GhosttyApp {
     /// never reads it — it is the size a session with a nil `session.fontSize` reverts to, which the dashboard
     /// font-override clear needs to recognize its own async CELL_SIZE report (`pendingFontRestore`).
     private(set) var baseFontSize: Double = DashboardLayout.ghosttyDefaultFontSize
+    /// copiesSelection is whether `copy-on-select` puts a mouse selection on the system clipboard, which a native
+    /// text page follows like the terminal; `true` is the private selection pasteboard and leaves it alone.
+    private(set) var copiesSelection = false
+    /// The Settings terminal font family; nil leaves it to the Ghostty config, which cannot be read back.
+    private(set) var baseFontFamily: String?
     /// The agent-status glyph colors — active defaults to a muted lavender-grey (`#DBD9E6`), blocked/completed
     /// to `MarkColor`. `StatusIconView` reads them when building the glyph, `SettingsModel` writes
     /// them (from the user's hex or the default); settings-mirrored like `toolbarMode`.
@@ -349,6 +354,10 @@ final class GhosttyApp {
         baseFontSize = size ?? DashboardLayout.ghosttyDefaultFontSize
     }
 
+    func setBaseFontFamily(_ family: String?) {
+        baseFontFamily = family
+    }
+
     func setSidebarFontSize(_ size: Double) {
         // clamp so both readers (row font AND row height) see an in-range value: the Settings stepper bounds
         // 9...20, but a hand-edited settings.json must not draw a giant font in the clamped row
@@ -530,6 +539,7 @@ final class GhosttyApp {
         configuredSplitDividerColor = Self.configuredSplitDividerColor(from: config)
         terminalCursor = (Self.resolveCursorColor(inputs, isDark: isDark), Self.string(from: config, key: "cursor-style"),
                           Self.bool(from: config, key: "cursor-style-blink"))
+        copiesSelection = ["clipboard", "both"].contains(Self.string(from: config, key: "copy-on-select"))
         refreshSelectionColors(isDark: isDark)
     }
 
@@ -837,6 +847,13 @@ final class GhosttyApp {
     private static func bool(from config: ghostty_config_t, key: String) -> Bool? {
         var value = false
         return key.withCString { ghostty_config_get(config, &value, $0, UInt(key.utf8.count)) } ? value : nil
+    }
+
+    var hudLinkSettings: HudLinkClick.Settings {
+        guard let config else { return .init() }
+        return .init(detected: Self.bool(from: config, key: "link-url") ?? true,
+                     explicit: Self.bool(from: config, key: "link-osc8") ?? true,
+                     previews: Self.string(from: config, key: "link-previews") ?? "true")
     }
 
     // MARK: - Resources

@@ -107,7 +107,8 @@ extension AppStore {
                                           statusBlink: idle ? nil : (session.agentIndicator.blink ? true : nil),
                                           statusColor: idle ? nil : session.agentIndicator.color,
                                           statusShape: idle ? nil : session.agentIndicator.shape?.rawValue,
-                                          statusChangedAt: session.statusChangedAt?.timeIntervalSince1970, activePanes: activePanes(of: session),
+                                          statusChangedAt: session.statusChangedAt?.timeIntervalSince1970,
+                                          statusSince: session.statusSince?.timeIntervalSince1970, activePanes: activePanes(of: session),
                                           background: session.backgroundWatermark,
                                           paneBackgrounds: session.paneBackgrounds.isEmpty ? nil : session.paneBackgrounds,
                                           unseen: session.unseenCount > 0 ? session.unseenCount : nil,
@@ -178,12 +179,20 @@ extension AppStore {
                            sidebarWorkspaceWeight: sidebarWorkspaceWeight?.rawValue,
                            canGoBack: headless ? nil : canNavigateHistory(.back),
                            canGoForward: headless ? nil : canNavigateHistory(.forward),
-                           sidebarPanel: sidebarPanelNode(), snoozeWakeMode: snoozeWakeDefault.rawValue)
+                           sidebarPanel: sidebarPanelNode(), snoozeWakeMode: snoozeWakeDefault.rawValue,
+                           activeProjection: activeProjection, projections: projectionNodes())
         tree.windowView = headless ? nil : windowView.rawValue
         tree.shownChat = shownChat?.number
         tree.shownFolder = shownFolderID?.uuidString
         tree.shownAutomation = shownAutomationID?.uuidString
         return tree
+    }
+
+    private func projectionNodes() -> [ControlSidebarProjectionNode]? {
+        guard !sidebarProjections.isEmpty else { return nil }
+        return sidebarProjections.keys.sorted().map {
+            ControlSidebarProjectionNode(name: $0, sessions: (liveMembers(ofProjection: $0) ?? []).map(\.uuidString))
+        }
     }
 
     /// The tree's `paneOverlays`: the panes covered by their own overlay, omitted when neither is.

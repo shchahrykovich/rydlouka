@@ -139,7 +139,9 @@ paths:
 - Session rows drag in every flagged layout; workspace rows drag only in the ordinary tree. A flat or plain
   drop is a `moveFlagged` resolved by `SidebarDrop.resolveFlaggedReorder`, and a gap arrives with no item.
   A flagged-tree drop maps its visible slot through `flaggedTreeChildIndex` into the ordinary `moveSessions`
-  path and is refused when `FlaggedTree.changesView` sees no visible change. A drop ON a session row there
+  path and is refused when `FlaggedTree.changesView` sees no visible change. A top-level drop lands before a whole
+  group: above a group's first shown member it goes before the parent the view hides, and a gap between two shown
+  members of one group is refused, since the move would place it after the group. A drop ON a session row there
   keeps that row as the drop item, since `acceptDrop` reads back what `validateDrop` set.
 - `SidebarScrollView.layout()` owns placement of the non-scrolling empty-state stack.
   The link calls `perform(.editFlaggedSessions, in:)`, asking `isEnabled(in:)` at the click, and declines first
@@ -206,7 +208,7 @@ paths:
 ## Channels and folders
 
 - `WorkspaceSidebar+Places.swift` owns both: in the ordinary tree a workspace lists its channels, then its folders, then
-  its other sessions. The flagged view and remote windows have neither (`takesFoldersAndChannels`).
+  its other sessions. The flagged view, a projection and remote windows have neither (`showsOrdinaryTree`, `takesFoldersAndChannels`).
 - They are never selected sessions. A click opens them in the terminal area through `openPlace`, and `shownPlaceID` keeps
   the row highlighted while `windowView` is `folder` or `chat`; the selected session's row is then not highlighted.
 - One highlight per window: while a sidebar menu view is shown, `syncSelection` deselects the outline and `SidebarMenu` draws
@@ -251,6 +253,32 @@ paths:
 - An automation row holds only the name of its job (`WorkspaceAutomation`); a job that Automations does not have shows no row. A click opens
   `AutomationRunsPage` through `windowView == .automation`, and `shownPlaceID` highlights the row as for a folder.
 
+## Projections
+
+- A projection is a per-window named set of session ids (`sidebarProjections`) the sidebar can show in place of the
+  tree (`activeProjection`), over a base `sidebarMode` of `.tree`. Control-only in v1 ([[control-api]]); in memory only.
+- Two predicates and no inline spelling: `showsOrdinaryTree` (tree mode and no projection) gates everything that
+  belongs to the full tree, and `projectedSessions`/`projectedSessionIDs` say what the projection shows: its listed
+  sessions a snooze leaves shown, plus each such companion's parent, so it keeps the tree's shape.
+  `showsOrdinaryTree` guards the focus override and reveal, `canStepWorkspaces`, the forced focus expansion and
+  workspace-row drags. The flag setters and `commitFocus` skip their reselect while
+  `activeProjection != nil`, since neither changes what a projection shows; close reselection counts a projection as
+  narrowing.
+- Members survive the loss of their session (an undoable close, a remote catalog reload) and are intersected with
+  live sessions at display time; `tree` reports live members only. `set` on the shown projection prunes the
+  multi-selection but never moves the selection, so a script republishing on events cannot redirect typing.
+- It renders as the tree filtered: `flaggedLayout` is `.tree` under a projection, `rowFilter` (the projection's rows,
+  else `flagged` in Flagged, less snoozed sessions) drives `workspaceProjection`, `displayedUnseen` and every drop
+  index, and `nestsCompanions` (tree mode, so a projection too) nests companions with their `displayName` and fold
+  state. Drops take the ordinary tree's paths over rendered rows; `FlaggedTree.changesView` refuses a reorder that
+  moves only unlisted sessions, and a nest compares the listed companions. Focus does not apply.
+  A Finder directory drop is refused, since the session it makes would not be listed.
+- Every toggle leaves a projection for the tree through `AppStore.applySidebarViewMode(.toggle)`: footer, View menu,
+  palette, keymap and `sidebar.mode`. `PaletteContext.sidebarShowsFlaggedOnly` is `!showsOrdinaryTree`, so they read
+  Show All Sessions and stay enabled with nothing flagged; `sidebar mode flagged` is what enters Flagged from one.
+- A remote catalog reload that leaves no selection picks from `navigableSessions` before the whole tree
+  (`RemoteCatalogMirror.selectRow`).
+
 ## Workspace focus
 
 - Focus state is `focusedWorkspaceIDs: Set<UUID>` plus `focusEnabled`; turning the filter off preserves
@@ -275,8 +303,10 @@ paths:
   2. removing the last member disables;
   3. restore prunes stale IDs and disables if none remain.
 - The complete row-visibility contract is
-  `sidebarVisible && ((sidebarMode == "tree" && (!workspaceFilter || focused)) ||
-  (sidebarMode == "flagged" && sidebarFlaggedLayout == "tree" && one of its sessions is flagged))`.
+  `sidebarVisible && ((sidebarMode == "tree" && activeProjection == null && (!workspaceFilter || focused)) ||
+  (activeProjection != null && one of its sessions is listed in that projection and survives snooze filtering) ||
+  (sidebarMode == "flagged" && sidebarFlaggedLayout == "tree" && one of its sessions is flagged and survives snooze
+  filtering))`.
   Do not shorten it, and keep the parentheses: focus restricts the ordinary tree only.
   `focused && workspaceFilter` fails when filtering is off, while `!workspaceFilter || focused` ignores
   hidden-sidebar and flat-list rendering.
@@ -303,15 +333,15 @@ paths:
 
 ## Navigation and selection
 
-- `navigableSessions` is flagged sessions in flagged mode, sessions of visible workspaces in filtered
-  tree mode, otherwise all sessions. All next/previous/first/last and attention navigation use this live
+- `navigableSessions` is the shown projection's members, else flagged sessions in flagged mode, sessions of visible
+  workspaces in filtered tree mode, otherwise all sessions, less what a snooze hides. All next/previous/first/last and attention navigation use this live
   set; next/previous wrap, and missing/invalid selection chooses its first item.
 - The same scope drives `session.go`, menu/palette navigation, Ctrl-Tab candidates (while preserving MRU
   order), and the Ctrl-P session palette. This supersedes global navigation that revealed hidden targets.
 - `selectSession` calls `disableFocusIfSelectionOutsideSet`. An explicit hidden selection, notification,
   move, or close disables filtering but keeps the set, keeping active session and
-  `currentWorkspaceID` visible. It is a no-op while filtering is off, selection is nil/in-set, or mode is
-  flagged; flagged mode is cross-workspace and sticky.
+  `currentWorkspaceID` visible. It is a no-op while filtering is off, selection is nil/in-set, mode is
+  flagged, or a projection is shown; flagged mode is cross-workspace and sticky.
 - Narrowing calls `reselectIfSelectionHidden` from `commitFocus`, `setSidebarMode`, both flag setters, and
   the end of restore after MRU seeding. Choose the most recent navigable session, then the first. Nil
   selection stays nil; with an empty visible set the selection stays unless a snooze hides it, which moves it to the
@@ -346,9 +376,12 @@ paths:
 - `TreeShape` reflects the `workspaceProjection` rows wherever workspace rows render, and one stable
   `flaggedShapeID` group under the flat flagged list. Mode and effective-layout changes always rebuild; the
   effective layout is nil under the ordinary tree, so a setting change there rebuilds nothing.
-  Observation must read mode, both focus fields, `flaggedOrder`, and every session flag: membership redraws icons; enabled
+  `ViewKey` (mode, effective layout, shown projection) is what a switch compares, so moving between two projections
+  rebuilds and reveals the selection like a mode flip.
+  Observation must read mode, `activeProjection`, `sidebarProjections`, both focus fields, `flaggedOrder`, and every
+  session flag: membership redraws icons; enabled
   state reshapes the tree. The layout is not observable and arrives on `.agtermAppearanceChanged`.
-- `rebuildAndReload` records what it rendered (`lastMode`, `lastFlaggedLayout`, `lastShape`, the row-content
+- `rebuildAndReload` records what it rendered (`lastView`, `lastShape`, the row-content
   snapshot) itself, not `reconcile`: the mount builds directly, and an unrecorded first build makes the next
   reconcile rebuild for a change that never happened.
 - A rebuild that only adds or removes session rows under unchanged containers, each visible and expanded or the outline
@@ -410,8 +443,9 @@ paths:
 
 ## Companions
 
-- In the ordinary tree a companion row nests under its parent's row (`sessionNodes(for:)`); every flagged layout
-  lists companions unindented. `TreeShape.parentIDs` carries the nesting, so a regroup rebuilds.
+- In the ordinary tree and a projection a companion row nests under its parent's row (`sessionNodes(for:)`); every
+  flagged layout lists companions unindented as `parent › companion`, since it hides part of the tree.
+  `TreeShape.parentIDs` carries the nesting, so a regroup rebuilds.
 - `expandedParentIDs` tracks open parents the way `expandedWorkspaceIDs` tracks workspaces: only a genuine
   toggle persists, through `setSessionExpanded`. A selection reveal opens the workspace, then the parent, with
   persistence suppressed. `applyParentExpansion(under:)` re-applies parents when their workspace opens.

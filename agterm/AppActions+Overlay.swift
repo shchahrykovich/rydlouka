@@ -12,11 +12,20 @@ extension AppActions {
     /// zoomPage steps the picture the page owning the keys shows, or the zoom all pages share when it shows
     /// anything else: the focused page first, as `htmlPageOwnsKeys` resolves it, else the one covering `session`.
     func zoomPage(_ action: String, responder: NSResponder?, session: Session?) {
-        let focused = (responder as? NSView).flatMap { view in
-            sequence(first: view, next: \.superview).lazy.compactMap { $0 as? HtmlOverlayWebView }.first
+        let focused: NSView? = (responder as? NSView).flatMap { view in
+            sequence(first: view, next: \.superview).lazy.compactMap { $0 as? any OverlayPageView }.first
         }
-        let page = focused ?? session?.topmostHtmlOverlay.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.webView }
-        if page?.stepPicture(action) != true { settingsModel?.stepHtmlOverlayZoom(action) }
+        let page = focused ?? session?.topmostHtmlOverlay.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.view }
+        if (page as? HtmlOverlayWebView)?.stepPicture(action) != true { settingsModel?.stepHtmlOverlayZoom(action) }
+    }
+
+    // a page can hold first responder under an open palette
+    var pageReloadChordAllowed: Bool { palette?.mode == nil }
+
+    func reloadPage() {
+        guard PaletteCommand.reloadPage.isEnabled(in: paletteContext), let store,
+              let page = store.activeSession?.reloadablePage else { return }
+        HtmlOverlayRegistry.shared.reload(page.id, target: .current, store: store)
     }
 
     func answerHiddenOverlayRefusal(_ id: UUID) {

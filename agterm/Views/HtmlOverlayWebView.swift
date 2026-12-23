@@ -11,7 +11,6 @@ final class HtmlOverlayWebView: WKWebView {
     var onUserInput: (() -> Void)?
     var onDetach: (() -> Void)?
     var onCancel: (() -> Void)?
-    var viewer = false
     /// showsPicture is set while the view shows one picture and nothing else: the pinch gesture and the font-size
     /// keys then magnify the picture inside its panel.
     var showsPicture = false {
@@ -24,11 +23,16 @@ final class HtmlOverlayWebView: WKWebView {
     var refusesFocus = false
     /// loadFailed reads the model live: a failed page's keys are agterm's, see `control-api.md`
     var loadFailed: (() -> Bool)?
+    /// awaitsFirstContent reads `HtmlOverlay.awaitsFirstContent` live: the loading screen hides the page until then.
+    var awaitsFirstContent: (() -> Bool)?
     /// fileDrop takes the files and images dropped or pasted on a page opened with `--accept-files`; nil on any other.
     var fileDrop: HtmlOverlayFileDrop?
+    /// leavesFileDrops hands file drags to WebKit on a page opened with `--file-drops`; file promises stay refused.
+    var leavesFileDrops = false
     private var parkedDragTypes: [NSPasteboard.PasteboardType] = []
     private var menuPaste: HtmlOverlayMenuPaste?
     private var dropsEnabled = true
+    private var dragInWebKit = false
     private var droppedKeys = Set<UInt16>()
 
     /// setDropsEnabled keeps a page that is not on screen out of drag-destination lookup, which SwiftUI
@@ -55,15 +59,6 @@ final class HtmlOverlayWebView: WKWebView {
         return unsafeBitCast(method_getImplementation(method), to: Lookup.self)(self, selector, point, types)
     }
 
-    /// deferFocusToAsk hands the keyboard to a pending ask or picker that owns this page's slot, as a pane
-    /// terminal does, and returns true when it did.
-    func deferFocusToAsk(in session: Session) -> Bool {
-        let pane = OverlayPane.allCases.first { session.paneOverlay($0)?.html?.id == pageID }
-        guard GhosttySurfaceView.pickOwnsFocus(in: window, session: session, pane: pane) else { return false }
-        AskKeyCatcher.KeyCatcherView.sessionCatchers.object(forKey: session.id as NSUUID)?.grabFocus()
-        return true
-    }
-
     /// stepPicture moves the picture's magnification by a font binding action and returns false for any other
     /// page. A picture is never shown smaller than its panel.
     func stepPicture(_ action: String) -> Bool {
@@ -74,10 +69,6 @@ final class HtmlOverlayWebView: WKWebView {
         let anchor = 1 / ratio - 1
         setMagnification(max(1, next), centeredAt: CGPoint(x: bounds.midX * anchor, y: bounds.midY * anchor))
         return true
-    }
-
-    var holdsFocus: Bool {
-        (window?.firstResponder as? NSView)?.isDescendant(of: self) == true
     }
 
     override func viewDidMoveToWindow() {
@@ -112,29 +103,58 @@ final class HtmlOverlayWebView: WKWebView {
         return became
     }
 
-    // a dropped or pasted file reaches the page's script with its contents, so a drag or paste carrying files
-    // is refused while text and links still go through; in a terminal the same paste gives only a path. An
-    // accepting page takes what a pane would take as files or an image, and hands its script only their paths.
-    // A failed page refuses every drop rather than declining the lookup, which would hand it to the terminal behind
+    // refusing in the lookup instead would hand the drop to the terminal behind the page
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        if loadFailed?() == true { return [] }
+        if isHidden(from: sender) { return [] }
         if accepts(sender.draggingPasteboard) { return .copy }
-        return Self.carriesFiles(sender.draggingPasteboard) ? [] : super.draggingEntered(sender)
+        return refusesDrag(sender.draggingPasteboard) ? [] : enterWebKit(sender)
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        if loadFailed?() == true { return [] }
+        if isHidden(from: sender) {
+            leaveWebKit(sender)
+            return []
+        }
         if accepts(sender.draggingPasteboard) { return .copy }
-        return Self.carriesFiles(sender.draggingPasteboard) ? [] : super.draggingUpdated(sender)
+        if refusesDrag(sender.draggingPasteboard) { return [] }
+        return dragInWebKit ? super.draggingUpdated(sender) : enterWebKit(sender)
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { leaveWebKit(sender) }
+
+    private func enterWebKit(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dragInWebKit = true
+        return super.draggingEntered(sender)
+    }
+
+    // the page would keep its drop highlight under a cover; WebKit restores the drag's item count from its own
+    // enter, so an exit without one zeroes it
+    private func leaveWebKit(_ sender: (any NSDraggingInfo)?) {
+        guard dragInWebKit else { return }
+        dragInWebKit = false
+        super.draggingExited(sender)
     }
 
     // the drag pasteboard is gone once this returns, so the offer and the point are read here
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        if loadFailed?() == true { return false }
+        if isHidden(from: sender) {
+            leaveWebKit(sender)
+            return false
+        }
+        dragInWebKit = false
         if let fileDrop, accepts(sender.draggingPasteboard) {
             return fileDrop.take(GhosttyCallbacks.pasteOffer(sender.draggingPasteboard), kind: .drop, point: pagePoint(sender))
         }
-        return Self.carriesFiles(sender.draggingPasteboard) ? false : super.performDragOperation(sender)
+        return refusesDrag(sender.draggingPasteboard) ? false : super.performDragOperation(sender)
+    }
+
+    private func isHidden(from drag: any NSDraggingInfo) -> Bool {
+        loadFailed?() == true || awaitsFirstContent?() == true || drag.isCovered
+    }
+
+    // the page's script reads a dropped file's contents, where a terminal gets only its path
+    private func refusesDrag(_ pasteboard: NSPasteboard) -> Bool {
+        leavesFileDrops ? Self.carriesPromises(pasteboard) : Self.carriesFiles(pasteboard)
     }
 
     private func accepts(_ pasteboard: NSPasteboard) -> Bool {
@@ -198,15 +218,18 @@ final class HtmlOverlayWebView: WKWebView {
     private static let webKitPaste = NSUserInterfaceItemIdentifier("WKMenuItemIdentifierPaste")
 
     private static func carriesFiles(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) || carriesPromises(pasteboard)
+    }
+
+    private static func carriesPromises(_ pasteboard: NSPasteboard) -> Bool {
         let promises = Set(NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
-        return pasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-            || pasteboard.types?.contains(where: promises.contains) == true
+        return pasteboard.types?.contains(where: promises.contains) == true
     }
 
     override func keyDown(with event: NSEvent) {
         onUserInput?()
-        // a viewer steps back one layer per press, so a held cancel's repeats never reach the page
-        if viewer, event.isARepeat, Self.cancels(event) { return }
+        // a held cancel must not dismiss the page after its first press closed a layer inside it
+        if onCancel != nil, event.isARepeat, Self.cancels(event) { return }
         guard loadFailed?() == true else {
             droppedKeys.remove(event.keyCode)
             return super.keyDown(with: event)
@@ -232,7 +255,7 @@ final class HtmlOverlayWebView: WKWebView {
         guard Self.cancels(event, failed: failed), window?.firstResponder === self else {
             return failed ? false : super.performKeyEquivalent(with: event)
         }
-        if viewer, event.isARepeat { return true }
+        if onCancel != nil, event.isARepeat { return true }
         guard failed else { return super.performKeyEquivalent(with: event) }
         onCancel?()
         return true
@@ -240,7 +263,7 @@ final class HtmlOverlayWebView: WKWebView {
 
     // the two chords AppKit sends as cancelOperation:; a failed page handles bare Esc and reads ⌘. from the Command table,
     // since layouts like Dvorak - QWERTY ⌘ put period on a different key in that table
-    private static func cancels(_ event: NSEvent, failed: Bool = false) -> Bool {
+    static func cancels(_ event: NSEvent, failed: Bool = false) -> Bool {
         let held = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == 53 { return !failed || held.isEmpty }
         return held == .command && (failed ? event.characters : event.charactersIgnoringModifiers) == "."

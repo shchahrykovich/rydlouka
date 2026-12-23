@@ -23,7 +23,7 @@ extension WorkspaceSidebar.Coordinator {
         guard let builtin = button.builtin else { return true }
         let place: RowButtonPlace = node.kind == .folder ? .folder : .workspace
         guard builtin.fits(place), AppActions.hiddenInSettings(builtin) == false else { return false }
-        let takesPlaces = store.sidebarMode == .tree && store.takesFoldersAndChannels
+        let takesPlaces = store.showsOrdinaryTree && store.takesFoldersAndChannels
         return switch builtin {
         case .channel: takesPlaces && actions.chats != nil
         case .folder: takesPlaces

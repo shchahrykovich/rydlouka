@@ -355,7 +355,7 @@ struct TitlebarLabel: View {
                         Image(systemName: InterfaceElement.remoteHost.symbolName!)
                             .fixedSize()
                             .accessibilityHidden(true)
-                        RemoteHostTextLayout {
+                        CappedTextLayout {
                             Text(verbatim: host)
                                 .truncationMode(.middle)
                         }
@@ -446,8 +446,8 @@ private struct HistoryButton: View {
     }
 }
 
-/// Caps the host without expanding short names or preventing compression beside the sidebar.
-private struct RemoteHostTextLayout: Layout {
+/// Caps a name without expanding a short one or preventing compression.
+struct CappedTextLayout: Layout {
     static let ceiling: CGFloat = 240
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

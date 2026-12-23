@@ -20,7 +20,8 @@ You are inside agterm (`AGTERM_ENABLED=1`). Use:
   entry carries it (or a different item does), the keymap is fine and the menu is the problem: SwiftUI
   rebuilds the menu lazily (on activation or a key press), so switch to another app and back, then relaunch if it
   persists. Exceptions: `undo_close` (⌘Z) and `toggle_fullscreen` (⌃⌘F) are delivered by a key monitor
-  rather than a menu item, so they never appear under `menu` and their absence there means nothing.
+  rather than a menu item, so they never appear under `menu` and their absence there means nothing, and
+  `reload_page` (⌘R) appears there only while a page is in front.
 - **Ghostty settings** - `agtermctl config reload` re-reads the ghostty config and prints the diagnostic
   count (`0` = clean). The count covers every config source, not just `ghostty.conf` (libghostty does not
   record which file a diagnostic came from), so check the Console log for the offending line. `ghostty.conf`
@@ -310,7 +311,9 @@ Re-run it after switching major versions: v2 removes the marked v1 plugin in its
 User-owned or unreadable v1 files are preserved and reported in the install result.
 The v2 CLI plugin follows the selected session and its descendants, excluding background tabs and headless runs.
 For agy (Antigravity CLI), restart it to load the `agterm-status` hook in `~/.gemini/config/hooks.json`; it installs only
-after agy has created `~/.gemini/config`. A session held active by agy's background work releases when that work ends,
+after agy has created `~/.gemini/config`. Approval prompts show as blocked through agy's status line command in
+`~/.gemini/antigravity-cli/settings.json`, which wraps a status line command you already had; a disabled one or an
+edited agterm one is left alone, and those prompts then show as blocked only if it still runs agterm's command. A session held active by agy's background work releases when that work ends,
 but not when agy exits first: press Esc or Ctrl-C in that pane, or clear the status. Export
 `AGTERM_AGY_IGNORE_BACKGROUND=1` before starting agy to complete each turn regardless. A subagent's finish reports completed,
 even over a pending question, so the session can show completed while the main agent or another subagent still works.

@@ -7,12 +7,12 @@ extension WorkspaceSidebar.Coordinator {
     // MARK: - Rows
 
     private func channels(of workspace: Workspace) -> [ChatChannel] {
-        guard store.sidebarMode == .tree, store.takesFoldersAndChannels else { return [] }
+        guard store.showsOrdinaryTree, store.takesFoldersAndChannels else { return [] }
         return actions.chats?.channels(of: workspace.id) ?? []
     }
 
     private func folders(of workspace: Workspace) -> [WorkspaceFolder] {
-        store.sidebarMode == .tree ? workspace.folders : []
+        store.showsOrdinaryTree ? workspace.folders : []
     }
 
     func channelRows(of workspace: Workspace) -> [UUID] {
