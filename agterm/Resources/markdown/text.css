@@ -29,6 +29,9 @@ body { padding-top: 35px; }
 }
 .agterm-bare { padding-top: 0; }
 .agterm-bare .agterm-bar { display: none; }
+.agterm-bare .agterm-gutter { border-right: 0; padding-right: 4px; }
+.agterm-bare.agterm-wrapped #agterm-page pre { max-width: 120ch; }
+.agterm-line { display: block; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); }
 /* one line at any width: a wrapping bar changes the page height as it scrolls sideways, which moves the view */
 .agterm-search { display: flex; gap: 8px; align-items: center; }
 /* the note is a bar item of its own and shrinks faster than the search box, which keeps room for its controls */

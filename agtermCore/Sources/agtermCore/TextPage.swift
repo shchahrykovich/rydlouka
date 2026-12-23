@@ -16,7 +16,7 @@ public enum TextPage {
     /// maxTailBytes bounds what a log page reads from the file's end, so one huge line cannot pull in the file.
     public static let maxTailBytes = 2 << 20
     private static let logExtensions: Set<String> = ["log", "out"]
-    private static let diffLanguage = "diff"
+    public static let diffLanguage = "diff"
     private static let recordsLanguage = "jsonl"
     private static let tableLanguages: Set<String> = ["csv", "tsv"]
 

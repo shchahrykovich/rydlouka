@@ -415,6 +415,10 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - A Claude Code it starts gets one extra hook, `chat waits --hook` on `PermissionRequest`, through `--settings`, so the user's own files are
   not changed. The card in the chat shows the command and the answer is given in the terminal, never in the chat.
 - An automation named with `@` answers in the chat that names it, in every chat. A folder of the workspace wins over a job of the same name.
+- `folder.show --list` sets `AppStore.folderLists`, per folder and not saved; read back as `shownFolderList`. Leaving a file, a list or the
+  view goes through `FolderBrowser.leaveEditor()`, which saves; false means a conflict, and the caller must stay where it is.
+- `FolderGit` only reads: no index lock, no fsmonitor, external diff or textconv. `/usr/bin/git` is skipped, since it opens an install
+  window without Apple's tools.
 - The folder view reads a named pipe (`PipeFile`) only when the user chooses it: each read can make 1Password ask, and a write changes
   the pipe's mtime, so `FolderBrowser` gives it a constant stamp. `BoundedFile`, behind clicked links, still refuses pipes.
 - `FolderPreviewView` shows what no page can: `AVPlayerView` for a playable video or sound, `QLPreviewView` for the rest.

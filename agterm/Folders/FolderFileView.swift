@@ -46,7 +46,7 @@ enum FolderDocument: Equatable, Sendable {
     }
 
     private static func text(_ text: String, of path: String, _ assets: MarkdownAssets) -> FolderDocument {
-        .page(html: TextPage.html(text: text, language: TextPage.language(forFile: path), line: nil, style: assets.textStyle, bare: true), script: .text)
+        .page(html: TextPage.html(text: text, language: TextPage.language(forFile: path), line: nil, style: assets.textStyle, wrap: true, bare: true), script: .text)
     }
 
     private static func read(_ path: String, assets: MarkdownAssets) -> FolderDocument {
@@ -104,6 +104,8 @@ struct FolderFileView: View {
     let theme: HtmlOverlayTheme
     let onShow: (String) -> Void
     let onClose: () -> Void
+    /// Takes the way to ask how far down the page is.
+    var onPlace: (@escaping () async -> Double) -> Void = { _ in }
     @State private var shown: Shown?
 
     struct Shown: Equatable {
@@ -128,7 +130,7 @@ struct FolderFileView: View {
                 case .media, .preview:
                     FolderPreview(shown: shown, onClose: onClose)
                 case .page, .file, .pdf:
-                    FolderWebView(shown: shown, root: root, theme: theme, onShow: onShow, onClose: onClose)
+                    FolderWebView(shown: shown, root: root, theme: theme, onShow: onShow, onClose: onClose, onPlace: onPlace)
                 }
             }
         }
@@ -147,12 +149,13 @@ struct FolderFileView: View {
     }
 }
 
-private struct FolderWebView: NSViewRepresentable {
+struct FolderWebView: NSViewRepresentable {
     let shown: FolderFileView.Shown
     let root: String
     let theme: HtmlOverlayTheme
     let onShow: (String) -> Void
     let onClose: () -> Void
+    var onPlace: (@escaping () async -> Double) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -164,6 +167,10 @@ private struct FolderWebView: NSViewRepresentable {
         view.setValue(false, forKey: "drawsBackground")
         view.navigationDelegate = context.coordinator
         view.setAccessibilityIdentifier("folder-file-page")
+        onPlace { [weak view] in
+            let page = "scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)"
+            return (try? await view?.evaluateJavaScript(page, in: nil, contentWorld: Coordinator.world) as? Double) ?? 0
+        }
         return view
     }
 
@@ -181,7 +188,7 @@ private struct FolderWebView: NSViewRepresentable {
         private var shown: FolderFileView.Shown?
         private var theme: HtmlOverlayTheme?
         private var scroll: (x: Double, y: Double)?
-        private static let world = WKContentWorld.world(name: "agterm-folder")
+        fileprivate static let world = WKContentWorld.world(name: "agterm-folder")
 
         func show(_ next: FolderFileView.Shown, theme: HtmlOverlayTheme, in view: WKWebView) {
             guard next != shown || theme != self.theme else { return }

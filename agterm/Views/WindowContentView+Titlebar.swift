@@ -73,6 +73,9 @@ extension WindowContentView {
                 // drag moves the window; the rest of the row is non-hittable spacers plus the buttons.
                 .allowsHitTesting(false)
             Spacer(minLength: 12)
+            if terminalZoom.target == nil, let folder = store.shownFolderID, let browser = store.shownBrowser {
+                FolderEditButtons(browser: browser, isFile: store.folderList(of: folder) == .files).padding(.trailing, 14)
+            }
             titlebarTrailingActions
         }
         .buttonStyle(.plain)
@@ -366,6 +369,11 @@ struct TitlebarLabel: View {
                 }
                 if !composition.tail.isEmpty {
                     Text(composition.tail).fontWeight(.semibold)
+                }
+                if !isZoomed, let path = store.shownFolderPath {
+                    Text("\(Text(verbatim: path.folder).foregroundStyle(chromeText.opacity(0.5)))\(Text(verbatim: path.name))")
+                        .truncationMode(.middle)
+                        .padding(.leading, composition.title.isEmpty ? 0 : 6)
                 }
             }
             if !composition.subtitle.isEmpty {

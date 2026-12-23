@@ -408,7 +408,8 @@ names, the read side of `sidebar workspace-weight`; app-wide), `flaggedOrder` (t
 `sidebar width`, reported here and nowhere else), `sidebarPanel` (the window's sidebar panel: `id`, `file`, `cwd`,
 `javascript` and `collapsed` (each present only when true), the requested `height`, the page's untrusted `title`, `state` — `loading`, `loaded` or
 `failed` — and `error`; omitted when the window has none), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder`, `automation` or `chat` — what the
-window's terminal area shows, the read side of `window view`, `folder show`, `resource show` and `chat show`), `shownFolder`, `shownAutomation`
+window's terminal area shows, the read side of `window view`, `folder show`, `resource show` and `chat show`), `shownFolder`, `shownFolderList`
+(`files`, `changes` or `sizes`), `shownAutomation`
 and `shownChat` (the id of the folder, the id of the row of the job, or the number of the chat shown; omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
 the flag half of the focus set, whose member half is each workspace node's `focused`; the read side of
 `workspace filter`, so a script can record the filter state, restore it, or make the toggle idempotent),
@@ -2877,7 +2878,8 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
 - `agtermctl folder add PATH [--workspace W]` - add a folder that exists on this Mac. One that is already in the
   workspace is returned as it is. The same folder can be in several workspaces.
 - `agtermctl folder list [--workspace W]` - the folders of every open window, or of one workspace.
-- `agtermctl folder show FOLDER [--file F] [--workspace W]` - show what the folder holds in its window, and one file
+- `agtermctl folder show FOLDER [--file F] [--list files|changes|sizes] [--workspace W]` - show what the folder holds in its window, `changes` for
+  uncommitted files and git worktrees, `sizes` for space on disk, and one file
   of it. F is a path inside the folder. A named pipe, such as a `.env` of 1Password, is read each time it is shown, and the program
   behind it may ask the user first.
 - `agtermctl folder task FOLDER TEXT [--chat N] [--workspace W]` - give the agent of the folder a task and print the id of

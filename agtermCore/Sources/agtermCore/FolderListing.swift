@@ -7,6 +7,7 @@ public struct FolderEntry: Equatable, Identifiable, Sendable {
 
     public var id: String { path }
     public var name: String { (path as NSString).lastPathComponent }
+    public var isHidden: Bool { name.hasPrefix(".") }
 
     public init(path: String, isDirectory: Bool) {
         self.path = path
@@ -36,6 +37,29 @@ public enum FolderListing {
             if one.isDirectory != other.isDirectory { return one.isDirectory }
             return one.name.compare(other.name, options: [.caseInsensitive, .numeric]) == .orderedAscending
         }
+    }
+
+    /// The file of a folder that holds one file and nothing else; nil for any other folder.
+    public static func onlyFile(of directory: String) -> FolderEntry? {
+        #if canImport(Darwin)
+        // opening a folder that is only in the cloud would download it
+        var info = stat()
+        guard stat(directory, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        #endif
+        guard let folder = opendir(directory) else { return nil }
+        defer { closedir(folder) }
+        var found: String?
+        while let item = readdir(folder) {
+            let name = withUnsafePointer(to: &item.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
+            if name == "." || name == ".." || left.contains(name) { continue }
+            if found != nil { return nil }
+            found = name
+        }
+        guard let found, !found.hasPrefix(".") else { return nil }
+        let path = (directory as NSString).appendingPathComponent(found)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { return nil }
+        return FolderEntry(path: path, isDirectory: false)
     }
 
     /// The file shown before the user chooses one: what the folder says about itself.

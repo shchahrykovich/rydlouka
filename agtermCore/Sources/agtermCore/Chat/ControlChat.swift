@@ -102,7 +102,7 @@ public enum FolderCommand: Equatable, Sendable {
     case remove(String)
     case list
     /// file is a path inside the folder.
-    case show(String, file: String?)
+    case show(String, file: String?, list: FolderList?)
     /// chat is where the agent answers.
     case task(String, text: String, chat: Int?)
     case move(String, ReorderDirection)
@@ -147,7 +147,10 @@ extension ControlDispatcher {
             guard let target else { return ControlResponse(ok: false, error: "\(request.cmd.rawValue) requires a folder name or id") }
             switch request.cmd {
             case .folderRemove: command = .remove(target)
-            case .folderShow: command = .show(target, file: args?.path?.trimmedOrNil)
+            case .folderShow:
+                let list = args?.mode.map { FolderList(rawValue: $0) }
+                if case .some(.none) = list { return ControlResponse(ok: false, error: "folder.show --list must be files|changes|sizes") }
+                command = .show(target, file: args?.path?.trimmedOrNil, list: list ?? nil)
             case .folderSession: command = .session(target)
             case .folderTake: command = .take(target, sessions: args?.targets ?? ["active"])
             case .folderOpen: command = .open(target, app: args?.app?.trimmedOrNil)

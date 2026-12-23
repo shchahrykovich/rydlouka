@@ -94,6 +94,8 @@ public final class AppStore {
     public internal(set) var windowView: WindowView = .terminal
     /// The folder `.folder` shows and the chat `.chat` shows; see `showFolder` and `showChat`.
     public internal(set) var shownFolderID: UUID?
+    /// What the list beside a folder's file shows; see `setFolderList`.
+    var folderLists: [UUID: FolderList] = [:]
     /// The row of the job `.automation` shows; see `showAutomation`.
     public internal(set) var shownAutomationID: UUID?
     public internal(set) var shownChat: ShownChat?

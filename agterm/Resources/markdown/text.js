@@ -32,11 +32,21 @@
   };
   const parsed = ansi(text);
   text = parsed.plain;
-  const rows = !log && source.dataset.diff !== undefined ? diffRows(text.split('\n')) : null;
+  let rows = !log && source.dataset.diff !== undefined ? diffRows(text.split('\n')) : null;
+  // the folder view names the file itself, and numbers the rows as the file does
+  let labels = null;
+  if (bare && rows) {
+    const first = Math.max(0, rows.findIndex((row) => row.kind !== '') - 1);
+    text = text.split('\n').slice(first).join('\n');
+    rows = rows.slice(first);
+    labels = diffLabels(text.split('\n'), rows);
+  }
   // a patch with no unified hunk (context, normal or combined format) keeps the diff grammar; a colored patch
   // shows the diff renderer's bands and syntax, which say what git's colors do
   if (rows && rows.some((row) => row.kind !== '')) renderDiff(text.split('\n'), rows); else render(parsed, language);
   pre.appendChild(code);
+  const blocks = bare && source.dataset.wrap !== undefined && !parsed.runs && lineCount() <= 20000;
+  if (blocks) hangLines();
 
   const scroller = document.scrollingElement || document.documentElement;
   const send = (body) => {
@@ -98,7 +108,8 @@
     const count = slotCount();
     const gutter = document.createElement('div');
     gutter.className = 'agterm-gutter';
-    gutter.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
+    const label = (i) => (labels ? labels[i] : i + 1);
+    gutter.textContent = Array.from({ length: count }, (_, i) => label(i)).join('\n');
     page.append(gutter, pre);
     if (header) {
       // the lines of a broken record go unnumbered, which could narrow the gutter under a header sized before that
@@ -116,7 +127,7 @@
       const numbers = [];
       for (let i = 0, next; i < count; i = next) {
         for (next = i + 1; next < count && slotStart(next) === slotStart(i); next += 1);
-        numbers.push(`${i + 1}${'\n'.repeat(slotStart(next) - slotStart(i) - 1)}`);
+        numbers.push(`${label(i)}${'\n'.repeat(slotStart(next) - slotStart(i) - 1)}`);
       }
       gutter.textContent = numbers.join('\n');
     };
@@ -278,6 +289,12 @@
   // before it, and the text ends on the row of the code element's last fragment. A line's first character is never
   // measured: on a diff row it is the zero-size marker, whose rect is empty.
   function measureRows(count) {
+    if (blocks) {
+      const height = parseFloat(getComputedStyle(pre).lineHeight);
+      const starts = new Int32Array(count + 1);
+      for (let i = 0; i < count; i += 1) starts[i + 1] = starts[i] + Math.max(1, Math.round(code.children[i].offsetHeight / height));
+      return starts;
+    }
     const style = getComputedStyle(pre);
     const height = parseFloat(style.lineHeight);
     const origin = pre.getBoundingClientRect().top + parseFloat(style.paddingTop);
@@ -736,10 +753,35 @@
     code.innerHTML = html.join('\n');
   }
 
-  // highlight.js spans can cross rows, so each row closes what is open at its end and reopens it on the next
   function highlightRows(value, lang) {
-    let html;
-    try { html = hljs.highlight(value, { language: lang, ignoreIllegals: true }).value; } catch (_) { return value.split('\n').map(escape); }
+    try { return splitRows(hljs.highlight(value, { language: lang, ignoreIllegals: true }).value); } catch (_) { return value.split('\n').map(escape); }
+  }
+
+  // each line a block of its own, so the rows it wraps to start right of its first one
+  function hangLines() {
+    const lines = text.split('\n').slice(0, lineCount());
+    code.innerHTML = splitRows(code.innerHTML).slice(0, lines.length).map((row) => `<span class="agterm-line">${row}\n</span>`).join('');
+    lines.forEach((line, i) => {
+      const own = rows && rows[i].kind !== '' ? line.slice(1) : line;
+      code.children[i].style.setProperty('--hang', `${Math.min(40, own.length - own.trimStart().length) + 2}ch`);
+    });
+  }
+
+  function diffLabels(lines, rows) {
+    let old = 0, added = 0;
+    return rows.map((row, i) => {
+      const start = row.kind === '' ? /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(lines[i]) : null;
+      if (start) [old, added] = [Number(start[1]), Number(start[2])];
+      if (row.kind === '-') return `${old++} \u2212`;
+      if (row.kind === '+') return `${added++} +`;
+      if (row.kind !== ' ') return ' ';
+      old += 1;
+      return `${added++}  `;
+    });
+  }
+
+  // highlight.js spans can cross rows, so each row closes what is open at its end and reopens it on the next
+  function splitRows(html) {
     const out = [];
     const open = [];
     let row = '';

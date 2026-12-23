@@ -54,11 +54,43 @@ final class FolderBrowserTests: XCTestCase {
         browser.show(path("a/b/c.txt"))
         await browser.refresh()
         XCTAssertEqual(browser.selected, path("a/b/c.txt"))
-        XCTAssertEqual(browser.rows.map(\.level), [0, 1, 2, 0])
+        XCTAssertEqual(browser.rows.map(\.level), [0, 1, 0])
         browser.toggle(path("a"))
         XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "README.md"])
         browser.show(path("gone.txt"))
         XCTAssertEqual(browser.selected, path("a/b/c.txt"))
+    }
+
+    func testAFolderThatWasReadWhileClosedOpens() async throws {
+        try write("one", to: "a/1.txt")
+        let browser = FolderBrowser(root: root.path)
+        await browser.refresh()
+        browser.toggle(path("a"))
+        await browser.refresh()
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "c.txt", "1.txt", "README.md"])
+    }
+
+    func testLeavingAnEditSavesItAndNeverOverTheTextOfAnotherProgram() async throws {
+        try write("one", to: "a.txt")
+        let browser = FolderBrowser(root: root.path)
+        browser.show(path("a.txt"))
+        await browser.edit()
+        browser.editor?.type("mine")
+        browser.show(path("README.md"))
+        XCTAssertEqual(FileSave.read(path("a.txt")), "mine")
+        XCTAssertNil(browser.editor)
+
+        browser.show(path("a.txt"))
+        await browser.edit()
+        browser.editor?.type("mine again")
+        try write("theirs", to: "a.txt")
+        browser.show(path("README.md"))
+        XCTAssertEqual(browser.selected, path("a.txt"))
+        XCTAssertEqual(browser.editor?.text, "mine again")
+        XCTAssertEqual(FileSave.read(path("a.txt")), "theirs")
+        browser.editor?.keepMine()
+        XCTAssertTrue(browser.leaveEditor())
+        XCTAssertEqual(FileSave.read(path("a.txt")), "mine again")
     }
 
     func testEachKindOfFileGetsItsPage() async throws {
@@ -170,7 +202,7 @@ final class FolderBrowserTests: XCTestCase {
 
         try browser.trash(path("a/1.txt"), with: remove)
         XCTAssertEqual(browser.selected, path("a/2.txt"))
-        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "b", "2.txt", "README.md"])
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "c.txt", "2.txt", "README.md"])
         try browser.trash(path("a/2.txt"), with: remove)
         XCTAssertNil(browser.selected)
     }

@@ -456,7 +456,8 @@
               the window has none), <code>windowView</code> (what the terminal area shows:
               <code>terminal</code>, <code>automations</code>, <code>usage</code>, <code>router</code>,
               <code>folder</code>, <code>automation</code> or <code>chat</code>, the read side of
-              <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown),
+              <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown), <code>shownFolderList</code> (<code>files</code>,
+              <code>changes</code> or <code>sizes</code>, the list beside its file),
               <code>shownAutomation</code> (the id of the row whose job is shown) and <code>shownChat</code> (the number of the chat
               shown), each only while it is on screen, <code>workspaceFilter</code> (whether the workspace focus filter
               is applied — the flag half of the focus set, the read side of
@@ -4569,11 +4570,14 @@
           </div>
 
           <div class="cmd">
-            <div class="sig">agtermctl folder show FOLDER [--file F] [--workspace W] [--window W]</div>
+            <div class="sig">agtermctl folder show FOLDER [--file F] [--list L] [--workspace W] [--window W]</div>
             <div class="wire">folder.show</div>
             <p>
               Show what the folder holds in its window, and with <code>--file</code> one file of it. F is a path inside
-              the folder. Read back from the tree's top-level <code>windowView</code> and <code>shownFolder</code>.
+              the folder. L is <code>files</code>, <code>changes</code> (what is not committed, and the git worktrees) or
+              <code>sizes</code> (space on disk). An edit open in the window is saved first; the command is refused when it
+              cannot be. Read back from the tree's top-level <code>windowView</code>, <code>shownFolder</code> and
+              <code>shownFolderList</code>.
             </p>
           </div>
 

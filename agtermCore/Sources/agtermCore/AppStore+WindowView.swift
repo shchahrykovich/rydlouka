@@ -20,6 +20,13 @@ extension AppStore {
     }
 
     /// Shows the runs of a job by its row in a workspace; false for an unknown one.
+    public func folderList(of id: UUID) -> FolderList { folderLists[id] ?? .files }
+
+    public func setFolderList(_ list: FolderList, of id: UUID) {
+        guard folder(withID: id) != nil, folderList(of: id) != list else { return }
+        folderLists[id] = list
+    }
+
     @discardableResult
     public func showAutomation(_ id: UUID) -> Bool {
         guard let workspace = automation(withID: id)?.workspace.id else { return false }

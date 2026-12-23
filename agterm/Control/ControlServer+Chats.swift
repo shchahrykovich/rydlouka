@@ -26,6 +26,10 @@ extension ControlServer {
 
     // MARK: - Folders
 
+    private static func unsaved(_ folder: WorkspaceFolder) -> ChatStoreError {
+        ChatStoreError(message: "the file being edited in \(folder.name) cannot be saved: answer the message above its text first")
+    }
+
     func perform(_ command: FolderCommand, in scope: ChatScope) async -> ControlResponse {
         do {
             switch command {
@@ -39,11 +43,17 @@ extension ControlServer {
                 return ControlResponse(ok: true, result: ControlResult(id: folder.id.uuidString))
             case .list:
                 return ControlResponse(ok: true, result: list(try listed(in: scope)))
-            case .show(let name, let file):
+            case .show(let name, let file, let list):
                 let (store, folder) = try folder(name, in: scope)
                 if let file {
                     guard let path = FolderListing.path(of: file, in: folder.path) else { throw ChatStoreError(message: "no such file in \(folder.name): \(file)") }
-                    FolderBrowser.of(folder).show(path)
+                    let browser = FolderBrowser.of(folder)
+                    guard path == browser.selected || browser.leaveEditor() else { throw Self.unsaved(folder) }
+                    browser.show(path)
+                }
+                if let list = list ?? (file == nil ? nil : .files), list != store.folderList(of: folder.id) {
+                    guard FolderBrowser.of(folder).leaveEditor() else { throw Self.unsaved(folder) }
+                    store.setFolderList(list, of: folder.id)
                 }
                 store.showFolder(folder.id)
                 return try answer(folder.id, in: store)
