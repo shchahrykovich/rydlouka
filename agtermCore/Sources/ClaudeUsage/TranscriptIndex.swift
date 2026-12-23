@@ -60,8 +60,9 @@ struct TranscriptIndex {
         var bytesRead: Int
     }
 
-    /// Raise it when `Transcript` changes meaning: an index of another format is dropped and every file read again.
-    private static let format = 1
+    /// Raise it when `Transcript` changes meaning or a price in `ModelPrice` does, because costs are stored:
+    /// an index of another format is dropped and every file read again.
+    private static let format = 2
     private static let activeSeconds = 120.0
 
     let projects: URL

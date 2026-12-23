@@ -24,6 +24,9 @@ public struct UsageLimits: Codable, Equatable, Sendable {
 
     public var week: Limit? { limits.first { $0.label == "Current week" && ($0.scope ?? "all models").lowercased() == "all models" } }
 
+    /// The limits beside `week`, such as the week of one model. One that has started again since the reading is left out.
+    public func others(now: Date) -> [Limit] { limits.filter { $0 != week && ($0.resetsAt ?? .distantFuture) > now } }
+
     static func parse(_ text: String, now: Date) -> UsageLimits? {
         var limits: [Limit] = []
         var tips: [Tip] = []

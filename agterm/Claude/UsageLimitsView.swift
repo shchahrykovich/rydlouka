@@ -58,6 +58,11 @@ struct UsageLimitsView: View {
         } else if failure == nil {
             Text(model.present.contains(configuration.id) ? "The limits were not read yet." : "There is no folder \(configuration.folder).").usageSecondary()
         }
+        ForEach(model.snapshots[configuration.id]?.plan?.limits.others(now: now) ?? [], id: \.name) { limit in
+            let part = limit.usedPercent / 100
+            bar(limit.name, part: part, color: UsageColor.week(limit.isWeek ? LimitTone(used: part, resetsAt: limit.resetsAt, now: now) : LimitTone(used: part, elapsed: nil)),
+                note: limit.resetsAt.map { "Resets \(UsageTime.reset($0))" } ?? "")
+        }
         if let failure {
             Label(failure, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(.orange)
         }
@@ -129,4 +134,9 @@ struct UsageLimitsView: View {
     nonisolated static func percent(_ part: Double) -> String { "\(Int((part * 100).rounded()))%" }
 
     private func dollars(_ micros: Int) -> String { UsageFormat.wholeDollars(micros) }
+}
+
+private extension UsageLimits.Limit {
+    var isWeek: Bool { label == "Current week" }
+    var name: String { (isWeek ? "This week" : label) + (scope.map { ", \($0)" } ?? "") }
 }

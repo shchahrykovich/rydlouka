@@ -32,6 +32,8 @@ struct LimitsTests {
         #expect(limits.limits[0].resetsAt == date("2026-11-02T15:00:00Z"))
         #expect(limits.week?.resetsAt == date("2026-11-06T18:00:00Z"))
         #expect(limits.limits[2].scope == "Opus")
+        #expect(limits.others(now: date("2026-11-02T10:00:00Z")).map(\.usedPercent) == [12, 4.5])
+        #expect(limits.others(now: date("2026-11-02T15:30:00Z")).map(\.usedPercent) == [4.5], "a session that is over is not shown as used")
         #expect(limits.tips == [.init(percent: 62, text: "of your usage was at >150k context")])
         #expect(UsageLimits.parse("Total cost: $0.00", now: Date()) == nil)
     }

@@ -67,26 +67,33 @@ struct ModelPrice: Equatable {
     /// Claude Haiku 5.5 bills a call by a second rate card when its prompt is longer than this.
     static let haikuLongPrompt = 100_000
 
-    /// Prices from the Claude API reference of 2026-10-06. An unknown model gets the price of the newest model of
-    /// its family, and any other name the price of Claude Opus 5.5.
+    /// Prices from the Claude API reference of 2026-12-23. An unknown model gets the price of the newest model of
+    /// its family, and any other name the price of Claude Opus 5.6.
     static func of(_ model: String, promptTokens: Int = 0) -> ModelPrice {
         var name = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if name.hasPrefix("anthropic.") { name.removeFirst("anthropic.".count) }
         func named(_ ids: String...) -> Bool {
-            ids.contains { name == $0 || name.hasPrefix($0 + "-") || name.hasPrefix($0 + "@") }
+            ids.contains { id in
+                guard name.hasPrefix(id) else { return false }
+                let rest = name.dropFirst(id.count)
+                // `-20260801` is a date, but the `-6` of `claude-opus-5-6` makes it another model
+                return rest.isEmpty || rest.hasPrefix("@") || rest.hasPrefix("-") && rest.dropFirst().prefix { $0 != "-" }.count > 2
+            }
         }
+        if named("claude-fable-5-2", "claude-mythos-5-2") { return ModelPrice(8, 40, cacheRead: 0.20) }
         if named("claude-fable-5-1", "claude-mythos-5-1") { return ModelPrice(10, 50, cacheRead: 0.25) }
         if named("claude-fable-5", "claude-mythos-5") { return ModelPrice(10, 50) }
-        if named("claude-opus-5-5") { return ModelPrice(4, 20, cacheRead: 0.20) }
+        if named("claude-opus-5-6", "claude-opus-5-5") { return ModelPrice(4, 20, cacheRead: 0.20) }
         if named("claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6") { return ModelPrice(5, 25) }
-        if named("claude-sonnet-5-5", "claude-sonnet-5") { return ModelPrice(2, 10, cacheRead: 0.20) }
+        if named("claude-sonnet-5-6", "claude-sonnet-5-5") { return ModelPrice(2, 10, cacheRead: 0.10) }
+        if named("claude-sonnet-5") { return ModelPrice(2, 10) }
         if named("claude-sonnet-4-6") { return ModelPrice(3, 15) }
         if named("claude-haiku-5-5") { return promptTokens > haikuLongPrompt ? ModelPrice(0.50, 2.50) : ModelPrice(0.10, 0.50) }
         if named("claude-haiku-4-5") { return ModelPrice(1, 5) }
-        if name.contains("fable") || name.contains("mythos") { return of("claude-fable-5-1", promptTokens: promptTokens) }
-        if name.contains("sonnet") { return of("claude-sonnet-5-5", promptTokens: promptTokens) }
+        if name.contains("fable") || name.contains("mythos") { return of("claude-fable-5-2", promptTokens: promptTokens) }
+        if name.contains("sonnet") { return of("claude-sonnet-5-6", promptTokens: promptTokens) }
         if name.contains("haiku") { return of("claude-haiku-5-5", promptTokens: promptTokens) }
-        return of("claude-opus-5-5", promptTokens: promptTokens)
+        return of("claude-opus-5-6", promptTokens: promptTokens)
     }
 
     /// The cost of one call, in millionths of a dollar.

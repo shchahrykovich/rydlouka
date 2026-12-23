@@ -124,6 +124,11 @@ struct TranscriptTests {
         #expect(ModelPrice.of("claude-opus-4-5@20251101") == ModelPrice.of("claude-opus-5-5"))
         #expect(ModelPrice.of("anthropic.claude-sonnet-4-6").input == 3)
         #expect(ModelPrice.of("something-else") == ModelPrice.of("claude-opus-5-5"))
+        #expect(ModelPrice.costMicros("claude-fable-5-2", TokenUsage(input: 1_000_000, cacheRead: 1_000_000, output: 1_000_000)) == 48_200_000)
+        #expect(ModelPrice.costMicros("claude-opus-5-6-20261201", TokenUsage(input: 1_000_000, cacheRead: 1_000_000, output: 1_000_000)) == 24_200_000)
+        #expect(ModelPrice.of("claude-sonnet-5-6").cacheRead == 0.1)
+        #expect(ModelPrice.of("claude-opus-5-9") == ModelPrice.of("claude-opus-5-6"), "a new version is not an older one with a suffix")
+        #expect(ModelPrice.of("claude-opus-5-20260801").input == 5)
     }
 
     @Test func amounts() {
