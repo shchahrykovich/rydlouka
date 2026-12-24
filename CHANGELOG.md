@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.16.0 - 2026-12-24
+
+### New Features
+
+- **Open a page's file in its default app.** A page opened by clicking a path in the terminal has a new button that names the app, for example "Open in Zed". It works like a double-click in Finder, so a script can run if its default app is a terminal
+- **Show in Finder** is now on the same pages: text, markdown, images, PDF and HTML
+- `rydloukactl session overlay navigate open` does the same from the command line. `navigate finder` now works on all these pages too
+- both need the file on this Mac. A page from another Mac has no such buttons, and the command refuses
+
 ## v1.15.0 - 2026-12-23
 
 ### New Features
