@@ -586,7 +586,7 @@ omitted when expanded).
   `session overlay close [--pane left|right]` ·
   `session overlay hide|show|toggle [--pane left|right]` ·
   `session overlay reload [--current] [--pane left|right]` ·
-  `session overlay navigate back|forward|browser|finder [--pane left|right]` ·
+  `session overlay navigate back|forward|browser|finder|open [--pane left|right]` ·
   `session overlay result [--pane left|right] | --page ID` ·
   `session overlay submit --value TEXT [--pane left|right]` ·
   `session overlay copy [--pane left|right]` ·
@@ -1159,7 +1159,10 @@ agtermctl session overlay reload --target "$AGTERM_SESSION_ID"   # after rewriti
 - The panel shows a strip naming the file or origin, then the page title dimmed, with a close button.
   `--navigation` adds back, forward, reload, open in browser, and Show in Finder for a file or Copy Link
   for a URL; use it when the page links to other pages.
-  `session overlay navigate finder` reveals the current file; scripts read a URL from `tree`'s `htmlOverlays[].page`.
+  A page of a file agterm draws itself (text, markdown, image, PDF, a clicked HTML file) always has Open in its
+  default app and Show in Finder.
+  `session overlay navigate finder` reveals the page's file and `navigate open` hands it to its default app;
+  scripts read a URL from `tree`'s `htmlOverlays[].page`.
 - `session overlay page [--text]` prints the document an `--html` or `--url` page shows now: its HTML, or its
   rendered text; `--json` adds `page` and `title`. It reads after the page's scripts and the user's login, so a
   `--url --browse --js --persistent` page the user signed in to once can be read by a script. It answers only on

@@ -103,8 +103,10 @@ public enum OverlayHtmlError {
     public static let presenter = "a viewer presents this session: an html overlay would open where nobody sees it"
     public static let noOverlay = "no overlay"
     public static let notHtml = "the overlay is not an html page"
-    public static let navigation = "session.overlay.navigate requires back, forward, browser or finder"
+    public static let navigation = "session.overlay.navigate requires back, forward, browser, finder or open"
     public static let finderRequiresFile = "show in Finder requires a file page"
+    public static let openRequiresFile = "open in the default app requires a file page"
+    public static let noOpener = "no default app opens the page's file"
     /// markdownInOverlay: a markdown page is rendered by the app, so a browser would get the raw file instead.
     public static let markdownInOverlay = "a markdown page opens only in its overlay"
     /// textInOverlay: a text page is built by the app, so a browser would get the raw file instead.
@@ -117,7 +119,7 @@ public enum OverlayHtmlError {
     public static let unreadablePage = "the saved page could not be read"
     /// remoteFile: a file page shown for another Mac has no file here to reveal or open.
     public static let remoteFile = "the page's file is on another Mac"
-    /// remotePage: Finder and Browser are refused for a file page shown on the presenting Mac.
+    /// remotePage: Finder, Browser and Open are refused for a file page shown on the presenting Mac.
     public static let remotePage = "page is shown on another Mac"
     /// replicaSubmit: a page shown here for another Mac is answered there, through the page itself.
     public static let replicaSubmit = "submit on the Mac that opened the page"

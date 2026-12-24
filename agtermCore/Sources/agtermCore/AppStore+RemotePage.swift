@@ -292,6 +292,7 @@ extension AppStore {
         case .browser:
             return file ? .refused(OverlayHtmlError.remotePage) : deliverRemotePageCommand(sessionID, pane: pane, action: .browser)
         case .finder: return .refused(file ? OverlayHtmlError.remotePage : OverlayHtmlError.finderRequiresFile)
+        case .open: return .refused(file ? OverlayHtmlError.remotePage : OverlayHtmlError.openRequiresFile)
         }
     }
 

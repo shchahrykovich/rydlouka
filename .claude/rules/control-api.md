@@ -1459,9 +1459,16 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   WKWebView's paste commands exist only at runtime, so they are overridden by selector, and its context-menu
   Paste, which bypasses them, is retargeted in `willOpenMenu` to the same decision.
 - Reload is `overlay.reload --current` (bare `overlay.reload` loads the original source).
-  Back/forward/browser/finder share `overlay.navigate` with the toolbar, even without `--navigation`.
-  Finder reveals the current file via `pageURL`; browser opens the original file or current HTTP(S) URL.
-  Finder refuses URL sources without side effects.
+  Back/forward/browser/finder/open share `overlay.navigate` with the toolbar, even without `--navigation`.
+  Browser opens the original file or current HTTP(S) URL.
+  Finder and open act on the same file through `HtmlSharing.handOff`, the one place their refusals live:
+  the one the strip names, so a followed link's file, else `HtmlSource.localFile`.
+  Open may run the file, the opposite of Open in Browser's rule, so it is a deliberate pick like a Finder double-click:
+  the strip button names the app (`HtmlSharing.opener`) and stays disabled with none.
+  The strip shows both on every page agterm draws from a file (image, markdown, text, document, pdf), `--navigation`
+  or not; an `--html` page keeps Browser and Finder under `--navigation`.
+  A URL page, a replica (`remoteFile`) and a page shown on the presenting Mac (`remotePage`) refuse both, the last
+  two by the owner's approval: the file is on the other Mac.
   Copy Link is a URL-page toolbar action only: it copies `browserURL` to the pasteboard.
   Scripts read the current address from `tree`'s `htmlOverlays[].page`.
   `HtmlSharing` isolates Finder and clipboard effects for hosted tests.
@@ -3030,7 +3037,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - On the origin, `overlay.close` sends `pageClose` and ends the reservation at once; `resize`,
   `reload [--current]`, `navigate back|forward` and hide/show/toggle reach the presenter as `pageCommand`s,
   each reply meaning requested, not applied. `navigate browser` reaches it
-  for a URL page; `navigate finder` and `browser` on a file page are refused `page is shown on another Mac`.
+  for a URL page; `navigate finder`, `open` and `browser` on a file page are refused `page is shown on another Mac`.
   Bare `overlay.result` answers `noResult`, `overlay.text`/`copy` answer `noRead`, and `overlay.submit` records
   into the origin ledger. A hide/show records the requested visibility with a sequence number, and toggle uses it
   until a mirrored `pageState` echoes that sequence; an older sequence never overwrites a pending request.

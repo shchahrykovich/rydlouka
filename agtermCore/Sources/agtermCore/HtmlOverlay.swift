@@ -78,6 +78,15 @@ public enum HtmlSource: Equatable, Sendable {
         return nil
     }
 
+    /// localFile is the file on this Mac the page was opened with, nil for a web page, a replica and an unreadable page.
+    public var localFile: String? {
+        switch self {
+        case .file(let path, _), .image(let path), .markdown(let path), .text(let path, _), .document(let path), .pdf(let path):
+            return path
+        case .url, .replica, .unreadable: return nil
+        }
+    }
+
     /// webURL parses `--url`: an absolute http or https URL with a host, nil for anything else.
     public static func webURL(_ text: String) -> URL? {
         guard let url = URL(string: text), HtmlOrigin(url) != nil else { return nil }
@@ -488,9 +497,10 @@ public enum HtmlReloadTarget: Sendable {
     case original, current
 }
 
-/// HtmlNavigation is a history step or hand-off `session.overlay.navigate` and the toolbar perform.
+/// HtmlNavigation is a history step or hand-off `session.overlay.navigate` and the toolbar perform. `open` hands the
+/// page's file to the app its type maps to, which `browser` never does.
 public enum HtmlNavigation: String, CaseIterable, Sendable {
-    case back, forward, browser, finder
+    case back, forward, browser, finder, open
 }
 
 /// HtmlOverlayTheme is the terminal theme as a page sees it. Every page gets it as custom properties

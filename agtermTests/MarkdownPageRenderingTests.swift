@@ -89,6 +89,9 @@ final class MarkdownPageRenderingTests: HtmlPageTestCase {
         XCTAssertEqual(current?.current?.canGoBack, false)
         page.follow(.document(path: "b.md", fragment: nil))
         try await waitFor("b shows") { view.body.string.hasPrefix("B") && self.current?.loadState == .loaded }
+        XCTAssertNil(registry.navigate(overlay.id, .open))
+        XCTAssertNil(registry.navigate(overlay.id, .finder))
+        XCTAssertEqual((sharing.opened + sharing.revealed).map(\.path), [second, second], "the file the strip names")
         try FileManager.default.removeItem(atPath: first)
         try FileManager.default.createSymbolicLink(atPath: first, withDestinationPath: outside)
 

@@ -2600,15 +2600,18 @@
 
           <div class="cmd">
             <div class="sig">
-              agtermctl session overlay navigate back|forward|browser|finder [--pane left|right] [--target T] [--window
-              W]
+              agtermctl session overlay navigate back|forward|browser|finder|open [--pane left|right] [--target T]
+              [--window W]
             </div>
             <div class="wire">session.overlay.navigate</div>
             <p>
               Step an HTML overlay's history, or open it in the default browser with no prompt: a file page's original
               file, a URL page's current address within its origin. The browser applies its own JavaScript settings.
-              <code>finder</code> reveals the current file, including a sibling reached through navigation; a
-              text-loaded file uses its original path. These actions work without <code>--navigation</code>. Copy Link
+              <code>finder</code> reveals the file of any page that shows a file on this Mac: the current file,
+              including a sibling reached through navigation; a text-loaded file uses its original path.
+              <code>open</code> hands the same file to its default app, as a double-click in Finder does, so an app that
+              runs the file runs it. These actions work without
+              <code>--navigation</code>. Copy Link
               is a toolbar button only; scripts read the current address from <code>tree</code>'s
               <code>htmlOverlays[].page</code>.
             </p>
@@ -2616,8 +2619,11 @@
               Errors <code class="nowrap">no page to go back to</code> /
               <code class="nowrap">no page to go forward to</code>,
               <code class="nowrap">html overlay not realized</code> for a page never shown yet,
-              <code>no default web browser to open the page in</code>, and
-              <code class="nowrap">show in Finder requires a file page</code>.
+              <code>no default web browser to open the page in</code>,
+              <code class="nowrap">show in Finder requires a file page</code>,
+              <code class="nowrap">open in the default app requires a file page</code>,
+              <code class="nowrap">no default app opens the page's file</code>, and
+              <code class="nowrap">the page's file is on another Mac</code>.
             </p>
           </div>
 
@@ -5254,8 +5260,9 @@
               request too large for a presentation frame (<code>page too large to show on another Mac</code>). On the
               origin, <code>close</code> ends the page there at once; <code>resize</code>, <code>reload</code>,
               <code>navigate back|forward</code> and <code>hide|show|toggle</code> are requests the reply does not wait
-              on; <code>navigate browser</code> reaches that Mac for a URL page, while <code>finder</code> and
-              <code>browser</code> on a file page answer <code>page is shown on another Mac</code>; bare
+              on; <code>navigate browser</code> reaches that Mac for a URL page, while <code>finder</code>,
+              <code>open</code> and <code>browser</code> on a file page answer
+              <code>page is shown on another Mac</code>; bare
               <code>result</code>, <code>copy</code> and <code>text</code> give the page answers. A page the presenting
               Mac refuses has already been answered ok and ends <code>dismissed</code>; losing the Mac showing it ends
               it <code>dismissed</code> too, keeping an answer already submitted.

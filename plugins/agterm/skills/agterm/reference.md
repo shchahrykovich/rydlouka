@@ -1492,7 +1492,7 @@ error keeps those names for compatibility.
   `session overlay navigate`; a link leaving the folder or resolving to a non-markdown file stays inert, and a
   file directly in `/` or the home folder opens with links as text and `navigation` omitted, as does a page
   shown on an older agterm on another Mac. No bridge; Open in
-  Browser and Show in Finder are refused. Refuses a COMMAND, `--html`, `--url`, `--image`, the other page
+  Browser is refused. Refuses a COMMAND, `--html`, `--url`, `--image`, the other page
   flags, `--cwd`, `--wait` and `--block`; with `--companion` or `--page` it opens as a page companion or page session (below). A relative FILE resolves
   against the caller's directory. Refused: a path that is not a regular readable file (`unreadable markdown
   file`) and a file over 4 MB (`markdown file too large`). The wire field is `markdownFile`, apart from the
@@ -1505,7 +1505,7 @@ error keeps those names for compatibility.
   file's extension or exact name maps to a bundled language, up to 256 KB; a larger file shows plain. `--line N`
   (from 1) opens it scrolled to that line and marks it; a line past the end marks nothing. FILE is taken literally,
   never parsed as `path:line`; a relative FILE resolves against the caller's directory. The page runs none of the
-  text, loads nothing and has no links; no bridge, and Open in Browser and Show in Finder are refused. Refuses a
+  text, loads nothing and has no links; no bridge, and Open in Browser is refused. Refuses a
   COMMAND, `--html`, `--url`, `--image`, `--markdown`, the page flags, `--cwd`, `--wait`, `--block` and
   `--companion`, and `--line` without `--text` or below 1. Refused: a file that is not a source, config, text or
   log file (markdown, HTML and SVG included), a path that is not a regular readable file (`unreadable text file`),
@@ -1641,14 +1641,17 @@ error keeps those names for compatibility.
   overlay: the file or URL it was opened with (after you rewrote the artifact), or with `--current` the
   page it shows now. Errors `no overlay`, and `the overlay is not an html page` for a program. The user's
   ⌘R (`reload_page`) is the `--current` reload of the page in front.
-- `session overlay navigate back|forward|browser|finder [--pane left|right] [--target] [--window W]` — step the
+- `session overlay navigate back|forward|browser|finder|open [--pane left|right] [--target] [--window W]` — step the
   page's history, or open it in the default browser with no prompt: a file page's original file, a URL
-  page's current address (within its origin). `finder` reveals the current file, including a sibling reached
-  through navigation; a text-loaded file uses its original path. These actions work without `--navigation`.
+  page's current address (within its origin). `finder` reveals the file of any page showing a file on this Mac:
+  the current file, including a sibling reached through navigation; a text-loaded file uses its original path.
+  `open` hands the same file to its default app, as a Finder double-click does, so an app that runs the file
+  runs it. These actions work without `--navigation`.
   Copy Link is a toolbar button only; scripts read `tree`'s `htmlOverlays[].page` for the current address.
   The browser applies its own JavaScript settings, not `--js`. Errors `no page to go back to` /
   `no page to go forward to`, `html overlay not realized` for a page never shown yet, `no default web
-  browser to open the page in`, `show in Finder requires a file page`, and the two `reload` errors.
+  browser to open the page in`, `show in Finder requires a file page`, `open in the default app requires a file
+  page`, `no default app opens the page's file`, `the page's file is on another Mac`, and the two `reload` errors.
 - `session overlay close [--pane left|right] [--target] [--window W]` — close (destroy) the overlay.
   `--pane` closes that split pane's overlay; omit it for the session-wide one. It also takes a HUD down,
   as a courtesy — the slot is the same one. For a program overlay shown on another Mac (see Remote sessions)
@@ -3304,7 +3307,7 @@ Nothing has to be set up beyond the `agtermctl` PATH precondition above. What to
   forward it (it names a server on the origin), as is any page for a presenting Mac too old for pages
   and an open request too large for a presentation frame (`page too large to show on another Mac`).
   On the origin `close` ends the page there and frees the slot at once; `resize`, `reload`,
-  `navigate back|forward` and `hide|show|toggle` are requests sent to the presenting Mac; `navigate browser` reaches it for a URL page, while `finder` and `browser` on a file
+  `navigate back|forward` and `hide|show|toggle` are requests sent to the presenting Mac; `navigate browser` reaches it for a URL page, while `finder`, `open` and `browser` on a file
   page answer `page is shown on another Mac`; bare `result` answers the page's no-result error and
   `copy`/`text` its no-read error. `htmlOverlays` there lists it with `remote: true`, its `page`, `title` and
   load state as the presenting Mac reports them. The presenting Mac lists its copy with `replica: true`; for a file

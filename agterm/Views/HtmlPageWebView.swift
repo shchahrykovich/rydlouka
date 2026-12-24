@@ -330,10 +330,8 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
             if case .pdf = overlay.source { return OverlayHtmlError.pdfInOverlay }
             guard let url = browserURL else { return OverlayHtmlError.unreadablePage }
             guard browser.open(url) else { return OverlayHtmlError.noBrowser }
-        case .finder:
-            if case .replica = overlay.source { return OverlayHtmlError.remoteFile }
-            guard case .file = overlay.source, let url = pageURL else { return OverlayHtmlError.finderRequiresFile }
-            sharing.reveal(url)
+        case .finder, .open:
+            return sharing.handOff(navigation, of: overlay.source, shown: overlay.source.kind == .file ? pageURL : nil)
         }
         return nil
     }
@@ -744,6 +742,25 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
 protocol HtmlSharing {
     func reveal(_ url: URL)
     func copy(_ text: String)
+    /// opener names the app `open` hands a file to, nil when no app opens it.
+    func opener(of url: URL) -> String?
+    /// open hands a file to the app its type maps to, which may run it, as a Finder double-click does.
+    func open(_ url: URL) -> Bool
+}
+
+extension HtmlSharing {
+    /// handOff reveals or opens the page's file on this Mac and answers the refusal for a page without one. `shown` is
+    /// the file a followed link went on to, the one the strip names.
+    func handOff(_ navigation: HtmlNavigation, of source: HtmlSource, shown: URL? = nil) -> String? {
+        if case .replica = source { return OverlayHtmlError.remoteFile }
+        guard let path = source.localFile else {
+            return navigation == .open ? OverlayHtmlError.openRequiresFile : OverlayHtmlError.finderRequiresFile
+        }
+        let file = shown ?? URL(fileURLWithPath: path)
+        if navigation == .open { return open(file) ? nil : OverlayHtmlError.noOpener }
+        reveal(file)
+        return nil
+    }
 }
 
 /// HtmlBrowser hands a page's URLs to the user's web browser. `confirm` puts a nonblocking prompt over the page,

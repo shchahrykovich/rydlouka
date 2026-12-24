@@ -24,6 +24,8 @@ struct HtmlOverlayView: View {
     var onClose: (() -> Void)?
     let foreground: Color
     let background: Color
+    /// opener is the app Open hands the page's file to, looked up once per file: nil inside is a file no app opens.
+    @State private var opener: String??
     @State private var controlsBelow = false
     @State private var controlsWidth: CGFloat = 0
     @State private var leftWidth: CGFloat = 0
@@ -86,21 +88,23 @@ struct HtmlOverlayView: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { leftWidth = $0; fitControls() }
             label
             HStack(spacing: 10) {
-                if overlay.navigation {
-                    switch overlay.source {
-                    case .file:
-                        browserButton
-                        button("arrow.up.forward.app", "Show in Finder", "htmlOverlay.finder", enabled: true) {
-                            _ = registry.navigate(overlay.id, .finder)
-                        }
-                    case .url:
-                        browserButton
-                        button("link", "Copy Link", "htmlOverlay.copy", enabled: true) {
-                            registry.copyLink(overlay.id)
-                        }
-                    case .replica, .image, .markdown, .text, .document, .pdf, .unreadable:
-                        EmptyView()
+                switch overlay.source {
+                case .file where overlay.navigation:
+                    browserButton
+                    finderButton
+                case .url where overlay.navigation:
+                    browserButton
+                    button("link", "Copy Link", "htmlOverlay.copy", enabled: true) {
+                        registry.copyLink(overlay.id)
                     }
+                case .markdown(let path):
+                    openButton(overlay.current?.page ?? path)
+                    finderButton
+                case .image(let path), .text(let path, _), .document(let path), .pdf(let path):
+                    openButton(path)
+                    finderButton
+                case .file, .url, .replica, .unreadable:
+                    EmptyView()
                 }
                 pinButton
                 sizeButton
@@ -247,6 +251,21 @@ struct HtmlOverlayView: View {
         return button(pinned ? "pin.slash" : "pin", pinned ? "Unpin from Split" : "Pin to Split", "htmlOverlay.pin",
                       enabled: store.pageSplitToggle(overlay.id) != nil) {
             store.togglePageSplit(overlay.id)
+        }
+    }
+
+    // disabled for a file no app opens; the tooltip names the app, since a terminal set as a script's app runs it
+    private func openButton(_ path: String) -> some View {
+        button("arrow.up.forward.app", (opener ?? nil).map { "Open in \($0)" } ?? "Open in Default App", "htmlOverlay.open",
+               enabled: opener != .some(nil)) {
+            _ = HtmlOverlayRegistry.shared.navigate(overlay.id, .open)
+        }
+        .task(id: path) { opener = HtmlOverlayRegistry.shared.sharing.opener(of: URL(fileURLWithPath: path)) }
+    }
+
+    private var finderButton: some View {
+        button("folder", "Show in Finder", "htmlOverlay.finder", enabled: true) {
+            _ = HtmlOverlayRegistry.shared.navigate(overlay.id, .finder)
         }
     }
 

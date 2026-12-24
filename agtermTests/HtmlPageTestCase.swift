@@ -28,9 +28,15 @@ final class FakeBrowser: HtmlBrowser {
 final class FakeSharing: HtmlSharing {
     var revealed: [URL] = []
     var copied: [String] = []
+    var opened: [URL] = []
 
     func reveal(_ url: URL) { revealed.append(url) }
     func copy(_ text: String) { copied.append(text) }
+    func opener(of _: URL) -> String? { nil }
+    func open(_ url: URL) -> Bool {
+        opened.append(url)
+        return true
+    }
 }
 
 /// HtmlPageTestCase is the fixture the page registry tests share: one session in a fresh store, a pages

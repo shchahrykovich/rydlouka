@@ -63,10 +63,12 @@ struct PhoneBrowser: HtmlBrowser {
     }
 }
 
-/// PhoneSharing copies a page's link; the phone has no file manager to reveal a file in.
+/// PhoneSharing copies a page's link; the phone has no file of a page to reveal or open.
 @MainActor
 struct PhoneSharing: HtmlSharing {
     func reveal(_: URL) {}
+    func opener(of _: URL) -> String? { nil }
+    func open(_: URL) -> Bool { false }
 
     func copy(_ text: String) {
         UIPasteboard.general.string = text

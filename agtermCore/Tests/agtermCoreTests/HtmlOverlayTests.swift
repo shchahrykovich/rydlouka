@@ -527,6 +527,13 @@ struct HtmlOverlayTests {
         #expect(store.htmlOverlaySlot(page.id) == nil ? closes : !closes)
     }
 
+    // a replica's path names a file on another Mac, and Open would run this Mac's file of the same name
+    @Test func onlyAPageOfAFileOnThisMacNamesOneToHandOff() {
+        #expect(HtmlSource.document(path: "/tmp/a.html").localFile == "/tmp/a.html")
+        #expect(HtmlSource.replica(path: "/tmp/a.html", content: .document).localFile == nil)
+        #expect(HtmlSource.url(URL(string: "http://localhost:5001/")!).localFile == nil)
+    }
+
     @Test func escapeClosesOrHidesAWebPageThatAsksForItAndOnlyOnTop() throws {
         let url = try HtmlSource.url(#require(URL(string: "http://localhost:5001/")))
         func open(_ esc: PageEscape?, pane: OverlayPane? = nil) -> UUID {
