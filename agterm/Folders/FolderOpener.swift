@@ -46,7 +46,7 @@ enum FolderOpener {
 
     /// Opens `path` in the app `spec` names, else in the chosen one; returns the app it opened.
     @discardableResult
-    static func open(_ path: String, app spec: String? = nil) async throws -> App {
+    static func open(_ path: String, app spec: String? = nil, with launch: (URL, App) async throws -> Void = launch) async throws -> App {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw ChatStoreError(message: "\(path) is not a folder on this Mac")
@@ -62,12 +62,19 @@ enum FolderOpener {
             }
             app = chosen
         }
-        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        // Finder runs a package it is asked to open, an app included
+        if app.bundleID == finderID, NSWorkspace.shared.isFilePackage(atPath: URL(fileURLWithPath: path).resolvingSymlinksInPath().path) {
+            throw ChatStoreError(message: "\((path as NSString).lastPathComponent) is a package, and Finder would run it. Use Reveal in Finder to see where it is.")
+        }
+        try await launch(URL(fileURLWithPath: path, isDirectory: true), app)
+        return app
+    }
+
+    private static func launch(_ folder: URL, in app: App) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             NSWorkspace.shared.open([folder], withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration()) { @Sendable _, error in
                 if let error { done.resume(throwing: error) } else { done.resume() }
             }
         }
-        return app
     }
 }
