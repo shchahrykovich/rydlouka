@@ -15,8 +15,37 @@ public struct FolderEntry: Equatable, Identifiable, Sendable {
     }
 }
 
+/// What the folder view makes on disk.
+public enum FolderItem: Sendable {
+    case file, folder
+}
+
 /// Reads the folders that the folder view shows.
 public enum FolderListing {
+    public enum NameFailure: LocalizedError {
+        case empty, path
+
+        public var errorDescription: String? {
+            switch self {
+            case .empty: "Type a name."
+            case .path: "A name cannot have a slash in it, or be . or .."
+            }
+        }
+    }
+
+    /// Makes an empty file or folder `name` in `directory` and gives its path. It never replaces what is there.
+    public static func make(_ item: FolderItem, named name: String, in directory: String) throws -> String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw NameFailure.empty }
+        guard name != ".", name != "..", !name.contains(where: { $0 == "/" || $0 == "\0" }) else { throw NameFailure.path }
+        let path = (directory as NSString).appendingPathComponent(name)
+        switch item {
+        case .file: try Data().write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+        case .folder: try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
+        }
+        return path
+    }
+
     /// How a file is shown: `text` is a guess until it is read.
     public enum Kind: Equatable, Sendable {
         case markdown, page, picture, drawing, pdf, text

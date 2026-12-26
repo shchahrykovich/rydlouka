@@ -191,11 +191,7 @@ struct FolderFileMenu: View {
     let browser: FolderBrowser
 
     var body: some View {
-        let file = URL(fileURLWithPath: path, isDirectory: isDirectory)
-        if !isDirectory {
-            Button("Open in Default App") { if !NSWorkspace.shared.open(file) { NSSound.beep() } }
-        }
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        FolderOpenMenu(path: path, isDirectory: isDirectory)
         Divider()
         Button("Move to Trash", role: .destructive) {
             do {
@@ -205,6 +201,72 @@ struct FolderFileMenu: View {
                 if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
             }
         }
+    }
+}
+
+/// Opens a file in its app, or a folder in the app chosen in Settings, and shows either in Finder.
+struct FolderOpenMenu: View {
+    let path: String
+    let isDirectory: Bool
+
+    var body: some View {
+        let file = URL(fileURLWithPath: path, isDirectory: isDirectory)
+        if isDirectory {
+            Button("Open in \(FolderOpener.chosenName)") {
+                Task {
+                    do { try await FolderOpener.open(path) } catch { await present(NSAlert(error: error)) }
+                }
+            }
+        } else {
+            Button("Open in Default App") { if !NSWorkspace.shared.open(file) { NSSound.beep() } }
+        }
+        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+    }
+}
+
+/// A sheet on the key window, or an alert by itself when there is none.
+@MainActor @discardableResult
+private func present(_ alert: NSAlert) async -> NSApplication.ModalResponse {
+    if let window = NSApp.keyWindow { await alert.beginSheetModal(for: window) } else { alert.runModal() }
+}
+
+/// What a right click in the tree offers first: an empty file or folder in `directory`, named in a sheet.
+struct FolderNewMenu: View {
+    let directory: String
+    let browser: FolderBrowser
+
+    var body: some View {
+        Button("New File…") { make(.file) }
+        Button("New Folder…") { make(.folder) }
+    }
+
+    private func make(_ item: FolderItem) {
+        Task {
+            var name = ""
+            while let typed = await ask(item, name: name) {
+                do {
+                    return try browser.make(item, named: typed, in: directory)
+                } catch {
+                    name = typed
+                    await present(NSAlert(error: error))
+                }
+            }
+        }
+    }
+
+    private func ask(_ item: FolderItem, name: String) async -> String? {
+        let alert = NSAlert()
+        alert.messageText = item == .file ? "New File" : "New Folder"
+        alert.informativeText = "In \((directory as NSString).lastPathComponent)"
+        alert.addButton(withTitle: "Create")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.placeholderString = "Name"
+        field.stringValue = name
+        field.setAccessibilityIdentifier("folder-new-name")
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        return await present(alert) == .alertFirstButtonReturn ? field.stringValue : nil
     }
 }
 
@@ -226,14 +288,26 @@ private struct FolderTree: View {
                                           holdsSelected: row.entry.isDirectory && FolderRows.holds(row.id, browser.selected), chromeText: chromeText) {
                                 if row.entry.isDirectory { browser.toggle(row.id) } else { browser.show(row.id) }
                             }
-                            .contextMenu { FolderFileMenu(path: row.id, isDirectory: row.entry.isDirectory, browser: browser) }
+                            .contextMenu {
+                                FolderNewMenu(directory: row.entry.isDirectory ? row.id : (row.id as NSString).deletingLastPathComponent, browser: browser)
+                                Divider()
+                                FolderFileMenu(path: row.id, isDirectory: row.entry.isDirectory, browser: browser)
+                            }
                         }
                     }
                     .padding(.horizontal, 8)
                     .padding(.bottom, 8)
                 }
+                .contextMenu {
+                    FolderNewMenu(directory: browser.root, browser: browser)
+                    Divider()
+                    FolderOpenMenu(path: browser.root, isDirectory: true)
+                }
                 .onChange(of: browser.selected, initial: true) { _, selected in
                     if let selected { scroll.scrollTo(selected) }
+                }
+                .onChange(of: browser.made) { _, made in
+                    if let made { scroll.scrollTo(made) }
                 }
             }
             .accessibilityIdentifier("folder-tree")
@@ -262,7 +336,11 @@ private struct FolderTree: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { FolderFileMenu(path: path, isDirectory: false, browser: browser) }
+                        .contextMenu {
+                            FolderNewMenu(directory: (path as NSString).deletingLastPathComponent, browser: browser)
+                            Divider()
+                            FolderFileMenu(path: path, isDirectory: false, browser: browser)
+                        }
                         .accessibilityIdentifier("folder-match")
                     }
                     if found.isEmpty { Text("No file has this name").opacity(0.5).padding(10) }

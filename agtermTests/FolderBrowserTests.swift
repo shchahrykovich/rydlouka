@@ -225,6 +225,21 @@ final class FolderBrowserTests: XCTestCase {
         XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "README.md"])
     }
 
+    func testANewFileIsShownInAFolderThatSharedALineWithItsOnlyFile() async throws {
+        let browser = FolderBrowser(root: root.path)
+        await browser.refresh()
+        browser.toggle(path("a"))
+        await browser.refresh()
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "c.txt", "README.md"])
+
+        try browser.make(.file, named: "d.txt", in: path("a/b"))
+        XCTAssertEqual(browser.selected, path("a/b/d.txt"))
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "b", "c.txt", "d.txt", "README.md"])
+        try browser.make(.folder, named: "new", in: root.path)
+        XCTAssertEqual(browser.rows.map(\.entry.name), ["a", "b", "c.txt", "d.txt", "new", "README.md"])
+        XCTAssertEqual(browser.selected, path("a/b/d.txt"))
+    }
+
     /// A pipe like the `.env` of 1Password: each reader gets the contents from the program behind it.
     private func makePipe(_ name: String, serving text: String) throws {
         let path = path(name)

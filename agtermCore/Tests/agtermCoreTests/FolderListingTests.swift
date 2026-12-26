@@ -45,6 +45,20 @@ struct FolderListingTests {
         #expect(FolderListing.path(of: "gone.txt", in: root) == nil)
     }
 
+    @Test func aNewItemNeverReplacesWhatIsThereAndStaysInItsFolder() throws {
+        for (item, name) in [(FolderItem.file, "File2.txt"), (.folder, "File2.txt"), (.file, "A"), (.folder, "A")] {
+            #expect(throws: (any Error).self) { try FolderListing.make(item, named: name, in: root) }
+        }
+        #expect(FileManager.default.contents(atPath: root + "/File2.txt") == Data("x".utf8))
+        #expect(FolderListing.entries(of: root + "/A").map(\.name) == ["deep"])
+        for name in ["../out.txt", "A/in.txt", "..", " "] {
+            #expect(throws: FolderListing.NameFailure.self) { try FolderListing.make(.file, named: name, in: root + "/b") }
+        }
+        #expect(try FolderListing.make(.file, named: " new.txt ", in: root + "/b") == root + "/b/new.txt")
+        #expect(try FolderListing.make(.folder, named: "new", in: root + "/b") == root + "/b/new")
+        #expect(FolderListing.entries(of: root + "/b").map(\.name) == ["new", "new.txt"])
+    }
+
     @Test func theTreeOpensEveryFolderAboveAFile() {
         #expect(FolderListing.parents(of: root + "/A/deep/page.html", in: root) == [root + "/A", root + "/A/deep"])
         #expect(FolderListing.parents(of: root + "/File2.txt", in: root).isEmpty)

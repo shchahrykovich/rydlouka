@@ -22,6 +22,8 @@ final class FolderBrowser {
     private(set) var isRead = false
     private(set) var expanded: Set<String> = []
     private(set) var selected: String?
+    /// The folder made last, which the tree scrolls to.
+    private(set) var made: String?
     /// Grows when the chosen file changes on disk.
     private(set) var revision = 0
     /// Hidden items in the open part of the tree.
@@ -118,6 +120,22 @@ final class FolderBrowser {
             self.selected = next
             if let next { stamps[next] = Self.stamp(next) }
         }
+        arrange()
+        Task { await refresh() }
+    }
+
+    /// Makes an empty file or folder in `directory` and opens the tree down to it. A new file is shown.
+    func make(_ item: FolderItem, named name: String, in directory: String) throws {
+        if item == .file, !leaveEditor() { return NSSound.beep() }
+        let path = try FolderListing.make(item, named: name, in: directory)
+        query = ""
+        let entries = FolderListing.entries(of: directory)
+        listed[directory] = entries
+        lone[directory] = entries.count == 1 && !entries[0].isDirectory && !entries[0].isHidden ? entries[0] : nil
+        if item == .file { return show(path) }
+        expanded.formUnion(FolderListing.parents(of: path, in: root))
+        made = path
+        if (path as NSString).lastPathComponent.hasPrefix(".") { showsHidden = true }
         arrange()
         Task { await refresh() }
     }
