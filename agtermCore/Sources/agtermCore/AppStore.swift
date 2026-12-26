@@ -2,12 +2,13 @@ import Foundation
 import Observation
 
 /// A relative step through the flattened session list for keyboard navigation. `next`/`previous` step one
-/// and wrap, `first`/`last` jump to a tree end, `nextAttention`/`previousAttention` step (wrapping) through
+/// and wrap. The visible variants skip sessions inside folded groups. `first`/`last` jump to a tree end.
+/// `nextAttention`/`previousAttention` step (wrapping) through
 /// only the sessions needing attention — status `blocked` or `completed`, plus `active` under
 /// `AppStore.attentionIncludesActive`. `position` jumps to a 1-based place in that list and never wraps.
 /// `back`/`forward` step the window's `navigationHistory` instead of the list.
 public enum SessionNavigation: Sendable, Hashable {
-    case next, previous, first, last, nextAttention, previousAttention, back, forward
+    case next, previous, nextVisible, previousVisible, first, last, nextAttention, previousAttention, back, forward
     case position(Int)
 }
 
@@ -25,6 +26,8 @@ extension SessionNavigation {
         case "prev", "previous": self = .previous
         case "first": self = .first
         case "last": self = .last
+        case "next-visible": self = .nextVisible
+        case "prev-visible", "previous-visible": self = .previousVisible
         case "next-attention": self = .nextAttention
         case "prev-attention", "previous-attention": self = .previousAttention
         case "back": self = .back
@@ -40,7 +43,7 @@ public enum WorkspaceNavigation: Sendable { case next, previous }
 
 /// What one workspace step landed on. The indicator is the selected session's, captured BEFORE an
 /// `autoReset` status cleared, which is what lets the GUI route pane reveal exactly as session nav does
-/// (`AppActions.revealActiveBlockedPane`); nil for an empty workspace.
+/// (`AppActions.revealActiveBlockedPane`); nil for an empty workspace or when `selectSession` returns none.
 public struct WorkspaceStep: Sendable {
     public let workspaceID: UUID
     public let indicator: AgentIndicator?
@@ -162,7 +165,7 @@ public final class AppStore {
     /// that state), `setFocusMembership`/`dropFocusMember` disable as the set empties, and
     /// `restoreFocus(from:)` prunes ids absent from the restored tree, disabling when that empties it. Driven
     /// by the bottom-bar `focus-filter-toggle`, View ▸ Toggle Workspace Filter,
-    /// `BuiltinAction.toggleWorkspaceFilter`, and `workspace.filter`.
+    /// `Action.toggleWorkspaceFilter`, and `workspace.filter`.
     public internal(set) var focusEnabled = false
 
     /// Sidebar width in points, persisted per window; drag and `sidebar.width` write it.
@@ -275,6 +278,9 @@ public final class AppStore {
     @ObservationIgnored public var onRemoteRowVisibility: ((Session, Bool) -> Void)?
     /// onRemoteRowPromoted is told when an attached session's companion row becomes top-level, by any path.
     @ObservationIgnored public var onRemoteRowPromoted: ((Session) -> Void)?
+    /// onRemotePanesMoved is told a row whose panes a layout or a remote window's catalog just moved. It runs before a
+    /// view redraws, while the view that had the keyboard is still its window's first responder.
+    @ObservationIgnored public var onRemotePanesMoved: ((Session) -> Void)?
     /// onOriginFrame sends a frame to an attached session's origin; false when the origin does not take it.
     @ObservationIgnored public var onOriginFrame: ((UUID, PresentationFrame.Body) -> Bool)?
     /// onReplicaPageChanged is told the local id of a page shown for an origin whose reported state changed.
@@ -285,6 +291,9 @@ public final class AppStore {
     @ObservationIgnored let paneFinalizer: (([UUID]) -> Void)?
     /// heldElsewhere reports what the library's other windows hold of this one's panes; nil outside a library.
     @ObservationIgnored var heldElsewhere: (() -> HeldElsewhere)?
+    /// onSplitPromoted is told the session whose split pane took the primary slot, by any path. It runs before a view
+    /// can redraw: afterwards a promotion looks the same as the split's own end.
+    @ObservationIgnored var onSplitPromoted: ((UUID) -> Void)?
     /// daemonProbe reports a pane's Live daemon from the kernel. The app sets it only for a Live launch, and the server
     /// from its process table; without it no completion is saved, and on the app a pane with no realized surface takes
     /// no mail and a hidden split dies with the primary.
@@ -448,7 +457,8 @@ public final class AppStore {
         "workspace \(namedWorkspaces.count + 1)"
     }
 
-    /// Creates a workspace and appends it. With `revealNewWorkspace` (the default) and the filter ON, the new
+    /// Creates a workspace, last unless `index` places it among the named ones.
+    /// With `revealNewWorkspace` (the default) and the filter ON, the new
     /// workspace JOINS the marked set so it is immediately visible — the auto-reveal contract, like
     /// `addSession`; widening rather than clearing keeps the rest filtered. `false` leaves the filter
     /// untouched: a background `session.new --no-select` create must not widen the view. `collapsed: true`
@@ -458,10 +468,10 @@ public final class AppStore {
     /// false leaves the target where it is. `ensureWorkspace(named:revealNewWorkspace:)` forwards both.
     @discardableResult
     public func addWorkspace(name: String, collapsed: Bool = false, revealNewWorkspace: Bool = true,
-                             tint: SidebarTint? = nil) -> Workspace {
+                             tint: SidebarTint? = nil, at index: Int? = nil) -> Workspace {
         // the name feeds {AGT_WORKSPACE_NAME}; see TerminalText.
         let workspace = Workspace(name: TerminalText.sanitized(name), isExpanded: !collapsed, tint: tint)
-        workspaces.insert(workspace, at: namedEndIndex)
+        workspaces.insert(workspace, at: max(0, min(index ?? namedEndIndex, namedEndIndex)))
         if revealNewWorkspace {
             revealNewFocusMember(workspace.id)
             freshWorkspaceID = workspace.id
@@ -539,13 +549,16 @@ public final class AppStore {
     /// (debounced) rather than waiting for the next structural mutation, and clears the visited session's
     /// unseen badge. An `autoReset` indicator (the one-time `completed` flash) must not persist once you leave
     /// it, so it resets to idle on the session moved to here, and `selectedSessionID`'s observer resets the one
-    /// moved from; a non-`autoReset` one (active/blocked) is untouched. Returns the destination's pre-reset indicator to reveal its tagged pane.
+    /// moved from; a non-`autoReset` one (active/blocked) is untouched. Returns the destination's pre-reset indicator to reveal its tagged pane,
+    /// nil when that pane is another host's with no counterpart here.
     @discardableResult
     public func selectSession(_ sessionID: UUID?, sidebarSelection selectionIDs: [UUID]? = nil,
                               recordsHistory: Bool = true, startsResource: Bool = true) -> AgentIndicator? {
         if let sessionID, session(withID: sessionID) == nil { return nil }
         setWindowView(.terminal)
-        let destinationIndicator = sessionID.flatMap { session(withID: $0)?.agentIndicator }
+        // read before the reset below, which forgets that the pane is unknown
+        let destination = sessionID.flatMap { session(withID: $0) }
+        let destinationIndicator = destination?.remotePresentation?.statusOwnerUnknown == true ? nil : destination?.agentIndicator
         let previous = selectedSessionID
         if recordsHistory, let sessionID { navigationHistory.record(to: sessionID, from: previous) }
         selectedSessionID = sessionID
@@ -769,8 +782,12 @@ public final class AppStore {
             } else {
                 target = first
             }
+        case .nextVisible, .previousVisible:
+            let folded = foldedSessionIDs()
+            guard let found = sessionTarget(in: sessions, forward: direction == .nextVisible, startAtFirst: true, matching: { !folded.contains($0.id) }) else { return nil }
+            target = found
         case .nextAttention, .previousAttention:
-            guard let found = attentionTarget(in: sessions, forward: direction == .nextAttention) else { return nil }
+            guard let found = sessionTarget(in: sessions, forward: direction == .nextAttention, matching: stopsAttentionNavigation) else { return nil }
             target = found
         case .position(let position):
             guard ids.indices.contains(position - 1) else { return nil }
@@ -818,21 +835,18 @@ public final class AppStore {
         return selectWorkspace(target, recordsHistory: recordsHistory)
     }
 
-    /// The next/previous session needing attention (`blocked`/`completed`, plus `active` under
-    /// `attentionIncludesActive`) in the flattened order, scanning from the current selection and WRAPPING;
-    /// the current session is excluded, so repeated steps cycle through the others. With no/invalid selection the scan starts from the tree end opposite the
-    /// direction. Nil (a no-op) when no other attention session exists.
-    private func attentionTarget(in sessions: [Session], forward: Bool) -> UUID? {
-        let ids = sessions.map(\.id)
-        let count = ids.count
-        guard count > 0 else { return nil }
+    /// Scan from the current position even when the selection itself is folded. Wrap once,
+    /// excluding the current session so a step with no other match leaves it alone.
+    private func sessionTarget(in sessions: [Session], forward: Bool, startAtFirst: Bool = false, matching accepts: (Session) -> Bool) -> UUID? {
+        let count = sessions.count
         let step = forward ? 1 : -1
-        let curIndex = selectedSessionID.flatMap { ids.firstIndex(of: $0) }
+        let curIndex = sessions.firstIndex { $0.id == selectedSessionID }
+        if startAtFirst, curIndex == nil { return sessions.first(where: accepts)?.id }
         let start = curIndex ?? (forward ? -1 : count)
         for k in 1...count {
             let idx = ((start + step * k) % count + count) % count
             if let curIndex, idx == curIndex { break } // wrapped back to the current session, none other
-            if stopsAttentionNavigation(sessions[idx]) { return ids[idx] }
+            if accepts(sessions[idx]) { return sessions[idx].id }
         }
         return nil
     }
@@ -909,30 +923,12 @@ public final class AppStore {
         sidebarExpandedWorkspaceIDs = ids
     }
 
-    /// Whether the CURRENT workspace is folded ON SCREEN — what Collapse/Expand Workspace acts on, NOT the
-    /// persisted `!isExpanded` the `collapsed` read-back reports. The two diverge constantly here, since a
-    /// reveal opens the owner of a newly selected session without persisting and this workspace is by
-    /// definition the selection's owner: the persisted flag would call a visibly open row collapsed and spend
-    /// the keystroke re-persisting. With no sidebar there are no rows to read.
-    public var isCurrentWorkspaceCollapsed: Bool {
-        guard let id = currentWorkspaceID else { return false }
-        guard sidebarVisible else { return workspaces.first(where: { $0.id == id })?.isExpanded == false }
-        return !sidebarExpandedWorkspaceIDs.contains(id)
-    }
+    @ObservationIgnored private(set) var sidebarExpandedParentIDs = Set<UUID>()
 
-    /// Marks each workspace expanded iff its id is in `expandedIDs`, one `save()` for the whole diff and no
-    /// write when nothing changed. Backs Expand / Collapse Workspaces, which set every workspace at once;
-    /// per-row toggles use `setWorkspaceExpanded` instead.
-    public func setWorkspacesExpanded(_ expandedIDs: Set<UUID>) {
-        var changed = false
-        for index in workspaces.indices where !workspaces[index].isRoot {
-            let expanded = expandedIDs.contains(workspaces[index].id)
-            if workspaces[index].isExpanded != expanded {
-                workspaces[index].isExpanded = expanded
-                changed = true
-            }
-        }
-        if changed { save() }
+    /// Records every parent the outline shows open, reveals included. A host that shows a sidebar must call this and
+    /// `noteSidebarExpansion`, or visible steps skip every companion.
+    public func noteSidebarParentExpansion(_ ids: Set<UUID>) {
+        sidebarExpandedParentIDs = ids
     }
 
     func log(_ message: @autoclosure () -> String) {

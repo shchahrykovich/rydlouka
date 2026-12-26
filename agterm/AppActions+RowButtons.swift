@@ -48,9 +48,9 @@ extension AppActions {
             try await FolderOpener.open(directory, app: app)
             return nil
         case .run(let line):
-            guard let customCommandRunner else { throw RowButtonError(message: "commands cannot run yet") }
+            guard let actionRunner else { throw RowButtonError(message: "commands cannot run yet") }
             // the runner tells the user of a failure itself
-            customCommandRunner.runRowButton(button.title, line: line, at: place, in: store, directory: directory)
+            actionRunner.runRowButton(button.title, line: line, at: place, in: store, directory: directory)
             return nil
         case .session(let line):
             let command = RowButtonLine.terminalCommand(line, in: directory, shell: ZmxLaunch.passwordDatabaseLoginShell() ?? "/bin/zsh")

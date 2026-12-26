@@ -119,11 +119,28 @@ paths:
   agent clears its block.
   A cookbook `copilot-status-hooks.json` identical to the published recipe is moved to `.bak`.
 - Codex maps SessionStart idle; prompt/pre/post tool active; Stop ending `?` blocked, otherwise completed.
+  SessionStart with `source: compact` reports nothing and leaves the watcher: Codex compacts in the middle of a
+  turn and continues it with no new UserPromptSubmit.
   Those first four report nothing for a null `transcript_path`: Codex's ephemeral memory consolidation
   thread fires them but never a user Stop, so they would leave the pane active.
   `PermissionRequest` is insufficient under Auto Review, so a pane watcher reads `session.text` and blocks
   only for visible approval/question UI. Remove stale issue #193 `codex-notify.sh` values, not comments or
   foreign notifiers.
+  Measured on Codex 0.179.0: hooks from a `spawn_agent` subagent carry `agent_id`, the main agent's omit it.
+  A subagent's normal end fires `SubagentStop`, never `Stop`; an interrupted one fired neither, so a running
+  count can stick.
+  By default, a background subagent finishing after the main Stop triggers no further main-agent hook.
+  A subagent's approval prompt still opens in the main TUI then.
+  So events with an `agent_id` are dropped, not counted, and not posted with `--if-idle`: a visited completed row
+  goes idle, and the next subagent tool call would make it active with nothing to clear it.
+  A subagent's `PermissionRequest` is the exception: with no main turn running it starts a watcher that clears to
+  completed, otherwise the main turn's watcher covers it and clears to active.
+  The remaining gaps are listed in `site/docs.html#status-codex`.
+  Measured on Codex 0.180.0: while an approval is open, a parallel tool's PostToolUse waits until it is answered.
+  The default alternate screen keeps the prompt visible while the transcript scrolls; only `--no-alt-screen`
+  scrolls it out of view.
+  To log payloads, run `codex --no-daemon --dangerously-bypass-hook-trust` with a logger in
+  `-c hooks.<Event>=...` and every `AGTERM_*` unset.
 - TOML merging refreshes managed markers while preserving trust tables. Leave foreign markers, existing
   user hooks, and invalid TOML untouched; show manual instructions for the last two. Require `/hooks`
   review for command-hook changes.
@@ -254,7 +271,7 @@ renumbering. Do not reintroduce a count anywhere.
 - `workspace.new`, `.rename`, `.delete`, `.select`, `.go`, `.move`, `.focus`, `.filter`, `.flag`, `.collapse`,
   `.expand`, `.tint`, `.icon`
 - `session.new`, `.duplicate`, `.remote.new`, `.companion.new`, `.companion.page`, `.companion.duplicate`, `.companion.convert`, `.companion.move`, `.companion.promote`, `.companion.page.attach`, `.page`, `.collapse`, `.expand`, `.close`, `.close.checked`, `.terminate`, `.select`, `.rename`, `.reveal`, `.move`, `.type`, `.split`,
-  `.split.close`, `.swap`, `.lead`,
+  `.split.close`, `.split.close.pane`, `.swap`, `.lead`,
   `.scratch`, `.focus`, `.resize`, `.go`, `.copy`, `.paste`, `.paste.text`, `.selectall`, `.text`, `.search`, `.status`,
   `.flag`, `.snooze`, `.unsnooze`, `.tint`, `.icon`, `.info`, `.progress`, `.seen`, `.restore`, `.restart`, `.background`, `.overlay.open`, `.overlay.close`, `.overlay.resize`,
   `.overlay.reload`, `.overlay.navigate`,
@@ -266,9 +283,9 @@ renumbering. Do not reintroduce a count anywhere.
   `ask.open`, `ask.agent`, `ask.result`, `ask.cancel`, `question.answer`, `question.presence`
 - `quick`, `quick.type`, `quick.text`
 - `msg.send`, `msg.read`, `msg.ack`
-- `insert`
+- `insert`, `insert.submit`
 - `sidebar`, `sidebar.mode`, `sidebar.flagged-layout`, `sidebar.density`, `sidebar.workspace-weight`, `sidebar.expand`,
-  `sidebar.collapse`, `sidebar.width`, `sidebar.panel.open`, `.reload`, `.close`, `.collapse`, `.expand`,
+  `sidebar.collapse`, `sidebar.width`, `sidebar.panel.open`, `.reload`, `.close`, `.collapse`, `.expand`, `.height`,
   `sidebar.projection.set`, `.show`, `.delete`, `notify`
 - `font.inc`, `font.dec`, `font.reset`
 - `window.new`, `.list`, `.select`, `.go`, `.close`, `.rename`, `.delete`, `.resize`, `.move`, `.zoom`,
@@ -524,7 +541,11 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - `session.split.close` is the teardown verb, its own command rather than a fourth `ControlToggleMode`
   value, which is shared with `session.scratch`/`sidebar` and cannot express close (a hidden split is
   already `off`). Idempotent: a session with no right pane answers ok. The palette's Close Split is the
-  GUI twin, a row gated on `hasSplit` with no `BuiltinAction`.
+  GUI twin, a row gated on `hasSplit` without a key binding.
+- `session.split.close.pane` (CLI `session split close --pane-id`) closes the pane a token names, its own command because an
+  older app would drop the token and close its right pane. `AppStore.closePane` refuses unless the pane is one of two, so
+  it never closes a session; a named primary is finalized first and `promoteSplit` moves the other pane up. Read back
+  through `hasSplit` and `paneID`.
 - `session.swap` exchanges the two terminals' physical positions and primary/split roles. Require
   `hasSplit`, not `isSplit`, so hidden splits work; briefly poll a missing surface slot, then return
   `session not realized`. Focus follows the terminal, while axis and ratio stay with the layout. Pane
@@ -630,7 +651,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   renders even in every toolbar mode. Only a drag captures the live divider; `session.resize`, the
   double-click reset and the first-layout seed set the value directly. A shown split therefore always
   reports a ratio, so absence means no split or one never shown, never "at the default".
-- `session.go --to next|prev|first|last|next-attention|prev-attention|back|forward|N` operates on current selection in
+- `session.go --to next|prev|next-visible|prev-visible|first|last|next-attention|prev-attention|back|forward|N` operates on current selection in
   the placement store, wraps within filtered scope, and returns selected ID. It has no target.
   `back`/`forward` step the window's `navigationHistory` instead, never wrap, and answer `AppStore.navigationError`'s
   no-target text at either end; [[menu-actions]] owns what records.
@@ -828,6 +849,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   overlay's output is otherwise unobservable, while its program is the caller's own and needs no second way in.
   Do not add a write twin, and do not make a covered `session.type` fail — a caller would lose the pane it
   still legitimately addresses.
+  A remote pane whose attach stopped or still waits for its daemon is different: nothing is left to read the input, so `session.type`, pastes and
+  drops are refused (`disconnectedRefusal`), ahead of the lead cover's refusal, which taking the lead would not clear.
 - `insert` is not that twin: it never reaches a pty. It types into the editor the user is looking at, a page's
   focused field or an ask's, named by page or ask id with a concrete `--window`, and only while that window is key,
   the named page or ask is on top and its own editor holds first responder; anything else is refused with nothing
@@ -838,6 +861,18 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   local and agterm-server refuses it as a window command. A one-shot edit, so it adds no tree field and the reply is
   the read-back; what the field does with its value still reads back where it lands, as a text page's Find query
   does in `htmlOverlays[].text.search.query`.
+- `insert.submit` (CLI `insert --submit`) is `insert` into a page and then a Return key press in the same field.
+  It is a command of its own because an older app drops an unknown field and would type without submitting.
+  It takes a page only, never an ask: Return in a one-line ask answers it with its highlighted button.
+  The Return goes out only after the text is confirmed and the window, page and focus checks passed once more.
+  When those fail, the reply is `ok: false` with `result.insert = "unsubmitted"` and the CLI exits 3, so a caller never
+  sends the text again; an unconfirmed text stays `unconfirmed` and gets no Return.
+  The events go through the window, in the same turn as the focus check: a key handed to the editor itself skips
+  SwiftUI's `onKeyPress`, with which a native text page's file filter picks a file.
+  WebKit sends a key no element took back through `NSApp`, to the shortcut monitor and whatever has focus by then;
+  a Return in a focused page field never came back (macOS 27.3).
+  Ok means Return was pressed and says nothing of the page's reaction: the page may close or navigate on it, so a
+  read-back would report a submitted text as failed.
 - `session.type` ok means the keystrokes were queued to the pty, not that the shell read or ran them (#350).
   Nothing is lost in between: libghostty's write mailbox blocks instead of dropping, messages queued before
   the io thread starts are drained once the subprocess is up, and no code path flushes pending tty input.
@@ -1431,6 +1466,9 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   character produced with Command held and consumes `cancelOperation:` without closing. The page stays the drag target and
   refuses every drop, so none reaches the terminal behind it. The document gets no key, edit or drop, and neither
   cancel reaches the window's `cancelOperation:`.
+  A replica page behind its loading screen (`awaitsFirstContent`) follows the same rules, except that a web page leaves
+  its Paste item to WebKit's validation, so an accepting page still reports its file refusal. No paste reaches the document.
+  A key held while the page appears stays dropped until its next fresh press.
 - A synthetic `a.click()` reaches the policy exactly like a real click (`.linkActivated`, button 0, no
   flags), so every hand-off the page starts goes through `HtmlBrowser.confirm`, a nonblocking sheet with
   Cancel as default; nothing in control dispatch waits on it. One pending prompt per page, a decline silences the
@@ -1439,8 +1477,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   skips the prompt; it opens with the default browser app, never the file type's app, which could run it.
 - The panel has an app-drawn identity strip (`HtmlOverlay.identity`: the file shown or the origin)
   that the page cannot cover or retitle, with the close button; `--navigation` adds the buttons. The page
-  title follows it as a separate dimmed view that yields width first, never replacing the identity; agents
-  reading it from `tree` must treat it as untrusted. `--chromeless` (`HtmlOverlay.chromeless`) drops the strip.
+  title comes before it as a separate view that yields width first; the iPhone's bar puts the identity in small
+  text under the title. Only a titled page on loopback or the local network (`HtmlOverlay.isLocalSite`) shows no
+  identity there; a dashboard cover always shows it. Agents reading the title from `tree` must treat it as
+  untrusted. `--chromeless` (`HtmlOverlay.chromeless`) drops the strip.
   A URL page's strip is the only statement of whose content it is, so a URL page may drop it only on an
   exact loopback host (`HtmlSource.isLoopback`: 127.0.0.1, ::1, localhost, never a range or alias, shared by
   the CLI and the dispatcher; the remote paths use the wider `namesLoopback`), never with `--browse`, and its
@@ -1484,7 +1524,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   Each admitted request calls its reply closure exactly once; a page its command closed never sees it.
 - `HtmlBridge` speaks the wire protocol only (`{cmd, target, args}`, dotted names, typed fields) and
   fills only what a page left out: its session for session-targeted commands (the `session.` names bar
-  `new`, `remote.new`, `go`, `undo`, `close.checked`, `overlay.job.run` and `overlay.page.serve`, plus `notify`,
+  `new`, `remote.new`, `go`, `undo`, `close.checked`, `overlay.job.run`, `overlay.page.serve` and `overlay.result` with a `page`, plus `notify`,
   the `font.*` trio, `keymap.run`, `keymap.run.pane` and a non-GUI `ask.open` or `ask.agent`), its pane
   for its own overlay commands, its window as `target` for the window-object commands and as `args.window`
   otherwise. An explicit target, `active`, window or batch resolves as over the socket; `zmx.attach`,
@@ -1498,10 +1538,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   at request time, refused `no selected session in this window` with none, never another window's; its untargeted
   `session.overlay.close` and `.reload` become `sidebar.panel.close` and `.reload` for its window (that reload loads the
   panel's file, dropping `current`), and its other own-overlay commands are refused `a sidebar panel has no overlay slot`.
-  `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve` and
-  `session.companion.page.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.
+  `zmx.present`, `zmx.reset`, `catalog.subscribe`, `session.overlay.job.run`, `session.overlay.page.serve`,
+  `session.companion.page.attach` and `sidebar.panel.attach` are refused: a stream hand-off and post-reply work do not fit one request and reply.
   `session.overlay.page` is refused too: a file page shown on another Mac would read a page rendered here.
-  `insert` is refused as well: a page must not type into another editor.
+  `insert` and `insert.submit` are refused as well: a page must not type into another editor.
 - The theme, markdown renderer, adapter and helper scripts install as ONE set: removing user scripts removes them
   all, so a separate install would lose the adapter or the renderer at the next theme change. Theme styling
   (`styled`) and the bridge (`bridged`) are separate eligibilities: a markdown or text page wears the theme with no bridge. Release unregisters the handlers;
@@ -1684,6 +1724,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   top-level live `zoomedSurface`; surface node active/visible describes pane state, not zoom.
 - `dashboard` opens explicit IDs or `--mru`, or closes. Font-size and auto-size are exclusive; close accepts
   no IDs/MRU/font; open needs IDs or MRU; fixed size must be finite positive.
+  Closing an open grid focuses its window's selected session; with no grid open, close leaves the keyboard alone.
 - A split expands to primary and split `DashboardMember`s, unless the id carries a `:left`/`:right` suffix
   (#331) selecting one pane. Host-free `DashboardTarget` owns that grammar: split on the FIRST colon,
   accept `primary`/`left`/`top` and `split`/`right`/`bottom` case-insensitively while readback stays
@@ -1694,10 +1735,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   EXPANDED members, never the resolved ids: with pane refs they diverge, and opening on an empty set clears
   zoom and silently closes a live dashboard. MRU takes up to nine valid terminal recency entries in the
   window's `navigableSessions` scope before expansion and errors when that scope has none.
-- `closePrimaryPane` promotes a split survivor into the primary slot, so `DashboardController`
-  `promoteSplitMember` rewrites that session's `.split` cell to `.primary` from `agtermApp.handlePaneExit`.
-  Reconcile cannot do this: `closeSplit` and `closePrimaryPane` leave identical `hasSplit == false` state,
-  and only the exit path knows which happened.
+- `AppStore.promoteSplit` moves a split survivor into the primary slot, so `DashboardController`
+  `promoteSplitMember` rewrites that session's `.split` cell to `.primary` from `onSplitPromoted`, set in
+  `WindowLibrary.makeStore` for local and remote windows alike. Reconcile cannot do this: `closeSplit` and a promotion
+  leave identical `hasSplit == false` state, and only the store knows which happened.
 - Dashboard is per-window and view-only; GUI Command-Shift-G/menu/palette toggles MRU auto-size.
   Arrows navigate ragged `ceil(sqrt(n))` grid, Enter closes then selects/focuses exact pane, Esc closes.
   It is reciprocal with zoom. Read live `dashboardMembers`, highlighted member, applied font size, and
@@ -2086,7 +2127,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 ## Keymap, config, theme, and sidebar
 
 - `keymap.run` starts a custom command by exact name against the addressed session, through the
-  palette's `CustomCommandRunner.run` with that session in place of the active one. The parser keeps one
+  palette's `ActionRunner.run` with that session in place of the active one. The parser keeps one
   command per name, so a name is the address; `CustomCommand.id` is minted per parse and never one.
   Ok means the process started: the command is detached, so its exit status is not the reply's, and a
   launch failure is an error carrying the reason.
@@ -2174,7 +2215,9 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - `workspace.collapse`/`.expand` persist model first, then post view-sync notification so hidden sidebar
   state is not lost. Coordinator updates tracked expansion under suppression. Read omitted/true `collapsed`.
 - `workspace.new --collapsed` starts collapsed and does not reveal into focus membership. Plain create
-  remains visible. Workspace adapters stay in `ControlServer+WorkspaceCommands.swift`.
+  remains visible. On agterm-server no create sets the target: no ordinary command there would clear it again.
+  `--after`/`--before` resolve only inside the placement window, as `session.new`'s do.
+  Workspace adapters stay in `ControlServer+WorkspaceCommands.swift`.
 
 ## Tree and window read-back
 
@@ -2210,7 +2253,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   for. Resolve it with `_NSGetExecutablePath` + `realpath`, never `argv[0]`, and never print it after a
   server error.
 - A keymap- or palette-launched process inherits the APP's launch environment, not a surface's, so it has
-  no `TERM_PROGRAM_VERSION` (`CustomCommandRunner` merges `ProcessInfo.processInfo.environment` with the
+  no `TERM_PROGRAM_VERSION` (`ActionRunner` merges `ProcessInfo.processInfo.environment` with the
   `AGT_*` context only). That is why a recipe preflight uses `agtermctl version` rather than the variable.
 
 - `splitCwd` reports `cwd(for: .right)` while `hasSplit` is true, shown or hidden. It falls back from
@@ -2275,6 +2318,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - Top-level tree includes idle/auto-follow, attention-includes-active, attention-across-windows, live sidebar visibility/mode/width, workspace filter, quick
   visibility, zoom, dashboard, pick, GUI ask state, and `canGoBack`/`canGoForward` (nil headless: agterm-server
   keeps no history). Prefer live tree sidebar state over cached window list.
+  `sidebarSelection` is the multi-selection's read side, nil headless; it has no setter, since the sidebar owns it.
   `sidebarWidth` is tree-only: nothing needs width discovery across windows, which is all the cached
   `window.list` copy would add.
   `quickVisible` and a `quick` `zoomedSurface` are APP-level, so every projected window reports the same
@@ -2307,13 +2351,15 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   BOTH commands therefore acknowledge only a checked save, since an ok over a failed write leaves state no
   caller can read back. Whether the slots become readable is a decision for `restore.capture` and
   `restore.clear` together, never bolted onto one of them.
-- `session.restore` pins per-session, per-pane next-launch behavior for discussion #264:
+- `session.restore` pins what a pane runs on the next launch, or when its closed session or window is reopened, for discussion #264:
   - nil/unpin/clear uses capture;
   - empty/pinNone/none forces plain shell and suppresses capture plus initial command;
   - command/set types that shell line.
 - Pins persist and repeat each launch until changed, but never affect the live shell. Keep persisted
-  `restoreCommand`/`splitRestoreCommand` separate from one-shot pending slots. Only bootstrap copies pins
-  to pending; factories take-and-clear pending. Never let factories fall back to persisted values.
+  `restoreCommand`/`splitRestoreCommand` separate from one-shot pending slots. Only `session(from:)`,
+  which rebuilds a session at launch and on every reopen, copies pins to pending; factories take-and-clear pending. Never let factories fall back to persisted values.
+  A pin write that lands sets pending to `""` on a restored pane whose shell has not started, so neither the replaced
+  line nor its capture or creation command runs there. A soft close drops an armed line but keeps that `""`.
 - `CommandRestore.restorePlan` owns precedence. Honor the immutable `rerun` launch mode, bypass
   denylist for deliberate pins, and type text verbatim. Document that persisted shell code may enter
   history and must not contain secrets.
@@ -2329,7 +2375,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   None of these commands opts one session out of `live`.
 - Promotion moves persisted and pending right pins to main; split close clears both. Soft-close paths clear
   pending before retaining objects; duplicate copies neither.
-- Seed pending only at the three library bootstrap paths. Seed split pending state when the snapshot restores
+- Seed pending only in `session(from:)`. Seed split pending state when the snapshot restores
   a shown or hidden split. A hidden split keeps its identity and pin until its pane is shown.
 - Tree reads persisted pins, including empty string, never pending state.
 
@@ -2412,10 +2458,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   `the running app is too old for a pinned pane kill`.
 - After a successful kill the app marks the surface's exit handled through the existing
   `didHandleProcessExit`, never a parallel flag, and only AFTER the kill so a failed one leaves the natural
-  path working. It then runs `agtermApp.handlePaneExit`, which owns the model transition plus the promoted
-  survivor's font callback, its dashboard membership and the refocus — a store-only transition skips all
-  three. `alreadyFinalized` threads down the close chain so the teardown does not ask zmx to kill a name
-  already gone. The suppression is gated on `backedByZmx`: a requested-live launch that fell back keeps its
+  path working. It then runs `agtermApp.handlePaneExit`, which owns the model transition plus the refocus
+  and publishing a parent's respawn to its viewers; a store-only transition skips both.
+  `alreadyFinalized` threads down the close chain so the teardown does not ask zmx to kill a name already gone.
+  The suppression is gated on `backedByZmx`: a requested-live launch that fell back keeps its
   claimed daemons while each pane runs a plain shell, so an ungated kill would close a pane that never
   attached to what it destroyed.
 - `zmx.reset` is Agterm ▸ Reset Live Sessions… without the dialog, and both run `LiveResetCoordinator`.
@@ -2489,16 +2535,27 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   refuses it by approved exception: a server has no `remotes.conf`.
 - Every Mac path that can start a program in an origin pane it then attaches sends `ControlArgs.attachPending`
   (CLI `--attach-pending`): a remote session or terminal companion create with a command, Duplicate as Companion,
-  and `RemoteOperation.attachesPane` and `AttachedForward.attachesPane` (restart, a scratch with a command); paths
-  that start only a plain shell send none. A restart of a pane the window's deck does not lay out sends none
-  either (`Session.rendersPane`); zoom and the Dashboard are not counted. agterm-server binds it per request
-  (`AttachIntent`) and starts a pane running a program, never a plain login shell, with `ZMX_HOLD_UNTIL_ATTACH`
-  (`ServerPanes.attachHoldSeconds`, 30 s); a Mac origin ignores it, since its panes attach locally. A create
+  and `RemoteOperation.attachesPane` and `AttachedForward.attachesPane` (restart, a scratch with a command); other
+  paths that start only a plain shell send none. An attached row's `session.split` sends it in every mode for its focus
+  effect: a Mac origin then leaves its focused pane alone, as it does for a remote window's split.
+  A restart of a pane the window's deck does not lay out sends none either (`Session.rendersPane`); zoom and the
+  Dashboard are not counted. agterm-server binds it per request (`AttachIntent`) and starts a pane running a program, never a plain login shell, with `ZMX_HOLD_UNTIL_ATTACH`
+  (`ServerPanes.attachHoldSeconds`, 30 s); a Mac origin holds nothing, since its panes attach locally. A create
   without it starts at once.
-  It is a timing request with no state, so it has no read-back. An older origin drops the field and starts at
-  once; a stale far `agtermctl` refuses the flag before sending, and only that `refusedArguments` reply is rerun
-  once without it, keeping the operation id (`ControlServer.runRemoteControl`, `RemoteCatalogActions.send`).
-  `site/docs.html#remote-window` states what a user sees.
+- Reopening an attached row's session or an entry of a remote window sends it too: a Live-mode Mac then sets
+  `Session.hiddenSplitToStart` on every session the reopen brought back with a hidden split
+  (`ControlServer.startHiddenSplits`), and the deck starts that shell unseen
+  (`unrealizedSplitBehindPrimary`). `zmx tree` lists a session only once every pane runs, and a remote window shows
+  "Ended on HOST" in a split that does not run.
+  An attached page companion's reopen also covers its already open parent, since `RemoteTree` lists a page only
+  with its parent; a terminal companion attaches alone and leaves the parent as it is.
+  A plain `recent.open` leaves the split's shell, and the command it replays, until the split is shown.
+  It is a timing request with no state, so it has no read-back; on `session.split` its effect reads as `splitFocused`. An older server drops the field and starts
+  its program at once, an older Mac leaves a reopened hidden split unstarted, so an attached row's reopen times out;
+  a stale far `agtermctl` refuses the flag before sending, and only that `refusedArguments` reply is rerun
+  once without it (`ControlServer.runRemoteControl`; `RemoteCatalogActions.send` keeps its operation id).
+  `site/docs.html` states what a user sees: `#remote-sessions-row` for attached reopens, `#remote-window` for
+  server startup.
 - A row carries what a PICKER needs, not only what attach needs. Without that a caller has to run a second
   ssh and join `agtermctl tree --json` by session id, paying another authentication for data the walk
   already held and discarded. The exact fields are below, plus the far node's non-idle
@@ -2510,7 +2567,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - A request on a row attached from another host whose effect belongs to the origin runs THERE, through
   `ControlServer.attachedRoute`: `session.terminate` (`session close --terminate`; a local or server window row
   closes as `session.close` does), `session.restart`, a pinned `zmx.kill` (`zmx.kill.pane` on the origin's pane
-  token), Convert to Companion, Duplicate, `session.split` and `.split.close`, `session.scratch`, and
+  token), Convert to Companion, Duplicate, `session.split`, `.split.close` and `.split.close.pane`, `session.scratch`, and
   `session.restore` (refused for an agterm-server origin with `agterm-server keeps every pane running`, as on a
   server window's row). `AttachedForward` owns each origin argv, run once through `RemoteSession.controlCommand`
   from a worker: never retried, never done locally instead, and an answer that does not decode is reported as
@@ -2520,12 +2577,32 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   name a pane of the origin's layout, and a pinned kill sends the role that pane holds on the origin. A batch
   terminate sends one close per origin and closes here, in every window, only the rows the origin reports in
   `closed` (`AppStore.closeExactly`), so a companion it did not end stays at top level; a partial result names
-  what failed and what closed. Restart is forwarded only to an origin advertising
+  what failed and what closed. A bare Close Split goes as `session.split.close.pane` with the origin's token of the
+  pane shown on the right here, since Swap Panes on this Mac leaves the origin's order alone; with no split here it
+  runs here. Restart is forwarded only to an origin advertising
   `PresentationHub.restartRespawnKind`, and its receipt names this Mac's pane.
 - The viewer attaches what its origin adds after the attach (`applyRemoteLayout`, `RemoteAttachLines`): a pane in
   the layout with no mapping, into an empty split slot, including one a removal frees later
-  (`attachOriginAdditions`), and the scratch the layout names while `scratchShown` says so. A mapping is never
-  removed, so a replica closed here is never attached again. An attached row's scratch is its origin's
+  (`attachOriginAdditions`, which then orders the pair as the saved layout does), and the scratch the layout names
+  while `scratchShown` says so. A replica closed here keeps its mapping, so no layout or reconnect attaches it again.
+  Only a split request from here that the origin carried out does (`AppStore.grantExpectedSplit`): it applies the saved
+  layout again, since an origin already showing the split publishes nothing, and the new mapping replaces the old.
+  A toggle goes out as `on` or `off` by what the row shows (`splitMode`), never as `toggle`. The first split to arrive
+  after a user of this Mac asked for one (`AppStore.expectSplit`, set before the forward since the layout can beat the
+  reply) claims the lead and goes through `focusSplitPane`; a relayed request claims neither, and a refusal, an unknown
+  outcome or a dropped stream clears the request. The origin publishes a pane before starting it, and an
+  attach that came first would create its daemon with the guard, ending the origin's own client too. So these attaches,
+  and every reattach or relaunch of a pane its Mac origin can still start (`RemotePresentationState.originMayStart`) or of
+  a scratch that origin's last layout lists, wait on the origin for the daemon's socket (`attachCommand(awaitsDaemon:)`), with no limit. After 2 s the wait reports
+  `RemoteLinkNotice` `:waiting`, then `:started`: `RemotePaneNotice` shows it, the surface node reads `attachWaiting`,
+  and the pane counts as held, so a removal closes it. A relaunched origin refuses the stream of a session it lost
+  without `ended`, so a pane that starts to wait with no stream up, and each stream failure while it waits, asks the
+  host for the session (`ControlServer.settleWaitingPanes`) and ends the row on the answer `checkRestoredOrigin` closes
+  one on. A waiting
+  split or scratch with no claim left there closes alone while the session keeps one (`layoutWithoutLost`).
+  agterm-server claims only running panes and keeps the session of lost ones, so there the pane attaches again without
+  the wait and reads ended. An origin that agreed no `layout` kind gets a waiting pane attached again without the wait.
+  The guard stays for a daemon gone after the check. An attached row's scratch is its origin's
   (`Session.scratchFollowsOrigin`): `session.scratch` is refused while the row has no layout (`not connected`) or
   its origin predates `scratchShown` (`too old`). A stopped origin scratch parks and attaches again through the
   reconnect tick (`AppStore.originScratchStopped`), and its lead follows Pane lead below.
@@ -2739,11 +2816,12 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   saves, since `addSession` saved before the binding existed. A relaunch, or a reopened window, runs the saved attach
   lines WITHOUT the lead claim (`attachedSession(from:)`) but with `ZMX_MANAGED_RECLAIM` set to the pane's saved
   `lead` (`ZmxLeadBook.savedLead` at save, nil while it followed), so it takes back an idle vacancy fill
-  the way a reconnect does (Pane lead), and `ControlServer.checkRestoredOrigin` asks each host once. A terminal
+  the way a reconnect does (Pane lead), and `ControlServer.checkRestoredOrigin` asks each host once, and again for a row that came back while or after it ran. A terminal
   session the tree lists is alive; one it leaves out closes the row (`closeEndedAttachedRow`, the row alone through
   `closeExactly`, its companions moving up and each checked on its own) only when
   the host's complete `zmx list` has no claim for it, since a session in a window closed there is left out but
-  claimed; anything else is inconclusive. A page owns no daemon and the tree omits a page companion whose parent
+  claimed; anything else is inconclusive. An agterm-server host is not asked for the list and its row stays, since it
+  keeps a lost session with no claim. A page owns no daemon and the tree omits a page companion whose parent
   is not attachable, so a page row, waiting as `connecting`, always asks for its page (`requestRemotePage`) and is
   filled in place (`placeRemotePage` at `.existing`). A refusal shows as `failed` with the host's reason and is
   not asked again; no answer reads `failed` too and the check retries on `RemoteRetryBackoff`.
@@ -2751,6 +2829,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   local one. Its id is the close's `recentID`, and a workspace close ties its rows' entries to its own entry
   through `closeID`, so `RecentClosedStore.remove` drops them on undo; a single-target `session.terminate`
   records the origin's own `recentID` on it.
+  A reopen tries that id first. Only a decoded refusal, with the id gone from the origin's list, moves on to the
+  first local entry there containing the session; a lost reply may mean the reopen succeeded.
 - `Session.locallyManagedPaneIdentities` is the single local-ownership predicate, empty for a remote
   session, read by `finalizePaneIdentities`, the direct `closeSplit` finalizer path, `liveClaims` and live
   `finalizeWindowPanes`. Without it `liveClaims` invents an `agterm-<uuid>` claim for a pane whose daemon
@@ -2823,11 +2903,18 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
 - A `layout` frame and the snapshot's optional `layout` carry model pane identities, primary, axis and
   shown state, including an unrealized origin split. Invalid layouts are ignored without disconnecting.
   An older origin omits the field and leaves the viewer's layout alone.
-- Axis and visibility follow the origin only for a realized pair of mapped replicas. A swap also moves a
+- Axis and visibility follow the origin for a pair of mapped replicas. A hide waits until both are realized,
+  since unmounting an unrealized pane strands its pending lead claim: each pane that realizes applies a missed one
+  (`GhosttySurfaceView.onRealized`). The origin does not resend an unchanged layout
+  on `split off`, so a confirmed one from here applies the saved layout (`applyMissedHide`). A show does not wait,
+  since a hidden, unfocused split replica can need the show to mount after a restart or reconnect. A swap also moves a
   pair whose replica has no surface yet, as a slot (`swapPanes(allowingUnrealized:)`), so a pane the origin
   added as its primary takes the primary slot in the same frame. Panes the origin adds attach as the bullet on
-  origin additions says. A locally closed replica stays closed, and local panes keep their layout. Ratio and
+  origin additions says. A locally closed replica stays closed until asked for here, and local panes keep their layout. Ratio and
   keyboard focus stay local; hiding the split maximizes this Mac's focused pane.
+  A visible change re-hosts the panes and leaves the window itself first responder, so a layout and a remote
+  window's catalog apply theirs through `movingRemotePanes`: `AppActions.remotePanesMoved` keeps the keyboard on its
+  pane, or gives it to the survivor when the catalog closed that pane. An attached row's close refocuses in `handlePaneExit`.
 - Confirmed removal closes a mapped replica without requiring acknowledgement, including one already
   held after ssh exited. If it is the last realized replica, it stays until its ssh exits, then the row
   may close and following stops. Automatic primary removal is skipped while a local split is pending.
@@ -2854,6 +2941,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   LOCAL line's source, markdown flag and configured `hideAfter` in the `info` frame and the snapshot. The
   viewer parses the source again and arms no timer: expiry is the origin's, and its clear reaches the
   viewer as a nil frame. Stream end clears only the mirror.
+  The phone's list gets it as `CatalogSessionFields.info`, with activity. It keeps its last catalog while disconnected,
+  so `SessionRow` hides the line there: an expiry would never reach it. `sessionInfoDisplay` is not applied.
 - The origin's manual name lands in `Session.mirroredName` (nil while no origin name is cached, `""` for none),
   which `displayName` reads after a local `customName`, terminal rows only (`mirrorsOriginName`). Unlike context
   it survives stream end and is saved for restore (`AttachedSessionSnapshot.originName`), since a row named
@@ -3048,8 +3137,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   path, a URL replica retains `url`.
 - A presenter that refuses the page answers `pageRejected`; the origin's open already answered ok, so the page
   ends `dismissed` and the reason is logged there. A claim timeout ends the page `dismissed`.
-  Helper loss and presenter loss close the channel, and the page is the placement pass's (Open work, below). Every way a replica leaves its slot tells the origin once (`pageClosed`), through
-  `HtmlOverlayReleases.onReplicaRelease`, URL replicas included.
+  Helper loss and presenter loss close the channel, and the page is the placement pass's (Open work, below). A replica closed on its own tells the origin once (`pageClosed`), through
+  `HtmlOverlayReleases.onReplicaRelease`, URL replicas included. One leaving with its row or window must not, since that
+  would end the page on the origin too: `AppStore.stopRemoteStream(of:)` ends the row's stream before its pages are
+  released, and the origin then takes the page back as for any lost presenter.
 - Losing the presenter ends its program overlays for good: no later stream adopts one. An unclaimed job is cancelled,
   a held surface's slot is freed, and a running job keeps its slot until its helper reports, which the
   helper does when the ssh terminal goes. On the viewer a held surface closes at once and a running one
@@ -3126,6 +3217,10 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   standalone `RemoteSession.forwardCommand` runs it too, or its forward outlives the link with the page's port dead.
   Structural actions go to the server through `RemoteCatalogActions` and are disabled while disconnected,
   never queued; `RemoteWindowViewState` keeps what this Mac detached and its kept views.
+- `workspace.new` sent by a remote window holds the host's reply until the window shows the workspace, 5 s at most, so
+  the next command can name it; without `--collapsed` it then becomes current and joins an enabled filter (`adoptWhenShown`), as locally.
+  A selection, target or filter change made meanwhile wins. Past the 5 s it answers ok all the same, since an error
+  would make a script create a second one, and until the window catches up `active` is still the previous workspace.
 - A catalog session's `name` is its resolved label and `customName` its manual name, `""` when it has none.
   A remote window's terminal row takes `customName` as its own, so an unnamed row follows its terminal title as a
   local one does (#991); a page row takes `name`. An omitted `customName` marks an older server, whose `name` is
@@ -3144,6 +3239,23 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   The iPhone app sets it too, and opens a page row as a `PageSession` through the same `page-attach`.
   Backgrounding the phone ends its ssh link, so there a lost channel keeps the loaded page and the next claim replaces
   only the channel (`PanePages.rejoin`); a URL page claims no channel, the catalog alone ending it.
+- A Mac window's sidebar panel reaches only a viewer whose hello sets `CatalogHello.panel`, the iPhone app:
+  `CatalogSnapshot.panel` and `panel.changed`, filtered per `CatalogHub.Shape` like page rows, so a Mac viewer, which
+  shows its own panel, gets `catalog.skip` instead. The phone claims the page with the hidden `sidebar.panel.attach`,
+  which `PageAttachmentBook` offers under the window's id, and its bridge builds through `request(from:panel:)`
+  (`PageServeHost.pageAttachmentPanel`); `CatalogPanel.reload` carries the panel's reload revision, which the phone
+  answers by loading the file again.
+  Its user cannot see what is current on the Mac, so `HtmlBridgePanel.showsSelection` is false there and
+  `HtmlBridge.phoneRefusal` refuses a request that would act on it:
+  - a session or `surface.*` command with no target, a window alone or `targets` it ignores, and `active` or a blank in any session address;
+  - a `workspace.*` command, bar `new` and `filter`, without a named target, and `active` or a blank as the `workspace` of
+    `session.move`, `session.companion.promote` and `msg.send` or the anchor of `workspace.new`; `root` needs a named window where it would be the frontmost one's;
+  - a window in a field the command does not read, or a blank one, which would reach the frontmost window (`misplacesWindow`):
+    `window.*` reads only the target, `HtmlBridge.windowScoped` only `args.window`, `sidebar` and `window.go` neither; unaddressed, `sidebar`,
+    `sidebar.mode`, `window.go` and `window.remote.dismiss|reconnect` still act on the frontmost window;
+  - `recent.open` without an entry, and `session.go` and `workspace.go` always.
+
+  The phone shows the refusals in `HtmlBridgeError.phoneMessages` over the page.
 - A remote window builds a page row as `.page` content with no presentation stream (`catalogRowAdded`):
   `ControlServer+CatalogPage` claims a view through the server's `page-attach` and shows it with the shared replica
   builder. Waiting for the catalog connection, an unreachable server and a channel end retry, and each shows the
@@ -3177,7 +3289,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
     agterm-server refuses `windows`; receipts stay on the window-scoped `catalog.op`.
   - Lead (`site/docs.html#remote-sessions-lead`): claimed on a user's open (`WindowLibrary.takeOpenClaim`), for rows
     the viewer creates, reopens or undoes (`RemoteOperation.claimedRows`) and for the new pane of a split it adds
-    (`claimSplitWhenShown`) and for a pane it restarts (`leadRestartedPane`), never on reconnect or relaunch; a pane reported before its claim is reattached with it
+    (`claimSplitWhenShown`, which focuses it too, on a server window as well) and for a pane it restarts (`leadRestartedPane`), never on reconnect or relaunch; a pane reported before its claim is reattached with it
     (`ZmxLeadBook.claimOnReport`).
 - Under musl every `ServerProcess` spawn re-execs the server as `CleanExec`, which closes inherited
   descriptors in the single-threaded child: musl has no closefrom file action, and Foundation opens files

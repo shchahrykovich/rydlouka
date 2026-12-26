@@ -70,8 +70,8 @@ final class AppActions {
     /// The automations; `ControlServer.installAutomations` makes them. Nil in hosted tests.
     var automations: AutomationCenter?
 
-    /// customCommandRunner runs the palette's custom commands; wired in the scene `.task`.
-    var customCommandRunner: CustomCommandRunner?
+    /// actionRunner runs the palette's custom commands; wired in the scene `.task`.
+    weak var actionRunner: ActionRunner?
 
     /// The command-palette controller, so "Select Theme…" and the View menu item can open the `.themes`
     /// palette. Wired in the scene `.task`.
@@ -370,8 +370,7 @@ final class AppActions {
         store.clearStatus(id)
     }
 
-    /// Re-read `keymap.conf`, re-rendering the menu shortcuts and rebuilding the custom-command runner +
-    /// palette items. Shared by the View menu, the palette and `keymap.reload`; no-op before the model wires.
+    /// Reload the menu shortcuts, KeyboardMonitor bindings and palette items.
     func reloadKeymap() { settingsModel?.reloadKeymap() }
 
     /// The session whose open overlay is the keymap editor, so its close reloads the keymap. Nil when none.
@@ -689,6 +688,7 @@ final class AppActions {
                                    args: ControlArgs(mode: shown ? "on" : "off", axis: axis?.rawValue))
         if forwardAttached(split, row: session.id, in: store, action: "Split") { return }
         store.toggleSplit(session.id, axis: axis)
+        if !shown { session.choosePane(split: session.splitFocused) }
         focusSplitPane(session, wantSplit: session.splitFocused)
     }
 
@@ -751,7 +751,7 @@ final class AppActions {
     /// Synchronous GUI entry point for the menu and palette, launching the same readiness poll and side
     /// effects the control command awaits.
     func swapActiveSessionPanes() {
-        guard PaletteCommand.swapPanes.isEnabled(in: paletteContext),
+        guard Action.swapPanes.isEnabled(in: actionContext),
               let store, let session = store.activeSession else { return }
         if performRemote(.swap(session.id), in: store) { return }
         Task { @MainActor in
@@ -789,7 +789,7 @@ final class AppActions {
     /// sidebar and title bar follow and a hidden split swaps which pane shows maximized. No-op with no split.
     func setSplitFocus(_ toSplit: Bool, of session: Session) {
         guard session.hasSplit else { return }
-        session.splitFocused = toSplit
+        session.choosePane(split: toSplit)
         focusSplitPane(session, wantSplit: toSplit)
     }
 
@@ -843,10 +843,7 @@ final class AppActions {
         dashboard.setAppliedFontSize(DashboardFontMode.auto.appliedFontSize(memberCount: members.count, base: base))
     }
 
-    /// Toggle native macOS full screen for the key window: the green traffic-light behavior, moving the window
-    /// to its own Space; a second invocation exits. The palette's entry alone — `toggle_fullscreen`'s chord
-    /// calls `NSWindow.toggleFullScreen` from the key monitor and `window.fullscreen` through
-    /// `WindowRegistry`, so neither routes here.
+    /// Shared by keyboard and palette actions. The control API targets a window through WindowRegistry.
     func toggleFullscreen() { NSApp.keyWindow?.toggleFullScreen(nil) }
 
     // MARK: - Font (on the focused terminal)
@@ -871,11 +868,8 @@ final class AppActions {
     /// htmlPageOwnsKeys is true when a page has focus, or covers `session` while focus sits outside every
     /// terminal, as on the sidebar.
     static func htmlPageOwnsKeys(responder: NSResponder?, session: Session?) -> Bool {
-        let view = responder as? NSView
-        if let view, sequence(first: view, next: \.superview).contains(where: { $0 is OverlayPageView }) {
-            return true
-        }
-        if view is GhosttySurfaceView { return false }
+        if KeyboardMonitor.pageFocused(responder) { return true }
+        if responder is GhosttySurfaceView { return false }
         return session?.topmostHtmlOverlay != nil
     }
 
@@ -944,6 +938,8 @@ final class AppActions {
     /// opposite-target ping-pong flicker — last-focus-wins per window. Keyed by window (one NSWindow = one
     /// first responder) so one window's focus op never cancels another's still-materializing retry.
     var focusGeneration: [UUID: Int] = [:]
+    /// activeFocusGeneration is separate because `focusActiveSession` follows the frontmost window, whichever session it shows.
+    var activeFocusGeneration = 0
 
     /// The focused terminal: the key window's first responder if a surface (main, split or quick terminal),
     /// else the active session's focused pane.

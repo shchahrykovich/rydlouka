@@ -69,6 +69,8 @@ final class NativeTextPageTests: HtmlPageTestCase {
     func testPagingATableHidesNoRowUnderItsHeader() async throws {
         let text = (0...300).map { "\($0),name \($0),x" }.joined(separator: "\n")
         let (page, view, window) = try await shownNative(try openText("table.csv", text))
+        // a row not laid out yet has only an estimated position
+        view.settle(40)
         view.scroll(toY: view.rowTop(40) + 5)
         let area = view.visibleArea
         let last = try XCTUnwrap((40..<300).last { view.rowBottom($0) <= area.maxY })
@@ -266,6 +268,8 @@ final class NativeTextPageTests: HtmlPageTestCase {
         let filter = try XCTUnwrap(window.firstResponder as? NSTextView)
         let reply = ControlServer.insert("b.", into: filter, of: page)
         XCTAssertTrue(reply.ok, reply.error ?? "")
+        XCTAssertTrue(ControlServer.pressReturn(in: window).ok)
+        XCTAssertEqual(current?.textFiles?.current, 2, "Return in the filter goes to the file it left")
         XCTAssertEqual(current?.textSearch?.query, "let")
 
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))

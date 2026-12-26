@@ -56,6 +56,8 @@ public protocol ControlActions {
     func createWorkspace(window: String?, name: String?, collapsed: Bool) -> ControlResponse
     /// createWorkspace with a creation tint; the default keeps tintless hosts working and refuses a tint.
     func createWorkspace(window: String?, name: String?, collapsed: Bool, tint: SidebarTint?) -> ControlResponse
+    /// createWorkspace beside an anchor workspace; the default keeps hosts without placement working and refuses an anchor.
+    func createWorkspace(_ options: ControlWorkspaceCreateOptions) -> ControlResponse
     func selectWorkspace(_ target: String?, window: String?) -> ControlResponse
     /// Step the placement store's CURRENT workspace one place through the sidebar's visible order, selecting
     /// the destination's first session when it has one — an EMPTY destination becomes current with the
@@ -104,7 +106,8 @@ public protocol ControlActions {
     func setWorkspaceIcon(_ target: String?, window: String?, update: ControlIconUpdate) -> ControlResponse
     func markSessionSeen(_ target: String?, window: String?) -> ControlResponse
     func setSessionStatus(_ target: String?, window: String?, update: ControlSessionStatusUpdate) async -> ControlResponse
-    /// Write a pane's PERSISTED restore-command override (consumed on the NEXT launch, never this run).
+    /// Write a pane's PERSISTED restore-command override (consumed on the NEXT launch or when the closed
+    /// session or its closed window is reopened, never by the running session).
     /// The host resolves the target session and the live pane slot, then stores the tri-state value; it
     /// also owns the pane rejections that need a session (`scratch`, `right` without a split, an
     /// unresolvable `paneID` given without an explicit `pane`).
@@ -119,9 +122,13 @@ public protocol ControlActions {
     /// Axis-aware entry point. Its default delegates to the original method so an existing conformer does
     /// not have to implement the new requirement until it needs axis support.
     func splitSession(_ target: String?, window: String?, mode: String?, axis: SplitAxis?) -> ControlResponse
+    /// splitSession with `focus` false leaves this host's focused pane alone, for a split another Mac changes.
+    func splitSession(_ target: String?, window: String?, mode: String?, axis: SplitAxis?, focus: Bool) -> ControlResponse
     /// Tear the split pane down rather than hide it, the write side `splitSession`'s `on|off|toggle` cannot
     /// express: the surface dies and `hasSplit`/`splitRatio`/`splitFocused` go nil in `tree`.
     func closeSessionSplit(_ target: String?, window: String?) -> ControlResponse
+    /// closeSessionPane closes the pane `paneID` names while the session has two, the other one staying as its only pane.
+    func closeSessionPane(_ target: String?, window: String?, paneID: String) -> ControlResponse
     /// Exchange the two live pane roles. The default below keeps existing hosts source-compatible and
     /// reports that the optional operation is unsupported.
     func swapSessionPanes(_ target: String?, window: String?) async -> ControlResponse
@@ -166,6 +173,8 @@ public protocol ControlActions {
     /// `recent.open` restores the entry `target` names, the newest when nil, into `window`'s store or the
     /// frontmost one. The host owns resolution and reports the window the entry actually went to.
     func openRecentClosed(_ target: String?, window: String?) -> ControlResponse
+    /// openRecentClosed with `attachPending` also starts every pane of what it reopens, for a caller attaching it next.
+    func openRecentClosed(_ target: String?, window: String?, attachPending: Bool) -> ControlResponse
     /// `browser.clear` empties the saved browser store; the reply waits for the removal to finish.
     func clearBrowser() async -> ControlResponse
     /// `browser.links` sets where a clicked web link opens, or with nil only reads it; the reply's text is
@@ -216,7 +225,14 @@ public protocol ControlActions {
     func openSidebarPanel(_ options: ControlSidebarPanelOpenOptions, window: String?) -> ControlResponse
     func closeSidebarPanel(window: String?) -> ControlResponse
     func reloadSidebarPanel(window: String?) -> ControlResponse
+    /// closeSidebarPanel(window:page:) and reloadSidebarPanel(window:page:) act only while the window's panel is page
+    /// `page` when one is named: a phone's request then never reaches a panel the Mac replaced meanwhile.
+    func closeSidebarPanel(window: String?, page: String?) -> ControlResponse
+    func reloadSidebarPanel(window: String?, page: String?) -> ControlResponse
     func setSidebarPanelCollapsed(_ collapsed: Bool, window: String?) -> ControlResponse
+    func setSidebarPanelHeight(_ height: Int, window: String?) -> ControlResponse
+    /// attachSidebarPanel answers `sidebar.panel.attach`: a token for one `page-serve` claim of the window's panel page.
+    func attachSidebarPanel(window: String?) -> ControlResponse
     func setQuickTerminal(mode: String?) -> ControlResponse
     func typeQuick(text: String) async -> ControlResponse
     func readQuickText(all: Bool, lines: Int?) async -> ControlResponse
@@ -228,7 +244,7 @@ public protocol ControlActions {
     func pasteSessionText(_ target: String?, window: String?, pane: StatusPane?, paneID: String?,
                           text: String) async -> ControlResponse
     /// insertText types `text` into the focused field of the page or ask `target` names in `window`, only while
-    /// the user is looking at it.
+    /// the user is looking at it, and presses Return there once a page's text is confirmed when `target` says so.
     func insertText(window: String, target: InsertTarget, text: String) async -> ControlResponse
     func selectAllSession(_ target: String?, window: String?) -> ControlResponse
     func searchSession(_ target: String?, window: String?,

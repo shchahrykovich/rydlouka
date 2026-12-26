@@ -40,7 +40,7 @@ public struct ControlDispatcher {
             return actions.unsnoozeSession(request.target, window: request.args?.window)
         case .sessionRestart:
             return await dispatchSessionRestart(request)
-        case .sessionSplit, .sessionSplitClose, .sessionSwap, .sessionLead, .sessionScratch, .sessionFocus,
+        case .sessionSplit, .sessionSplitClose, .sessionSplitClosePane, .sessionSwap, .sessionLead, .sessionScratch, .sessionFocus,
                 .sessionResize, .surfaceZoom, .surfaceCursor, .sessionType,
                 .sessionCopy, .sessionPaste, .sessionPasteText, .sessionSelectAll, .sessionSearch, .sessionOverlayOpen,
                 .sessionOverlayClose, .sessionOverlayResize, .sessionOverlayReload, .sessionOverlayNavigate,
@@ -71,7 +71,8 @@ public struct ControlDispatcher {
             return dispatchAppCommand(request)
         case .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree, .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen:
             return await dispatchZmxCommand(request)
-        case .sidebarPanelOpen, .sidebarPanelClose, .sidebarPanelReload, .sidebarPanelCollapse, .sidebarPanelExpand:
+        case .sidebarPanelOpen, .sidebarPanelClose, .sidebarPanelReload, .sidebarPanelCollapse, .sidebarPanelExpand, .sidebarPanelHeight,
+                .sidebarPanelAttach:
             return dispatchSidebarPanelCommand(request)
         case .sidebarProjectionSet, .sidebarProjectionShow, .sidebarProjectionDelete:
             return dispatchSidebarProjectionCommand(request)
@@ -127,7 +128,7 @@ public struct ControlDispatcher {
             return dispatchAskCommand(request)
         case .questionAnswer, .questionPresence:
             return dispatchQuestionCommand(request)
-        case .insert:
+        case .insert, .insertSubmit:
             return await dispatchInsert(request)
         case .msgSend, .msgRead, .msgAck:
             return dispatchMessageCommand(request)
@@ -263,7 +264,7 @@ public struct ControlDispatcher {
             return actions.selectSession(request.target, window: request.args?.window, reveal: request.args?.noReveal != true)
         case .sessionGo:
             guard let dir = (request.args?.to).flatMap(SessionNavigation.init(wire:)) else {
-                return ControlResponse(ok: false, error: "session.go requires --to next|prev|first|last|next-attention|prev-attention|back|forward|N")
+                return ControlResponse(ok: false, error: "session.go requires --to next|prev|next-visible|prev-visible|first|last|next-attention|prev-attention|back|forward|N")
             }
             return actions.goSession(window: request.args?.window, direction: dir)
         case .sessionClose:
@@ -394,13 +395,7 @@ public struct ControlDispatcher {
     private func dispatchWorkspaceCommand(_ request: ControlRequest) -> ControlResponse {
         switch request.cmd {
         case .workspaceNew:
-            switch Self.creationTint(request.args) {
-            case .failure(let rejection):
-                return ControlResponse(ok: false, error: rejection.message)
-            case .success(let tint):
-                return actions.createWorkspace(window: request.args?.window, name: request.args?.name,
-                                               collapsed: request.args?.collapsed ?? false, tint: tint)
-            }
+            return createWorkspace(request.args)
         case .workspaceSelect:
             return actions.selectWorkspace(request.target, window: request.args?.window)
         case .workspaceGo:
@@ -468,9 +463,14 @@ public struct ControlDispatcher {
                 axis = nil
             }
             return actions.splitSession(request.target, window: request.args?.window,
-                                        mode: request.args?.mode, axis: axis)
+                                        mode: request.args?.mode, axis: axis, focus: request.args?.attachPending != true)
         case .sessionSplitClose:
             return actions.closeSessionSplit(request.target, window: request.args?.window)
+        case .sessionSplitClosePane:
+            guard let paneID = request.args?.paneID?.trimmedOrNil else {
+                return ControlResponse(ok: false, error: "session.split.close.pane requires --pane-id")
+            }
+            return actions.closeSessionPane(request.target, window: request.args?.window, paneID: paneID)
         case .sessionSwap:
             return await actions.swapSessionPanes(request.target, window: request.args?.window)
         case .sessionLead:

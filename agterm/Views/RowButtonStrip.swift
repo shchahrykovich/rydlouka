@@ -55,7 +55,8 @@ final class RowButtonStrip: NSView {
     required init?(coder _: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func show(_ next: [Look], target: AnyObject, action: Selector) {
-        if next != looks {
+        let changed = next != looks
+        if changed {
             looks = next
             buttons.forEach { $0.removeFromSuperview() }
             buttons = next.map { look in
@@ -75,6 +76,8 @@ final class RowButtonStrip: NSView {
                 return button
             }
         }
+        // the outline's layout asks again for a row under the pointer, so only a change may ask for another pass
+        guard changed || isHidden != next.isEmpty else { return }
         isHidden = next.isEmpty
         // the last one ends at the row's status icon, which has its own space
         width.constant = next.isEmpty ? 0 : CGFloat(next.count) * (Self.side + Self.gap) - Self.gap

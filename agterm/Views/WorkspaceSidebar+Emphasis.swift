@@ -12,6 +12,8 @@ extension WorkspaceSidebar.Coordinator {
         return workspace.folderOfTheSameName
     }
 
+    var rowlessFolderIDs: [UUID] { store.workspaces.compactMap { mergedFolder(of: $0)?.id } }
+
     func mergedFolder(ofRow node: SidebarNode) -> WorkspaceFolder? {
         guard node.kind == .workspace else { return nil }
         return store.workspaces.first { $0.id == node.id }.flatMap(mergedFolder)

@@ -40,7 +40,7 @@ struct PaneView: View {
                             .opacity(pane.phase == .live && pane.ask == nil ? 1 : 0.35)
                             .allowsHitTesting(compose == nil)
                             .offset(y: compose != nil && !composeAtBottom ? keyRowHeight : 0)
-                            if pane.phase == .opening { ProgressView().controlSize(.large) }
+                            if pane.phase == .opening || pane.phase == .live && pane.screen.opening { ProgressView().controlSize(.large) }
                         }
                         .anchorPreference(key: TerminalArea.self, value: .bounds) { $0 }
                         // hidden rather than removed: taking it out of the layout would resize the pane
@@ -54,7 +54,7 @@ struct PaneView: View {
                     .allowsHitTesting(pageBar.covering == nil)
                     .accessibilityHidden(pageBar.covering != nil)
                     VStack(spacing: 0) {
-                        PageLayer(pages: pane.pages, interactive: pane.pageInput, switchPane: switchPane) { pane.screen.pageTheme(background: $0) }
+                        PageLayer(pages: pane.pages, interactive: pane.pageInput, switchPane: switchPane, paneBefore: (shownIndex ?? 0) > 0) { pane.screen.pageTheme(background: $0) }
                         pageBar.navigation
                     }
                 }
@@ -291,8 +291,7 @@ struct PaneView: View {
     private var switchPane: ((Int) -> Void)? {
         guard pane.panes.count > 1 else { return nil }
         return { [pane] step in
-            guard !pane.isLeaving, let index = pane.panes.firstIndex(where: { $0.identity == pane.pane.identity }),
-                  pane.panes.indices.contains(index + step) else { return }
+            guard !pane.isLeaving, let index = shownIndex, pane.panes.indices.contains(index + step) else { return }
             show(pane.panes[index + step].identity)
         }
     }
@@ -318,9 +317,11 @@ struct PaneView: View {
 
     /// shownSide names the shown pane in a split session.
     private var shownSide: String? {
-        guard pane.panes.count > 1, let index = pane.panes.firstIndex(where: { $0.identity == pane.pane.identity }) else { return nil }
+        guard pane.panes.count > 1, let index = shownIndex else { return nil }
         return side(index)
     }
+
+    private var shownIndex: Int? { pane.panes.firstIndex { $0.identity == pane.pane.identity } }
 
     private var card: PaneCard? {
         switch pane.phase {

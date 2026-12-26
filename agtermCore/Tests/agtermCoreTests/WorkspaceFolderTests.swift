@@ -161,6 +161,27 @@ struct WorkspaceFolderTests {
         #expect(Set(current.sessions.map(\.id)) == [inside.id, other.id])
     }
 
+    @Test func aFolderFoldsBackOnlyAfterARevealAndAFoldedOneIsSteppedOver() throws {
+        let app = try add("app"), shows = try add("slide shows")
+        let inside = try session(in: app), hidden = try session(in: shows), loose = try session()
+        store.setFolderExpanded(shows.id, expanded: false)
+        store.noteSidebarExpansion([work.id])
+        store.noteSidebarParentExpansion([app.id])
+        store.selectSession(loose.id)
+        #expect(store.leftRevealedGroupIDs.isEmpty, "the user left it open")
+
+        store.noteSidebarParentExpansion([app.id, shows.id])
+        store.selectSession(try store.addCompanion(to: hidden.id).get().id)
+        #expect(store.leftRevealedGroupIDs.isEmpty, "it holds the selection")
+        store.selectSession(loose.id)
+        #expect(store.leftRevealedGroupIDs == [shows.id])
+
+        store.noteSidebarParentExpansion([app.id])
+        store.selectSession(inside.id)
+        store.navigateSession(.nextVisible)
+        #expect(store.selectedSessionID == loose.id)
+    }
+
     @Test func aFolderTakesSessionsFromAnywhereWithTheirCompanions() throws {
         let app = try add("app")
         let first = try session(in: app), loose = try session()

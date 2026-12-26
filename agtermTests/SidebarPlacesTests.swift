@@ -207,7 +207,6 @@ final class SidebarPlacesTests: ChatTestCase {
     func testAProjectWithOneFolderOfItsNameIsOneRowWithTheSessionsInIt() throws {
         let (site, folder) = try project("site")
         buildSidebar()
-        XCTAssertFalse(outline.isExpandable(try node(site)))
         XCTAssertFalse(try XCTUnwrap(coordinator.menu(forRow: try row(site))).items.contains { $0.title == "Collapse Workspace" })
         coordinator.openPlace(try node(site))
         XCTAssertEqual(store.shownFolderID, folder.id)

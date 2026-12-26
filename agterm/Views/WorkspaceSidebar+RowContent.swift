@@ -52,6 +52,7 @@ extension WorkspaceSidebar.Coordinator {
         var symbol: String?
         /// The row's own hover buttons, so a change takes the shown ones away.
         var buttons: [RowButton]?
+        var hasRows = false // a workspace's triangle, which an in-place row edit leaves as it was
 
         func differsOnlyInLabel(from other: RowContent) -> Bool {
             var relabeled = self
@@ -93,7 +94,8 @@ extension WorkspaceSidebar.Coordinator {
                           focusMember: store.focusedWorkspaceIDs.contains(workspace.id), tint: workspace.tint, icon: customIcon(workspace),
                           workspaceWeight: GhosttyApp.shared.sidebarWorkspaceWeight,
                           path: mergedFolder(of: workspace)?.path, active: workspace.hasRunningSessions,
-                          buttons: workspace.buttons)
+                          buttons: workspace.buttons,
+                          hasRows: workspace.sessions.contains(where: shows) || !placeIDs(of: workspace).isEmpty)
     }
 
     /// The visible content of a session row.  Both callers pass the owning

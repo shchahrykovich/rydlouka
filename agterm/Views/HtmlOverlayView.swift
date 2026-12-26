@@ -16,7 +16,8 @@ struct HtmlOverlayView: View {
     let visible: Bool
     /// floatsOverPanes is whether live panes show behind the panel, which must not take a drop aimed at its strip.
     var floatsOverPanes = false
-    /// toolTipsShown is `visible` minus what covers the strip without hiding the page: a window modal or an ask.
+    /// toolTipsShown is `visible` minus what covers the page and its strip without hiding them: a window modal, an ask or
+    /// a floating panel.
     let toolTipsShown: Bool
     /// hideShown follows the title-bar overlays button; without it nothing on screen shows how to get a hidden page back.
     let hideShown: Bool
@@ -48,14 +49,21 @@ struct HtmlOverlayView: View {
                 .background { if visible, floatsOverPanes { HudClickCover() } }
             }
             HtmlWebViewHost(store: store, session: session, overlay: overlay, backgroundColor: backgroundColor,
-                            isActive: isActive, visible: visible)
-                .background(backgroundColor.flatMap { NSColor(agtermHex: $0) }.map { Color(nsColor: $0) } ?? background)
+                            isActive: isActive, visible: visible,
+                            toolTipsShown: toolTipsShown && overlay.loadState != .failed && !overlay.awaitsFirstContent)
+                .background(pageBackground, ignoresSafeAreaEdges: [])
                 .overlay {
                     if overlay.loadState == .failed { failure }
                     if overlay.awaitsFirstContent { loading }
                 }
         }
         .onChange(of: toolTipsShown, initial: true) { _, shown in nativePage?.bar.toolTipsShown = shown }
+    }
+
+    // with the title bar hidden the strip lies in the window's top safe area, and a fill below it that ignores the
+    // safe area, as a color background does by default, grows up over the strip
+    private var pageBackground: Color {
+        backgroundColor.flatMap { NSColor(agtermHex: $0) }.map { Color(nsColor: $0) } ?? background
     }
 
     // a native text page's controls sit in the strip; the page is built here if no view asked for it yet
@@ -137,7 +145,7 @@ struct HtmlOverlayView: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { rowWidth = $0 }
         .padding(.horizontal, 10)
         .frame(height: HtmlOverlay.stripHeight)
-        .background(background)
+        .background(background, ignoresSafeAreaEdges: [])
         .coordinateSpace(.named(NativeTextControls.space))
     }
 
@@ -159,27 +167,34 @@ struct HtmlOverlayView: View {
         fitControls()
     }
 
-    // the title is the page's own text, so it stays a separate dimmed view that gives up width before the
-    // source does and cannot pass for part of the app-drawn identity
+    // the page writes its own title, so a source outside the local network always shows beside it, and a long title
+    // gives up width first
     private var label: some View {
         HStack(spacing: 6) {
-            Text(overlay.identity)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-                .toolTip(overlay.current?.page ?? sourceText, isShown: toolTipsShown)
-                .accessibilityIdentifier("htmlOverlay.identity")
-            if let title = overlay.current?.title {
-                Text("·")
-                    .foregroundStyle(foreground.opacity(0.4))
+            if let title = overlay.current?.title, !title.isEmpty {
                 Text(title)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .foregroundStyle(foreground.opacity(0.55))
                     .toolTip(title, isShown: toolTipsShown)
                     .accessibilityIdentifier("htmlOverlay.title")
+                if !overlay.isLocalSite {
+                    Text("·")
+                        .foregroundStyle(foreground.opacity(0.4))
+                    source.foregroundStyle(foreground.opacity(0.55))
+                }
+            } else {
+                source
             }
         }
+    }
+
+    private var source: some View {
+        Text(overlay.identity)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .layoutPriority(1)
+            .toolTip(overlay.current?.page ?? sourceText, isShown: toolTipsShown)
+            .accessibilityIdentifier("htmlOverlay.identity")
     }
 
     // over the page so a failed load never reads as a blank one; its reload is the only retry a page without
@@ -207,7 +222,7 @@ struct HtmlOverlayView: View {
         .foregroundStyle(foreground)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(backgroundColor.flatMap { NSColor(agtermHex: $0) }.map { Color(nsColor: $0) } ?? background)
+        .background(pageBackground, ignoresSafeAreaEdges: [])
     }
 
     // a slow remote load must not look like an ignored click
@@ -224,7 +239,7 @@ struct HtmlOverlayView: View {
         .foregroundStyle(foreground.opacity(0.7))
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(backgroundColor.flatMap { NSColor(agtermHex: $0) }.map { Color(nsColor: $0) } ?? background)
+        .background(pageBackground, ignoresSafeAreaEdges: [])
     }
 
     private var sourceText: String {
@@ -329,6 +344,7 @@ struct HtmlWebViewHost: NSViewRepresentable {
     let backgroundColor: String?
     let isActive: Bool
     let visible: Bool
+    let toolTipsShown: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -341,6 +357,7 @@ struct HtmlWebViewHost: NSViewRepresentable {
         page.apply(overlay)
         page.setDropsEnabled(visible)
         page.setOnScreen(visible)
+        (view as? HtmlOverlayWebView)?.toolTipsShown = toolTipsShown
         guard isActive else {
             context.coordinator.didFocus = false
             if page.holdsFocus { view.window?.makeFirstResponder(nil) }
@@ -348,7 +365,7 @@ struct HtmlWebViewHost: NSViewRepresentable {
         }
         // focus once per activation, never over a text field editor or an open palette
         guard let window = view.window, !context.coordinator.didFocus, !page.holdsFocus,
-              !GhosttySurfaceView.editsText(window.firstResponder), !GhosttySurfaceView.paletteOwnsFocus(in: window),
+              !KeyboardMonitor.editsText(window.firstResponder), !GhosttySurfaceView.paletteOwnsFocus(in: window),
               !page.deferFocusToAsk(in: session) else { return }
         context.coordinator.didFocus = true
         window.makeFirstResponder(page.focusView)

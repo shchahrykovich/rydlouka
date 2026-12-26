@@ -139,7 +139,10 @@ extension WindowContentView {
                         deckPane(session, pane: .right, focused: true, gates: gates)
                     }
                 } else {
-                    deckPane(session, pane: .left, focused: true, gates: gates)
+                    ZStack {
+                        unrealizedSplitBehindPrimary(session)
+                        deckPane(session, pane: .left, focused: true, gates: gates)
+                    }
                 }
             }
             .opacity(hideForOverlay ? 0 : 1)
@@ -195,8 +198,11 @@ extension WindowContentView {
         // toggling (unless it keeps the session cover out of sight) changes nothing the user types into, and
         // `retryReparentFocus` would yank focus out of an open ⌘F search field or an in-progress sidebar
         // rename for ~0.36s.
-        .onChange(of: session.visibleCover) { _, _ in
+        .onChange(of: session.visibleCover) { _, cover in
             guard deckInteractive, isActive, !quickTerminal.holdsKey else { return }
+            // a covered pane that closes, or a split that arrives from another Mac, takes the cover away while the user
+            // may be typing in Find or a sidebar rename
+            if cover == nil, actions.textFieldHasKeyboard(session) { return }
             HtmlOverlayRegistry.shared.refocus(session)
         }
         // the scratch needs the same retry on SHOW too: its surface is kept alive across hides, so a re-show
@@ -230,6 +236,19 @@ extension WindowContentView {
                 deckPane(session, pane: .right, focused: session.splitFocused, gates: gates)
             }
             .id("\(session.id.uuidString)-hsplit")
+        }
+    }
+
+    @ViewBuilder private func unrealizedSplitBehindPrimary(_ session: Session) -> some View {
+        if let split = session.hiddenSplitToStart, split == session.splitPaneIdentity, session.splitSurface?.isRealized != true,
+           deckHostsSurface(session: session, surface: .split) {
+            DeckPaneInset {
+                TerminalView(session: session, surfaceKeyPath: \.splitSurface, makeSurface: makeSplitSurface,
+                             isActive: false, deckVisible: false, viewOnly: true, onScreen: false)
+                    .id("\(session.id.uuidString)-split")
+            }
+            .opacity(0)
+            .allowsHitTesting(false)
         }
     }
 
@@ -457,7 +476,7 @@ extension WindowContentView {
                     HtmlOverlayView(store: store, session: session, overlay: page,
                                     backgroundColor: session.paneOverlay(pane)?.backgroundColor, isActive: isActive,
                                     visible: deckVisible,
-                                    toolTipsShown: deckVisible && !chromeCovered && !session.askCovers(pane),
+                                    toolTipsShown: deckVisible && !gates.overlaid && !chromeCovered && !session.askCovers(pane),
                                     hideShown: shows(.overlayToggle), foreground: chromeText, background: terminalColor)
                         .overlay { paneDim(!focused, session: session, color: overlayWashColor(session, pane: pane)) }
                         .id("\(session.id.uuidString)-html-\(page.id.uuidString)")

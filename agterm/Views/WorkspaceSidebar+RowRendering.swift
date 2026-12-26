@@ -43,6 +43,17 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
+    /// updateRowHeight re-asks a row's height without AppKit's default animation: a reload that lands while the
+    /// height animates leaves the new cell misplaced for good.
+    func updateRowHeight(of node: SidebarNode, in outline: NSOutlineView) {
+        let row = outline.row(forItem: node)
+        guard row >= 0 else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            outline.noteHeightOfRows(withIndexesChanged: IndexSet(integer: row))
+        }
+    }
+
     /// sessionInfo is the info line a session row shows, shared by the height, the cell builder and the row diff.
     /// The display setting gates drawing only, so a hidden line keeps its value and its timer.
     func sessionInfo(forSession id: UUID) -> [SessionInfoSpan]? {
@@ -92,6 +103,7 @@ extension WorkspaceSidebar.Coordinator {
         applyBadge(toCell: cell, count: 0)
         cell.badge.color = node.kind == .channel ? MarkColor.messages : MarkColor.notifications
         cell.hideHoverButtons()
+        cell.mouseButtonsDown = foldBack.mouseButtonsDown
         cell.notice = nil
         cell.path = nil
         cell.setIconVisible(showsIcon(of: node))

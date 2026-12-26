@@ -25,6 +25,8 @@ public struct ControlSurfaceNode: Codable, Sendable, Equatable {
     public let reconnect: ControlReconnect?
     /// attachEnded is true while this remote pane's attach ended and it shows the ended notice, omitted otherwise.
     public let attachEnded: Bool?
+    /// attachWaiting is true while this remote pane waits for its origin to start it, omitted otherwise.
+    public let attachWaiting: Bool?
     /// paneID is the token `--pane-id` resolves, omitted for a slot whose surface carries none.
     public let paneID: String?
     /// pendingMessages counts the pane's unacked bus messages, omitted at zero.
@@ -40,7 +42,7 @@ public struct ControlSurfaceNode: Codable, Sendable, Equatable {
     }
 
     public init(id: String, kind: String, active: Bool, visible: Bool, backedByZmx: Bool?,
-                lead: ZmxLeadRole? = nil, device: String? = nil, reconnect: ControlReconnect? = nil, attachEnded: Bool? = nil,
+                lead: ZmxLeadRole? = nil, device: String? = nil, reconnect: ControlReconnect? = nil, attachEnded: Bool? = nil, attachWaiting: Bool? = nil,
                 paneID: String? = nil, pendingMessages: Int? = nil, remote: Bool? = nil, originPaneID: String? = nil) {
         self.id = id
         self.kind = kind
@@ -51,6 +53,7 @@ public struct ControlSurfaceNode: Codable, Sendable, Equatable {
         self.device = device
         self.reconnect = reconnect
         self.attachEnded = attachEnded
+        self.attachWaiting = attachWaiting
         self.paneID = paneID
         self.pendingMessages = pendingMessages
         self.remote = remote
@@ -313,7 +316,7 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public let splitForegroundShell: String?
     /// The main pane's PERSISTED restore-command override, the read side of `session.restore`. Tri-state:
     /// omitted = no override (auto-capture), `""` = pinned to nothing (a plain shell), a command = that shell
-    /// line runs on the next launch. Read from persisted state, so it still reports the pin after the
+    /// line runs on the next launch or reopen. Read from persisted state, so it still reports the pin after the
     /// override fired. Unrelated to `foreground`, the LIVE process.
     public let restoreCommand: String?
     /// The split (right) pane's persisted restore-command override, the split analogue of `restoreCommand`

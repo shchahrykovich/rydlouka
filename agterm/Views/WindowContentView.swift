@@ -77,6 +77,7 @@ struct WindowContentView: View {
     /// bar) so non-terminal text tracks the theme.
     @State var chromeText: Color = WindowContentView.resolvedChromeText()
     @State private var sidebarColumnHeight: CGFloat = 0
+    @State private var sidebarFooterHeight: CGFloat = 0
     @State var splitDividerColor: NSColor = GhosttyApp.shared.splitDividerColor
     /// When true the title bar shows the attention bell.
     @State var attentionButtonEnabled: Bool = WindowContentView.resolvedAttentionButtonEnabled()
@@ -362,10 +363,12 @@ struct WindowContentView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
                 if let panel = store.sidebarPanel, !store.sidebarPanelReleased {
-                    SidebarPanelView(store: store, panel: panel, maxHeight: sidebarColumnHeight * SidebarPanel.maxShare,
-                                     tint: chromeText)
+                    SidebarPanelView(store: store, panel: panel,
+                                     room: sidebarColumnHeight - sidebarFooterHeight - SidebarPanel.minListHeight, tint: chromeText,
+                                     toolTipsShown: sidebarToolTipsShown)
                 }
                 bottomBar
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sidebarFooterHeight = $0 }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sidebarColumnHeight = $0 }
@@ -397,6 +400,9 @@ struct WindowContentView: View {
             titlebarHairline
             detailPane
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // with the title bar hidden the top rows lie in the window server's drag region, where a drag moves
+                // the window instead of selecting text; see `WindowControlArea`
+                .background { Color.clear.contentShape(Rectangle()) }
                 // the overlay renders in-deck inside `sessionDetail` (`overlayPanel`), not at this level.
                 .overlay(alignment: .topTrailing) { searchBarLayer }
                 // above the search bar, which belongs to the session the view hides
@@ -604,7 +610,7 @@ struct WindowContentView: View {
     /// The base text with the action's current shortcut appended (`Toggle Sidebar (⌃⌘S)`), or bare when it
     /// has none — via the SAME `AppActions.shortcutGlyph` the palette uses, so a rebind shows the new chord.
     /// Non-private so the `+RecentSessions` attention button can build its tooltip.
-    func helpHint(_ base: String, _ action: BuiltinAction) -> String {
+    func helpHint(_ base: String, _ action: Action) -> String {
         guard let glyph = actions.shortcutGlyph(for: action) else { return base }
         return "\(base) (\(glyph))"
     }
@@ -765,11 +771,15 @@ struct WindowContentView: View {
         return pick.modalPending || paletteDrawn
     }
 
+    private var sidebarToolTipsShown: Bool {
+        terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered
+    }
+
     /// The sidebar footer, source-list style: two add controls on the left (a workspace; a menu adding a
     /// session at the default cwd or a picked directory) and two view toggles on the right (the workspace
     /// focus filter, the flagged working-set view). Each is hideable via Settings ▸ Interface (`shows(_:)`).
     private var bottomBar: some View {
-        let tipsShown = terminalZoom.target == nil && !dashboard.isOpen && !chromeCovered
+        let tipsShown = sidebarToolTipsShown
         return HStack(spacing: 2) {
             if shows(.newWorkspace) {
                 Button {

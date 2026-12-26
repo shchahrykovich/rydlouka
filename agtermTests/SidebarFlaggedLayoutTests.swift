@@ -98,6 +98,13 @@ final class SidebarFlaggedLayoutTests: XCTestCase {
         _ = store.closeSession(b2.id)
         sidebar.update()
         XCTAssertEqual(sidebar.rows, ["ws:Alpha", "s:a1", "s:a2", "ws:Beta", "s:b1", "ws:Gamma", "s:c1"])
+
+        _ = store.closeSession(try XCTUnwrap(beta.sessions.first).id)
+        sidebar.update()
+        XCTAssertEqual(sidebar.rows, ["ws:Alpha", "s:a1", "s:a2", "ws:Beta", "ws:Gamma", "s:c1"])
+        XCTAssertNotNil(store.addSession(toWorkspace: beta.id, cwd: "/tmp", name: "b3", select: false))
+        sidebar.update()
+        XCTAssertEqual(sidebar.rows, ["ws:Alpha", "s:a1", "s:a2", "ws:Beta", "s:b3", "ws:Gamma", "s:c1"])
         XCTAssertEqual(sidebar.outline.reloads, reloads)
     }
 

@@ -16,7 +16,7 @@ extension AppActions {
             return true
         }
         guard let session = store?.activeSession, session.visibleCover != nil else { return false }
-        if let page = session.topmostHtmlOverlay, [.text, .markdown].contains(page.source.kind) {
+        if let page = session.searchablePage {
             let shown = HtmlOverlayRegistry.shared.existing(page.id)
             if let native = shown as? NativeTextPage { native.toggleSearch() } else { shown?.focusSearch() }
         }

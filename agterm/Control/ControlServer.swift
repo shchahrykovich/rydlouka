@@ -149,6 +149,8 @@ final class ControlServer {
     var companionFollow = CompanionFollowState()
     /// restoredOriginChecks is each host whose restored rows are being checked, with its failures in a row.
     var restoredOriginChecks: [String: Int] = [:]
+    /// waitingOriginChecks is each row whose origin is being asked whether it still has the session.
+    var waitingOriginChecks: Set<UUID> = []
     var remoteTransport: RemotePresentationTransport = RemotePresentationProcess()
     var remoteTick: Task<Void, Never>?
     /// remoteCatalogs holds one catalog stream per open remote window; `ControlServer+RemoteCatalog` owns them.
@@ -820,8 +822,9 @@ final class ControlServer {
                 .workspaceFocus, .workspaceFilter, .workspaceCollapse, .workspaceExpand, .workspaceFlag,
                 .sessionCollapse, .sessionExpand, .sessionCompanionNew, .sessionCompanionPage, .sessionPage, .sessionCompanionDuplicate,
                 .sessionCompanionConvert, .sessionCompanionMove, .sessionCompanionPromote, .sessionCompanionPageAttach,
-                .sessionSplit, .sessionSplitClose, .sessionSwap, .sessionLead, .sessionRestart, .sessionScratch, .sessionFocus,
-                .sessionResize, .surfaceZoom, .surfaceCursor,
+                .sessionSplit, .sessionSplitClose, .sessionSplitClosePane, .sessionSwap, .sessionLead, .sessionRestart, .sessionScratch, .sessionFocus,
+                .sessionResize, .surfaceZoom,
+                .surfaceCursor,
                 .sessionStatus, .sessionFlag, .sessionSnooze, .sessionUnsnooze, .sessionContext, .sessionInfo, .sessionProgress, .sessionTint,
                 .workspaceTint, .sessionSeen, .sessionIcon, .workspaceIcon, .iconGet, .sessionRestore, .notify,
                 .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .keymapRunPane,
@@ -829,7 +832,8 @@ final class ControlServer {
                 .configReload, .themeSet, .themeList,
                 .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarWorkspaceWeight, .sidebarExpand,
                 .sidebarCollapse, .sidebarWidth, .windowView, .sidebarPanelOpen, .sidebarPanelClose, .sidebarPanelReload,
-                .sidebarPanelCollapse, .sidebarPanelExpand, .sidebarProjectionSet, .sidebarProjectionShow, .sidebarProjectionDelete, .sessionType, .sessionCopy,
+                .sidebarPanelCollapse, .sidebarPanelExpand, .sidebarPanelHeight, .sidebarPanelAttach,
+                .sidebarProjectionSet, .sidebarProjectionShow, .sidebarProjectionDelete, .sessionType, .sessionCopy,
                 .sessionPaste, .sessionPasteText, .sessionSelectAll,
                 .sessionSearch, .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize,
                 .sessionOverlayReload, .sessionOverlayNavigate,
@@ -843,7 +847,7 @@ final class ControlServer {
                 .sessionDetach, .sessionReattach, .sessionReconnect, .workspaceDetach, .workspaceReattach,
                 .restoreClear, .restoreCapture, .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree,
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck, .remoteList,
-                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence, .insert,
+                .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence, .insert, .insertSubmit,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
                 .folderMove, .folderSession, .folderTake, .folderOpen, .folderButtons, .workspaceButtons,
                 .resourceList, .resourceAdd, .resourceSet, .resourceShow, .resourceStart, .resourceStop, .resourceRemove,

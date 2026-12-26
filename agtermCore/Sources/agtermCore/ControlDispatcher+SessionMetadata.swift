@@ -87,6 +87,20 @@ extension ControlDispatcher {
         }
     }
 
+    func createWorkspace(_ args: ControlArgs?) -> ControlResponse {
+        if args?.after != nil, args?.before != nil {
+            return ControlResponse(ok: false, error: "use either --after or --before, not both")
+        }
+        switch Self.creationTint(args) {
+        case .failure(let rejection):
+            return ControlResponse(ok: false, error: rejection.message)
+        case .success(let tint):
+            return actions.createWorkspace(ControlWorkspaceCreateOptions(
+                window: args?.window, name: args?.name, collapsed: args?.collapsed ?? false,
+                after: args?.after, before: args?.before, tint: tint))
+        }
+    }
+
     /// creationTint parses `session.new`/`workspace.new`'s optional tint before anything is created, so an
     /// invalid one leaves no session or workspace behind. A placement without a color is refused.
     static func creationTint(_ args: ControlArgs?) -> Result<SidebarTint?, TintRejection> {

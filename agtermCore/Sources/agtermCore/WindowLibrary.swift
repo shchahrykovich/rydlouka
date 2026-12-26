@@ -438,9 +438,9 @@ public final class WindowLibrary {
     /// persists. Nil for an id with no index entry.
     ///
     /// `launchRestore` marks an APP-BOOTSTRAP load — passed only by `reopen`/`recoverOrphanedWindows`, and
-    /// the only thing that arms anything executable: a session's persisted `session.restore` override and
-    /// the captured `foregroundCommand`/`splitForegroundCommand`. False by default because
-    /// `ContentView.resolveStore()` calls this at RUNTIME for a mid-process reopen, which must not execute.
+    /// what makes a load arm the captured `foregroundCommand`/`splitForegroundCommand`; the `session.restore`
+    /// pins arm whenever local sessions are rebuilt. False by default because `ContentView.resolveStore()` calls
+    /// this at RUNTIME for a mid-process reopen, which must not replay a capture.
     @discardableResult
     public func loadStore(for id: UUID, launchRestore: Bool = false) -> AppStore? {
         guard windows.contains(where: { $0.id == id }) else { return nil }
@@ -786,6 +786,7 @@ public final class WindowLibrary {
         store.flaggedLayout = flaggedLayout
         store.recentClosedWindow = windowID
         store.onPageClosed = { [weak self] in self?.recordClosedPage($0) }
+        store.onSplitPromoted = { DashboardControllerRegistry.shared.controller(for: windowID)?.promoteSplitMember(session: $0) }
         // a remote window's panes are daemons on its server, never killed here
         if !remote { store.heldElsewhere = { [weak self] in self?.held(outside: windowID) ?? AppStore.HeldElsewhere() } }
         return store

@@ -137,7 +137,8 @@ the read side of `browser links`), `pageStyle` (`tone`, `width`, `font` and `siz
 the read side of `sidebar flagged-layout`), `sidebarDensity` (`default` or `compact`, app-wide — the read side of
 `sidebar density`), `sidebarWorkspaceWeight` (`light`, `regular`, `medium`, `semibold` or `bold`, app-wide — the
 read side of `sidebar workspace-weight`), `flaggedOrder` (the window's flagged session ids in the flat list's
-saved order — the read side of `session flag move`, omitted when nothing is flagged), `sidebarWidth` (the sidebar divider position in
+saved order — the read side of `session flag move`, omitted when nothing is flagged), `sidebarSelection` (the ids of the sessions selected in the
+sidebar, in sidebar order; normally one, several for a multi-selection), `sidebarWidth` (the sidebar divider position in
 points — the read side of `sidebar width`, on `tree` only), `windowView` (`terminal` or the sidebar menu view the
 window shows — the read side of `window view`), `sidebarPanel` (the window's sidebar panel, omitted
 with none), `workspaceFilter`, `quickVisible` (whether the
@@ -202,8 +203,8 @@ In Re-run commands and Live sessions agterm captures each open pane's foreground
 again at a clean quit. A pane whose program is gone at the next launch, after a crash or a power loss too, starts the
 last captured command. The 5-minute capture takes only a program running in its pane's own directory. A surviving
 daemon ignores that payload. If a machine restart removed
-the daemon, zmx creates it with the captured command and the pane remains live. A pane starts a fresh shell
-instead when its window was closed before quit, nothing was captured yet, its directory no longer exists, or the
+the daemon, zmx creates it with the captured command and the pane remains live. A pane with no pin starts a
+fresh shell instead when its window was closed before quit, nothing was captured yet, its directory no longer exists, or the
 command is denylisted or carries a control character. SIGTERM leaves live daemons running and the last capture in place.
 `tree --json` is the only backing indicator: primary and split entries report `surfaces[].backedByZmx`, and
 the session-level `backedByZmx` is true only when every existing primary or split is backed. The sidebar has
@@ -247,7 +248,7 @@ examples in **examples.md**; installable community workflows in **cookbook.md**.
 
 **tree** — print the workspace/session tree (`--json` for structured). Each session node carries
 `parent` (a companion's parent id, omitted for a top-level session), `collapsed` (true only for a parent
-whose companions are folded), `foreground`/`splitForeground` (the live argv of each pane's foreground process, omitted when the pane
+whose companions are saved folded), `foreground`/`splitForeground` (the live argv of each pane's foreground process, omitted when the pane
 is at its shell prompt, or running a setuid/setgid program like `top` or `sudo` whose argv macOS won't
 expose) — i.e. what each pane is currently running — `foregroundShell`/`splitForegroundShell` (the shell
 holding each pane's foreground as a basename, present exactly when that pane's `foreground` is omitted
@@ -256,7 +257,7 @@ program is still held until its terminal attaches; check
 `hasSplit` before reading the split pair. Not a claim the pane is at a prompt and never permission to type —
 a builtin like `read` runs inside the shell), `restoreCommand`/`splitRestoreCommand` (each pane's
 persisted restore-command override set via `session restore` — the read side: omitted = auto-capture, `""`
-= pinned to nothing (a plain shell), a command = the shell line that runs on the next launch), `status` (the agent-status set
+= pinned to nothing (a plain shell), a command = the shell line that runs on the next launch or when the closed session or its window is reopened), `status` (the agent-status set
 via `session status`: `active`|`completed`|`blocked`, omitted when idle), `statusPane` (which pane set
 that status: `left` (main) | `right` (split) | `scratch`, from `session status --pane`, omitted when
 unset or idle), `statusBlink`/`statusColor`/`statusShape` (the status glyph's `--blink` flag, its `--color`
@@ -354,9 +355,10 @@ cursor, a refused connection is retried with that cursor for about 30 s before t
 Without a cursor, a refused connection exits at once. There is no
 terminal-output event stream.
 
-**workspace** — `workspace new [name] [--collapsed]` (`--collapsed` creates it closed in the sidebar so you can fill
+**workspace** — `workspace new [name] [--collapsed] [--after WID | --before WID]` (`--collapsed` creates it closed in the sidebar so you can fill
 it with `session new --no-select` without it opening, and keeps it out of the focus set; a plain create
-joins the marked set while the filter is applied, so it is visible) · `workspace rename <name>` ·
+joins the marked set while the filter is applied, so it is visible; `--after`/`--before` place it beside another
+workspace instead of last) · `workspace rename <name>` ·
 `workspace delete` (the last workspace too; the top-level sessions stay) · `workspace select` ·
 `workspace go --to next|prev` (step the CURRENT workspace one place through the sidebar's visible order, wrapping,
 and select the first session of the one it lands on — relative, so no `--target`, and unaffected by
@@ -375,8 +377,8 @@ in reference.md's `tree` section; `workspace filter on` with nothing marked is r
 unflags only when all are flagged, otherwise flags all; read back from each session's `flagged`) ·
 `workspace collapse [--target W] [--window W]` · `workspace expand [--target W] [--window W]` (collapse/expand ONE workspace
 in the sidebar tree — the per-workspace pair, distinct from the all-workspace `sidebar expand`/`collapse`;
-read the open/closed state back from the tree workspace node's `collapsed` flag, `true` when collapsed and
-omitted when expanded).
+read the saved fold back from the tree workspace node's `collapsed` flag, `true` when collapsed and
+omitted when expanded; a workspace opened to reveal a session still reports its saved fold).
 
 **session**
 - `session new [--cwd DIR] [--workspace W] [--workspace-name NAME] [--create-workspace] [--command CMD] [--wait] [--name NAME] [--after SID | --before SID] [--no-select]` —
@@ -439,7 +441,7 @@ omitted when expanded).
   Use the same full window UUID in `--window` for the tree reads and the close; on agterm-server that is
   the id `window list` reports.
 - `session select [--no-reveal]` · `session rename <name>` ([attached terminal sessions](reference.md#restore)) · `session reveal` (select the focused pane's cwd in Finder).
-- `session go --to next|prev|first|last|next-attention|prev-attention|back|forward|N` — move the selection between sessions; `N` is the 1-based place in sidebar order.
+- `session go --to next|prev|next-visible|prev-visible|first|last|next-attention|prev-attention|back|forward|N` — move the selection between sessions; `N` is the 1-based place in sidebar order.
 - `session move <workspace>` (relocate) or `session move --to up|down|top|bottom` (reorder within the
   workspace) or `session move --after SID | --before SID` (place after/before an anchor session; the anchor carries its own
   workspace, so this relocates + positions in one shot, even cross-workspace). For workspace and
@@ -476,7 +478,7 @@ omitted when expanded).
   `unknown pane id: <id>`; `--json` reports the pane read as `result.pane`; `--all` adds available scrollback (alternate-screen buffers
   have none); `--lines N` keeps the last N lines.
 - `session search [needle] [--next|--prev|--close]` — search the terminal scrollback; prints the "N of M" counter.
-- `session split [on|off|toggle] [--axis vertical|horizontal]` · `session split close` - second shell, left/right by
+- `session split [on|off|toggle] [--axis vertical|horizontal]` · `session split close [--pane-id ID]` - second shell, left/right by
   default or top/bottom with `--axis horizontal`. Omitting `--axis` preserves the current axis and the
   legacy left/right behavior. The GUI actions are ⌘D for vertical and ⌘⇧D for horizontal; either
   transposes a shown split of the other orientation. Hide keeps it alive; `close` destroys the pane and
@@ -507,7 +509,7 @@ omitted when expanded).
   the absolute primary-pane fraction of the area below the titlebar (left or top; 0..1, clamped to
   0.05..0.95). The grow options are
   aliases for growing the primary or split pane. Prints the applied fraction.
-- `session status <idle|active|completed|blocked> [--blink] [--auto-reset] [--if-idle] [--sound NAME] [--color #rrggbb] [--shape SHAPE] [--pane left|right|scratch] [--pane-id TOKEN]` — set the sidebar agent glyph (`--if-idle` applies it only to an idle row and is otherwise an ok no-op; `--sound default` or a system sound name plays a one-shot sound; `--color` tints the glyph for this call only, reverting on the next status set without it; `--shape` (one of the names `reference.md` lists) picks its silhouette for this call only and reverts the same way, read back as the tree `statusShape` field; `--pane` records which pane set it — `left`=main, `right`=split, `scratch` — so foreground typing in another pane won't clear it, and while the session is `blocked` a status from another pane that is not itself `blocked` leaves the block shown (still ok) so one pane's agent cannot erase the other's request for input, `idle` included since the bundled hooks emit it unprompted, and one pane finishing leaves the row on the other's work, the working panes reading back as the tree `activePanes` list; any user-initiated GUI selection (auto-follow, attention-nav ⌃⌥↑/↓, plain session nav, the command palettes, a Dock-menu session, a sidebar row click) reveals that pane when the status needs attention (`blocked`/`completed`); `active` preserves the existing pane selection; the pane reads back as the tree `statusPane` field; the socket `session go next-attention` only steps the selection, it does not itself reveal the pane; `--pane-id` is the hook-forwarded stable surface token (`$AGTERM_PANE_ID`) that resolves the pane's live slot and overrides a stale `--pane` after a promote + re-split — scripts set `--pane` directly and leave `--pane-id` to the hook).
+- `session status <idle|active|completed|blocked> [--blink] [--auto-reset] [--if-idle] [--sound NAME] [--color #rrggbb] [--shape SHAPE] [--pane left|right|scratch] [--pane-id TOKEN]` — set the sidebar agent glyph (`--if-idle` applies it only to an idle row and is otherwise an ok no-op; `--sound default` or a system sound name plays a one-shot sound; `--color` tints the glyph for this call only, reverting on the next status set without it; `--shape` (one of the names `reference.md` lists) picks its silhouette for this call only and reverts the same way, read back as the tree `statusShape` field; `--pane` records which pane set it — `left`=main, `right`=split, `scratch` — so foreground typing in another pane won't clear it, and while the session is `blocked` a status from another pane that is not itself `blocked` leaves the block shown (still ok) so one pane's agent cannot erase the other's request for input, `idle` included since the bundled hooks emit it unprompted, and one pane finishing leaves the row on the other's work, the working panes reading back as the tree `activePanes` list; any user-initiated GUI selection (auto-follow, attention-nav ⌃⌥↑/↓, plain session nav, the command palettes, a Dock-menu session, a sidebar row click) reveals that pane when the status needs attention (`blocked`/`completed`), except that a plain visit to a hidden split keeps the pane the user chose after that status; `active` preserves the existing pane selection; the pane reads back as the tree `statusPane` field; the socket `session go next-attention` only steps the selection, it does not itself reveal the pane; `--pane-id` is the hook-forwarded stable surface token (`$AGTERM_PANE_ID`) that resolves the pane's live slot and overrides a stale `--pane` after a promote + re-split — scripts set `--pane` directly and leave `--pane-id` to the hook).
   An uncleared completion on a primary or split pane returns silently when its window reopens, agterm relaunches or its agterm-server restarts, but only on a pane whose program kept running, as in Live sessions mode or on an agterm-server.
 - `session wait --until STATUS [--until STATUS ...] [--timeout SECONDS]` — block until the session's agent
   status is one of the values, returning at once when it already is. Exit 0 and print the status on a match,
@@ -561,7 +563,7 @@ omitted when expanded).
 - `session restore ("cmd" | --none | --clear) [--pane left|right] [--pane-id TOKEN]` — pin what a pane re-runs on
   the NEXT launch, overriding the captured foreground command. A `"cmd"` shell line pins it, `--none` pins
   nothing (a plain shell), `--clear` drops the override back to auto-capture. Written now, consumed on the
-  next launch (it never touches the running session), and STICKY — stays set until
+  next launch or when the closed session or its closed window is reopened (it never touches the running session), and STICKY — stays set until
   cleared. It runs in `rerun` mode, and in `live` mode when the pane's live shell is gone. In fresh-shell mode,
   a command or `--none` still saves policy for a future rerun or live launch and returns a note naming the
   active mode; `--clear` works in every mode. A pin never opts one session out of live mode. Deliberate pins bypass `restore-denylist.conf`. Read back as the tree node's
@@ -769,7 +771,7 @@ shorter rows and a smaller indent; app-wide, no `--window`, echoes the result; r
 `sidebar workspace-weight <light|regular|medium|semibold|bold>` (font weight of workspace names, `regular` by
 default; app-wide, echoes the result; read back from `sidebarWorkspaceWeight`) ·
 `sidebar expand [--window W]` (expand every workspace) ·
-`sidebar collapse [--window W]` (collapse all workspaces except the active one, which stays expanded) ·
+`sidebar collapse [--window W]` (collapse all workspaces except the current one, shown open when listed, with its saved fold kept) ·
 `sidebar width <points> [--window W]` (move the divider, clamped to 160...560pt; prints the stored width
 and reads back from the tree's top-level `sidebarWidth`) ·
 `window view <terminal|chat|automations|usage|router> [--window W]` (show a sidebar menu view over the terminal area, or
@@ -777,7 +779,8 @@ return to the sessions; read back from `windowView`). ·
 `sidebar panel open --html FILE [--js] [--cwd DIR] [--height N] [--window W | --all-windows]` (a page of your own
 docked above the sidebar footer, one per window, replacing the one there; it takes clicks but never the keyboard,
 restores with its window, and reads back from the tree's top-level `sidebarPanel`) ·
-`sidebar panel reload|close|collapse|expand [--window W]`. Use it for something the user wants always in view, such
+`sidebar panel reload|close|collapse|expand [--window W]` · `sidebar panel height N [--window W]` (resize it
+without a reload). Use it for something the user wants always in view, such
 as agent usage limits; reference.md has the details.
 Visibility acts on the frontmost window; `sidebar mode`, `sidebar projection` and `sidebar expand`/`collapse`/`width`
 default to the frontmost but take a `--window` selector to target any open window.
@@ -810,11 +813,12 @@ overrides). `read` prints `ID from SENDER` then the body, oldest first, and remo
 the batch in one step. Mail is in memory only and is dropped when the pane closes or restarts. Read back
 `pendingMessages` on the tree surface and the `message` event. See [reference.md](reference.md#msg).
 
-**insert** — `insert --window W (--page ID | --ask ID) (TEXT | --stdin)` types text into the focused field of an
+**insert** — `insert --window W (--page ID [--submit] | --ask ID) (TEXT | --stdin)` types text into the focused field of an
 HTML page (`htmlOverlays[].id`) or a question (`ask` id), as typing does, only while that window is key, the page or
 question is on top and its field has the keyboard. On the Mac showing the field, `W` comes from `window list` and the page or ask id
 from `tree --window W --json`. Exit 1: refused, nothing typed; exit 2: unconfirmed, the field
-may hold the text, so check before retrying. Never fall back to `session type`/`session paste`: the target may be
+may hold the text, so check before retrying. `--submit` (pages only) then presses Return in the field; exit 3: the text
+is in, Return was not pressed, so never send the text again. Never fall back to `session type`/`session paste`: the target may be
 stale. See [reference.md](reference.md#insert).
 
 **font** — `font inc|dec|reset [--pane left|right|scratch]` — change a session pane's font size (omitted/`left` = main pane, `right` = the split pane, `scratch` = the scratch terminal). Read the resulting size back from `tree` (`fontSize`/`splitFontSize`/`scratchFontSize` per pane). A pane under an HTML overlay zooms the page instead, read back as `htmlOverlays[].zoom`.
@@ -852,7 +856,8 @@ at the moment it is created.
 
 **recent** - `recent list` - the File ▸ Open Recent entries, newest first, each with its full id, kind,
 title and the session ids it restores; the last 20 only · `recent open [ID] [--window W]` - reopen an
-entry by id or prefix, the newest with no id; the session keeps its id, goes to the window that already
+entry by id or prefix, the newest with no id; the session keeps its id, and a new shell runs its
+pane's `session restore` pin in `rerun` and `live` modes; the session goes to the window that already
 holds its session or workspace when one does, and the window is not raised; `complete` false means the
 entry stayed in the list · `recent clear` - empty the list. `list` and `clear` refuse a target. A row attached
 from another host and closed here is a `remote` entry naming its `host`; opening it attaches the session again or
@@ -1156,7 +1161,8 @@ agtermctl session overlay reload --target "$AGTERM_SESSION_ID"   # after rewriti
 - Without `--cwd` the page has NO file access, so keep it self-contained: inline CSS, inline SVG, data
   URIs. `--cwd DIR` grants read access to an asset directory that must contain FILE; relative URLs
   still resolve beside FILE. `/` and the home directory are refused as grants.
-- The panel shows a strip naming the file or origin, then the page title dimmed, with a close button.
+- The panel shows a strip with the page title, then the file or origin dimmed (left out for a titled page on
+  localhost or the local network), and a close button.
   `--navigation` adds back, forward, reload, open in browser, and Show in Finder for a file or Copy Link
   for a URL; use it when the page links to other pages.
   A page of a file agterm draws itself (text, markdown, image, PDF, a clicked HTML file) always has Open in its
@@ -1206,8 +1212,8 @@ agtermctl session overlay open --url http://localhost:5173/ --js --target "$AGTE
   A login that sends the page to another site (OAuth, SSO, a popup) still fails: the page stays on its
   origin. Apps on `localhost` with different ports share cookies in the store.
 - Pass `--browse` to let the page leave its first site: links, redirects and scripts can then take it to
-  any `http` or `https` address, a redirect login included, and the strip names the site shown. A popup
-  login still fails. `tree` reports `browse` for each page.
+  any `http` or `https` address, a redirect login included, and the strip names the site shown, except for
+  a titled page on localhost or the local network. A popup login still fails. `tree` reports `browse` for each page.
 - Pass `--esc close` or `--esc hide` to let the user leave the page with Esc. The site gets the key first and keeps
   it by cancelling the event, as with `preventDefault()`. Without the flag Esc stays with the page. `tree` reports `esc` when set.
 

@@ -33,7 +33,7 @@ extension ControlServer {
                                               firstFrameAfter: transport == nil ? Self.sshLoginWait : nil)
         remoteClients[id] = client
         renewOpenerConnection(id)
-        // a row back from Undo keeps the flag its old stream set; a new stream follows nothing before its snapshot
+        // a new stream follows nothing before its snapshot
         library.store(forSession: id)?.setFollowsCompanions(false, forSession: id)
         library.store(forSession: id)?.onOriginFrame = { [weak self] session, body in
             MainActor.assumeIsolated { self?.sendToOrigin(body, forSession: session) ?? false }
@@ -98,6 +98,14 @@ extension ControlServer {
         RemoteEndBook.shared.resolved(session: id)
     }
 
+    /// originSessionEnded closes the replicas of row `id`, whose origin removed the session for good.
+    func originSessionEnded(_ id: UUID) {
+        stopRemotePresentation(id)
+        RemoteEndBook.shared.clear(session: id)
+        guard let store = library.store(forSession: id) else { return }
+        agtermApp.closeEndedRemoteRow(store: store, sessionID: id)
+    }
+
     func stopRemotePresentation(_ id: UUID) {
         // nothing will answer a pending ping now, so its notice shows
         resolveRemoteEnd(id)
@@ -122,7 +130,10 @@ extension ControlServer {
     /// it back without passing through the attach, so the client follows the row and not the attach.
     func remoteRowVisibilityChanged(_ session: Session, shown: Bool) {
         if shown {
-            startRemotePresentation(for: session)
+            // an unchecked page's stream starts with the page, whose binding replaces the state a stream reported
+            if session.content != .page || !session.awaitsOriginCheck { startRemotePresentation(for: session) }
+            // a check that ended while the row was closed never settled it
+            if session.awaitsOriginCheck, let host = session.remoteHost { startRestoredOriginCheck(host) }
         } else {
             stopRemotePresentation(session.id)
         }
@@ -171,6 +182,7 @@ extension ControlServer {
                 self?.companionStreamChanged(connection, forSession: id)
                 self?.library.store(forSession: id)?.setRemoteConnection(connection, forSession: id)
                 self?.library.store(forSession: id)?.setRemoteStreamPaused(connection.pausesStream, forSession: id)
+                if connection != .connecting { self?.settleWaitingPanes(of: id) }
             },
             context: { [weak self] context in
                 self?.library.store(forSession: id)?.applyRemoteContext(context, forSession: id)
@@ -192,7 +204,7 @@ extension ControlServer {
             sound: { [weak self] sound in self?.playRemoteSound(sound, forSession: id) },
             layout: { [weak self] layout in
                 guard let self, let store = library.store(forSession: id) else { return }
-                agtermApp.applyRemoteLayout(layout, store: store, sessionID: id, library: library, attach: self)
+                applyOriginLayout(layout, to: id, in: store)
             },
             pageRequest: { [weak self] page in
                 guard let self else { return "no such session" }
@@ -222,13 +234,7 @@ extension ControlServer {
                 return store.originPanes(panes.filter { paneViewed(session, pane: $0) }, of: session)
             },
             inUse: { [weak self] in self?.macInUse() },
-            ended: { [weak self] in
-                guard let self else { return }
-                stopRemotePresentation(id)
-                RemoteEndBook.shared.clear(session: id)
-                guard let store = library.store(forSession: id) else { return }
-                agtermApp.closeEndedRemoteRow(store: store, sessionID: id, library: library)
-            },
+            ended: { [weak self] in self?.originSessionEnded(id) },
             acked: { [weak self] in self?.resolveRemoteEnd(id) },
             renamed: { [weak self] name in self?.library.store(forSession: id)?.applyAcceptedRename(name, forSession: id) },
             statusSince: { [weak self] stamp in self?.library.store(forSession: id)?.applyRemoteStatusSince(stamp, forSession: id) },

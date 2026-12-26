@@ -8,10 +8,12 @@ extension WorkspaceSidebar.Coordinator {
     // MARK: - Context menu
 
     /// handleSingleClick folds a workspace row: the icon at once, the rest of the row after the double-click
-    /// interval so a rename double-click never folds it. `action` never fires during a drag.
+    /// interval so a rename double-click never folds it. A workspace without rows ignores both: it has no triangle to
+    /// show the fold. `action` never fires during a drag.
     @objc func handleSingleClick(_ sender: NSOutlineView) {
         let row = sender.clickedRow
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
+        foldBack.clickedAt = ProcessInfo.processInfo.systemUptime
         // a click on the already-selected session changes no selection, so it returns from a menu view here
         if node.kind == .session {
             store.setWindowView(.terminal)
@@ -22,43 +24,67 @@ extension WorkspaceSidebar.Coordinator {
             return openPlace(node)
         }
         guard node.kind == .workspace else { return }
-        let opens = mergedFolder(ofRow: node) != nil
-        if clickHitsWorkspaceIcon(sender, row: row), !opens || sender.isExpandable(node) {
-            pendingRowToggle?.cancel()
-            pendingRowToggle = nil
+        if clickHitsWorkspaceIcon(sender, row: row), !node.children.isEmpty {
+            cancelRequestedFold(of: node.id)
             toggleExpansion(of: node, in: sender)
             return
         }
-        if opens {
+        if mergedFolder(ofRow: node) != nil {
             guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
             return openPlace(node)
         }
-        guard GhosttyApp.shared.workspaceRowClickExpands else { return }
+        guard !node.children.isEmpty, GhosttyApp.shared.workspaceRowClickExpands else { return }
         if let event = NSApp.currentEvent, clickHitsControl(event, in: sender, row: row) { return }
+        requestedFolds[node.id] = !(requestedFolds[node.id] ?? sender.isItemExpanded(node))
+        scheduleRequestedFolds(after: NSEvent.doubleClickInterval)
+    }
+
+    /// scheduleRequestedFolds applies every requested fold at once, so none moves the row a second click aims at.
+    private func scheduleRequestedFolds(after delay: TimeInterval) {
         pendingRowToggle?.cancel()
-        // re-read the mirror when the deferred item fires: the setting can be turned off inside the
-        // deferral window, and nothing else cancels an already-scheduled toggle.
-        let toggle = DispatchWorkItem { [weak self, weak node] in
-            guard let self, let node, let outline = self.outlineView,
-                  GhosttyApp.shared.workspaceRowClickExpands else { return }
-            self.pendingRowToggle = nil
-            self.toggleExpansion(of: node, in: outline)
+        let toggle = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let hold = rowsHold
+            guard hold == 0 else { return scheduleRequestedFolds(after: hold) }
+            pendingRowToggle = nil
+            let folds = requestedFolds
+            requestedFolds = [:]
+            // the setting can be turned off while the click is pending.
+            guard let outline = outlineView, GhosttyApp.shared.workspaceRowClickExpands else { return }
+            for (id, expand) in folds {
+                if let node = nodeCache[id], !node.children.isEmpty { setExpansion(of: node, to: expand, in: outline) }
+            }
         }
         pendingRowToggle = toggle
-        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: toggle)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: toggle)
+    }
+
+    /// cancelRequestedFold drops one workspace's pending name click and keeps the others.
+    func cancelRequestedFold(of id: UUID) {
+        requestedFolds[id] = nil
+        guard requestedFolds.isEmpty else { return }
+        pendingRowToggle?.cancel()
+        pendingRowToggle = nil
     }
 
     @objc func handleDoubleClick(_ sender: NSOutlineView) {
-        // a double-click outside the icon is a rename: cancel the pending single-click toggle.
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
         let row = sender.clickedRow
         guard row >= 0, let node = sender.item(atRow: row) as? SidebarNode else { return }
+        // a double-click outside the icon is a rename: cancel this row's pending single-click toggle.
+        cancelRequestedFold(of: node.id)
         // the second click of an icon double-click arrives only here, so it toggles back as the triangle does.
         if node.kind == .workspace, clickHitsWorkspaceIcon(sender, row: row) {
-            toggleExpansion(of: node, in: sender)
+            if !node.children.isEmpty { toggleExpansion(of: node, in: sender) }
             return
         }
+        beginMouseRename(of: node)
+    }
+
+    /// beginMouseRename edits `node`'s name, ending the focus retries that would take the keyboard from the field;
+    /// the first click of a double-click starts one when it selects the row.
+    func beginMouseRename(of node: SidebarNode) {
+        actions.activeFocusGeneration += 1
+        if let session = store.activeSession { actions.supersedePaneFocus(for: session) }
         renameController.beginEditing(node: node)
     }
 
@@ -75,6 +101,16 @@ extension WorkspaceSidebar.Coordinator {
               let icon = cell.imageView, !icon.isHidden else { return false }
         let point = outline.convert(event.locationInWindow, from: nil)
         return icon.convert(icon.bounds, to: outline).contains(point)
+    }
+
+    /// setExpansion applies the fold the user asked for when he clicked. A selection move may have opened or
+    /// folded the row since, which saves nothing, so an unchanged row still saves.
+    private func setExpansion(of node: SidebarNode, to expand: Bool, in outline: NSOutlineView) {
+        if outline.isItemExpanded(node) == expand {
+            store.setWorkspaceExpanded(node.id, expanded: expand)
+        } else {
+            toggleExpansion(of: node, in: outline)
+        }
     }
 
     /// Animated to match the disclosure triangle; `.claude/rules/sidebar.md` owns why, why it is not gated on
@@ -253,9 +289,11 @@ extension WorkspaceSidebar.Coordinator {
             addResourceItems(toWorkspace: node.id).forEach(menu.addItem)
             menu.addItem(addAutomationItem(toWorkspace: node.id))
             // the one per-row fold that survives a hidden chevron with row click turned off.
-            if outline.isExpandable(node) {
-                let fold = NSMenuItem(title: outline.isItemExpanded(node) ? "Collapse Workspace" : "Expand Workspace",
-                                      action: #selector(menuToggleWorkspaceExpansion(_:)), keyEquivalent: "")
+            if !node.children.isEmpty {
+                let expanded = outline.isItemExpanded(node)
+                let fold = NSMenuItem(title: expanded ? "Collapse Workspace" : "Expand Workspace",
+                                      action: expanded ? #selector(menuCollapseWorkspace(_:)) : #selector(menuExpandWorkspace(_:)),
+                                      keyEquivalent: "")
                 fold.target = self
                 fold.representedObject = node
                 menu.addItem(fold)
@@ -326,15 +364,19 @@ extension WorkspaceSidebar.Coordinator {
         }
     }
 
-    @objc private func menuToggleWorkspaceExpansion(_ sender: NSMenuItem) {
+    @objc private func menuCollapseWorkspace(_ sender: NSMenuItem) { setExpansion(from: sender, to: false) }
+
+    @objc private func menuExpandWorkspace(_ sender: NSMenuItem) { setExpansion(from: sender, to: true) }
+
+    private func setExpansion(from sender: NSMenuItem, to expand: Bool) {
         guard let node = sender.representedObject as? SidebarNode, let outline = outlineView,
               outline.row(forItem: node) >= 0 else { return }
-        toggleExpansion(of: node, in: outline)
+        setExpansion(of: node, to: expand, in: outline)
     }
 
     @objc func menuRename(_ sender: NSMenuItem) {
         guard let node = sender.representedObject as? SidebarNode else { return }
-        renameController.beginEditing(node: node)
+        beginMouseRename(of: node)
     }
 
     /// Copies the clicked row's name — `Session.displayName`, or the workspace's, channel's or folder's — to the general

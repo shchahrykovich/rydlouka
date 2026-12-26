@@ -271,6 +271,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("zmx.screen"))
     }
 
+    func closeSessionPane(_ target: String?, window: String?, paneID _: String) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.split.close.pane"))
+    }
+
     func killZmxPane(target _: String, window _: String?, pane _: ZmxPaneRole, paneID _: String) -> ControlResponse {
         ControlResponse(ok: false, error: "zmx.kill.pane is not supported by this control host")
     }
@@ -384,6 +388,10 @@ public extension ControlActions {
         splitSession(target, window: window, mode: mode)
     }
 
+    func splitSession(_ target: String?, window: String?, mode: String?, axis: SplitAxis?, focus _: Bool) -> ControlResponse {
+        splitSession(target, window: window, mode: mode, axis: axis)
+    }
+
     func scratchSession(_ target: String?, window: String?, mode: String?, command: String?,
                         follow _: Bool) -> ControlResponse {
         scratchSession(target, window: window, mode: mode, command: command)
@@ -450,6 +458,28 @@ public extension ControlActions {
     func setSidebarPanelCollapsed(_ collapsed: Bool, window _: String?) -> ControlResponse {
         let command = collapsed ? "sidebar.panel.collapse" : "sidebar.panel.expand"
         return ControlResponse(ok: false, error: ControlActionsUnsupported.message(command))
+    }
+
+    func setSidebarPanelHeight(_: Int, window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.panel.height"))
+    }
+
+    func closeSidebarPanel(window: String?, page: String?) -> ControlResponse {
+        guard page == nil else {
+            return ControlResponse(ok: false, error: "sidebar.panel.close --page is not supported by this control host")
+        }
+        return closeSidebarPanel(window: window)
+    }
+
+    func reloadSidebarPanel(window: String?, page: String?) -> ControlResponse {
+        guard page == nil else {
+            return ControlResponse(ok: false, error: "sidebar.panel.reload --page is not supported by this control host")
+        }
+        return reloadSidebarPanel(window: window)
+    }
+
+    func attachSidebarPanel(window _: String?) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("sidebar.panel.attach"))
     }
 
     func closeSession(_ target: String?, window: String?, undoable: Bool) -> ControlResponse {
@@ -541,6 +571,13 @@ public extension ControlActions {
         return createWorkspace(window: window, name: name, collapsed: collapsed)
     }
 
+    func createWorkspace(_ options: ControlWorkspaceCreateOptions) -> ControlResponse {
+        guard options.after == nil, options.before == nil else {
+            return ControlResponse(ok: false, error: ControlActionsUnsupported.message("workspace.new --after/--before"))
+        }
+        return createWorkspace(window: options.window, name: options.name, collapsed: options.collapsed, tint: options.tint)
+    }
+
     func windowGo(direction _: WorkspaceNavigation) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("window.go"))
     }
@@ -577,5 +614,9 @@ public extension ControlActions {
 
     func openRecentClosed(_: String?, window _: String?) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("recent.open"))
+    }
+
+    func openRecentClosed(_ target: String?, window: String?, attachPending _: Bool) -> ControlResponse {
+        openRecentClosed(target, window: window)
     }
 }

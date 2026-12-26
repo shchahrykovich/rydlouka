@@ -90,11 +90,31 @@ class SidebarCellView: NSTableCellView {
     private var hoverTrackingArea: NSTrackingArea?
     /// The one row in the app with the pointer on it. AppKit can drop an exit, so the next row's enter clears the last one.
     private static weak var hovered: SidebarCellView?
+    var mouseButtonsDown: () -> Bool = { false }
 
     func hideHoverButtons() { rowButtons?.hide() }
 
     /// Whether `point`, in the window's coordinates, is on one of the row's hover buttons.
     func hoverButtonContains(_ point: NSPoint) -> Bool { rowButtons?.contains(point) == true }
+
+    /// Sets the hover buttons from the pointer: moving or reloading a cell under a still pointer can miss its
+    /// mouseEntered or mouseExited.
+    func updateHoverButtons() {
+        guard let rowButtons, let window else { return }
+        let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        // an unclipped view's visibleRect reaches past its bounds
+        let hovered = window.isKeyWindow && bounds.intersection(visibleRect).contains(pointer)
+        guard hovered else { return hideHoverButtons() }
+        if rowButtons.isHidden { showHoverButtons() }
+    }
+
+    private func showHoverButtons() {
+        // entering during a drag can miss mouseEntered and its paired mouseExited
+        guard rowButtons?.isHidden == false || !mouseButtonsDown() else { return }
+        if Self.hovered !== self { Self.hovered?.hideHoverButtons() }
+        Self.hovered = self
+        showRowButtons?(self)
+    }
 
     override func layout() {
         super.layout()
@@ -132,9 +152,7 @@ class SidebarCellView: NSTableCellView {
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
-        if Self.hovered !== self { Self.hovered?.hideHoverButtons() }
-        Self.hovered = self
-        showRowButtons?(self)
+        showHoverButtons()
     }
 
     override func mouseExited(with event: NSEvent) {

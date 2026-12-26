@@ -9,6 +9,8 @@ struct SettingsView: View {
     @AppStorage(SmoothScroll.key) private var smoothScroll = true
     @AppStorage(HideSplitSwitch.key) private var hideSplitSwitch = false
     @AppStorage(ComposeSends.key) private var composeSends = true
+    @AppStorage(FlaggedNeedsYou.key) private var flaggedNeedsYou = false
+    @AppStorage(ShowSidebarPanels.key) private var sidebarPanels = false
 
     var body: some View {
         NavigationStack {
@@ -31,6 +33,18 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-keep-awake")
                 } footer: {
                     Text("The screen stays on while agterm is the app in front. The side button still locks the phone.")
+                }
+                Section {
+                    Toggle("Only flagged in NEEDS YOU", isOn: $flaggedNeedsYou)
+                        .accessibilityIdentifier("settings-flagged-needs-you")
+                    Toggle("Sidebar panels", isOn: $sidebarPanels)
+                        .accessibilityIdentifier("settings-sidebar-panels")
+                } header: {
+                    Text("Session list")
+                } footer: {
+                    Text("With Only flagged in NEEDS YOU, the list filtered to flagged sessions leaves the others out of NEEDS YOU, "
+                         + "and the filter's line counts them. "
+                         + "With Sidebar panels, the panels docked in a Mac's sidebar show below the session list on this iPhone.")
                 }
                 Section {
                     Stepper(value: $textSize, in: Double(TerminalFontSize.range.lowerBound)...Double(TerminalFontSize.range.upperBound)) {
@@ -91,6 +105,14 @@ enum KeepHostSize {
 
 enum HideSplitSwitch {
     static let key = "hideSplitSwitch"
+}
+
+enum FlaggedNeedsYou {
+    static let key = "flaggedNeedsYou"
+}
+
+enum ShowSidebarPanels {
+    static let key = "showSidebarPanels"
 }
 
 enum SmoothScroll {

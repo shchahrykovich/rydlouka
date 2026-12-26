@@ -59,6 +59,9 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionBackground = "session.background"
     case sessionSplit = "session.split"
     case sessionSplitClose = "session.split.close"
+    /// sessionSplitClosePane closes the one of two panes a token names; its own verb so an app predating the token refuses
+    /// it instead of closing its right pane.
+    case sessionSplitClosePane = "session.split.close.pane"
     case sessionSwap = "session.swap"
     case sessionLead = "session.lead"
     case sessionScratch = "session.scratch"
@@ -95,27 +98,20 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionHudOpen = "session.hud.open"
     case sessionHudUpdate = "session.hud.update"
     case sessionHudClose = "session.hud.close"
-    case quick
-    case quickType = "quick.type"
-    case quickText = "quick.text"
+    case quick, quickType = "quick.type", quickText = "quick.text"
     case sidebar
     case sidebarMode = "sidebar.mode"
     case sidebarFlaggedLayout = "sidebar.flagged-layout"
     case sidebarDensity = "sidebar.density"
     case sidebarWorkspaceWeight = "sidebar.workspace-weight"
-    case sidebarExpand = "sidebar.expand"
-    case sidebarCollapse = "sidebar.collapse"
+    case sidebarExpand = "sidebar.expand", sidebarCollapse = "sidebar.collapse"
     case sidebarWidth = "sidebar.width"
-    case sidebarPanelOpen = "sidebar.panel.open"
-    case sidebarPanelClose = "sidebar.panel.close"
-    case sidebarPanelReload = "sidebar.panel.reload"
-    case sidebarPanelCollapse = "sidebar.panel.collapse"
-    case sidebarPanelExpand = "sidebar.panel.expand"
+    case sidebarPanelOpen = "sidebar.panel.open", sidebarPanelClose = "sidebar.panel.close", sidebarPanelReload = "sidebar.panel.reload"
+    case sidebarPanelCollapse = "sidebar.panel.collapse", sidebarPanelExpand = "sidebar.panel.expand"
+    case sidebarPanelHeight = "sidebar.panel.height", sidebarPanelAttach = "sidebar.panel.attach"
     case sidebarProjectionSet = "sidebar.projection.set", sidebarProjectionShow = "sidebar.projection.show", sidebarProjectionDelete = "sidebar.projection.delete"
     case notify
-    case fontInc = "font.inc"
-    case fontDec = "font.dec"
-    case fontReset = "font.reset"
+    case fontInc = "font.inc", fontDec = "font.dec", fontReset = "font.reset"
     case windowNew = "window.new"
     case windowList = "window.list"
     case windowSelect = "window.select"
@@ -124,11 +120,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case windowRename = "window.rename"
     case windowView = "window.view", pageStyle = "page.style"
     case windowDelete = "window.delete"
-    case windowResize = "window.resize"
-    case windowMove = "window.move"
-    case windowZoom = "window.zoom"
-    case windowFullscreen = "window.fullscreen"
-    case windowMinimize = "window.minimize"
+    case windowResize = "window.resize", windowMove = "window.move"
+    case windowZoom = "window.zoom", windowFullscreen = "window.fullscreen", windowMinimize = "window.minimize"
     /// windowRemoteOpen opens a window mirroring the agterm-server on `host`, or raises the one already showing it.
     case windowRemoteOpen = "window.remote.open"
     /// windowRemoteDismiss drops a remote window's marks for actions whose outcome it could not learn.
@@ -199,6 +192,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case questionPresence = "question.presence"
     /// insert types text into the focused field of a page or ask the user is looking at, refusing anything else.
     case insert = "insert"
+    /// insertSubmit is `insert` into a page, then Return in the same field; its own command so an older app refuses it.
+    case insertSubmit = "insert.submit"
     case recentList = "recent.list"
     case recentOpen = "recent.open"
     case recentClear = "recent.clear"
@@ -240,7 +235,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// scratch is the target session's scratch identity, or `none`, when a scratch operation was decided.
     public var scratch: String?
     /// attachPending says the caller attaches a pane this command creates, so agterm-server holds its command until
-    /// that attach; a Mac ignores it, its own surfaces attaching at once.
+    /// that attach. A Mac's own surfaces attach at once, so there it only makes `recent.open` start a
+    /// hidden split and `session.split` leave the focus alone.
     public var attachPending: Bool?
     /// timeout is how many seconds an `ask.open` or `pick.open` waits for an answer before its origin cancels it.
     public var timeout: Double?
@@ -375,14 +371,15 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var all: Bool?
     /// For `session.text` / `quick.text`: keep only the last N lines of the full buffer.
     public var lines: Int?
-    /// Direction for `session.go` (`next`|`prev`|`previous`|`first`|`last`), for `workspace.go`
+    /// Direction for `session.go` (see `SessionNavigation.init(wire:)`), for `workspace.go`
     /// (`next`|`prev`|`previous` — a workspace has no attention state and no ends to jump to), for the
     /// reorder form of `session.move` / `workspace.move` (`up`|`down`|`top`|`bottom`), and for
     /// `session.search` (`next`|`prev`|`close`), and `session.overlay.navigate` (`back`|`forward`|`browser`|`finder`).
     public var to: String?
     /// Anchor session (id / unique prefix / `active`) to place a session right AFTER, for the placement form
-    /// of `session.new`/`session.move`. The anchor carries its own workspace (resolved across the whole
-    /// store), so it names the destination — mutually exclusive with `to`, `before`, and the workspace param.
+    /// of `session.new`/`session.move`; for `workspace.new` the anchor is a workspace. A session anchor carries
+    /// its own workspace (resolved across the whole store), so it names the destination — mutually exclusive
+    /// with `to`, `before`, and the workspace param.
     public var after: String?
     /// Anchor session to place a session right BEFORE, the mirror of `after` (mutually exclusive with it).
     public var before: String?
@@ -398,7 +395,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// The desktop-notification body for `notify` (required).
     public var body: String?
     /// The program the overlay terminal runs for `session.overlay.open` (e.g. `revdiff`); also the shell
-    /// line `session.restore` pins for the next launch (mode `set` only, typed verbatim — never re-quoted).
+    /// line `session.restore` pins for the next launch or reopen (mode `set` only, typed verbatim,
+    /// never re-quoted).
     public var command: String?
     /// Whether a command surface keeps its "press any key to close" prompt after the command exits instead of
     /// closing: `session.overlay.open --wait`, and `session.new --command … --wait` (the primary session
@@ -581,7 +579,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     /// value is the answer `session.overlay.submit` hands back from a page, empty being a real answer, or
     /// the initial text of an `ask.open` input field.
     public var value: String?
-    /// page is the page id `session.overlay.result` reads the outcome of, instead of a program's exit status.
+    /// page is the page id `session.overlay.result` reads the outcome of, instead of a program's exit status, and
+    /// the panel page `sidebar.panel.close` and `reload` expect, refused when the window shows another.
     public var page: String?
     /// recipients are the `SESSION:PANE` addresses `msg.send --to` names; the scalar `to` keeps its navigation meaning.
     public var recipients: [String]?
@@ -922,7 +921,7 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var automation: AutomationReply?, rowButtons: ControlRowButtons?, resources: [ControlResourceNode]? // answer `automation.*`, `*.buttons` and `resource.*`
     public var remotes: ControlRemoteList?
     /// insert is `unconfirmed` on an `insert` refusal sent after `insertText:` when delivery could not be
-    /// confirmed: the field may have changed.
+    /// confirmed: the field may have changed. `unsubmitted`: the field holds the text and Return was not pressed.
     public var insert: String?
 
     public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,

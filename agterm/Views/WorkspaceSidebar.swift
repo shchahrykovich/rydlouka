@@ -137,7 +137,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         weak var outlineView: NSOutlineView?
 
         /// Root workspace nodes in store order, rebuilt from the store on each reload from cached instances.
-        private var roots: [SidebarNode] = []
+        var roots: [SidebarNode] = []
         private var deferredRebuild = false
         private var deferredRenameNodes: [UUID: SidebarNode] = [:]
         /// The row of a channel that gets its name now; it goes away with the edit, and a saved channel has its own row.
@@ -146,13 +146,15 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// Cache of node instances keyed by id, so identity is stable across reloads.
         var nodeCache: [UUID: SidebarNode] = [:]
         /// Guards `syncSelection` against re-entering the store via the selection-change callback it fires.
-        private var applyingSelection = false
+        var applyingSelection = false
         /// Last session id whose row was revealed (expanded owner + scrolled into view). Gates the intrusive
         /// reveal so unrelated updates (cwd/title/badge) to the already-selected session don't re-expand a
         /// collapsed workspace or yank the scroll position back.
         private var lastRevealedSelection: UUID?
-        // a moved companion keeps its id, so only its parent tells the reveal it now sits under another row; a folder is one too
+        // a moved session keeps its id, so its parent, which a folder is too, and its workspace tell the reveal it now sits elsewhere
         private var lastRevealedParent: UUID?
+        private var lastRevealedWorkspace: UUID?
+        var foldBack = FoldBackState()
         /// Last-seen `TreeShape`; a change is structural and forces a full rebuild.
         private var lastShape: [TreeShape] = []
         // the view last built, recorded by `rebuildAndReload` so the mount's own build counts as rendered
@@ -172,20 +174,24 @@ struct WorkspaceSidebar: NSViewRepresentable {
         /// over empty and a guard would skip the push, leaving the PREVIOUS mount's ids in the store while
         /// the outline shows every row folded. The store field is `@ObservationIgnored`, so a redundant
         /// push costs one set copy and invalidates nothing.
-        private(set) var expandedWorkspaceIDs = Set<UUID>() {
+        var expandedWorkspaceIDs = Set<UUID>() {
             didSet { store.noteSidebarExpansion(expandedWorkspaceIDs) }
         }
         /// Parents whose companion rows are open, and open folders, tracked like `expandedWorkspaceIDs`: a suppressed reveal
         /// opens a folded parent without touching `Session.isExpanded`.
-        var expandedParentIDs = Set<UUID>()
+        var expandedParentIDs = Set<UUID>() {
+            didSet { store.noteSidebarParentExpansion(expandedParentIDs) }
+        }
         /// Set true around PROGRAMMATIC `expandItem`/`collapseItem` (the launch/rebuild re-apply, the
         /// `syncSelection` reveal, the focus force-expand): the didExpand/DidCollapse callbacks still update
         /// the visual `expandedWorkspaceIDs` but SKIP the persist write-back, so a view-only reveal never
         /// burns a persisted collapse. `expandAll`/`collapseOthers` set it too and persist once at the end.
         var suppressExpansionPersist = false
-        /// Scheduled single-click workspace toggle, deferred by the double-click interval so a rename
-        /// double-click can cancel it — else its first click flips the workspace open on the way into edit.
+        /// pendingRowToggle applies `requestedFolds` after the double-click interval, so a rename double-click can
+        /// cancel its own workspace's fold.
         var pendingRowToggle: DispatchWorkItem?
+        /// requestedFolds holds what each workspace-name click asked for: true opens.
+        var requestedFolds: [UUID: Bool] = [:]
         /// Scheduled spring-loaded workspace expand while a drag hovers over a collapsed workspace row.
         /// View-only like the selection reveal: opens the target for this drag without persisting expansion.
         var pendingSpringLoadedExpansion: (workspaceID: UUID, workItem: DispatchWorkItem)?
@@ -461,8 +467,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
         }
 
         /// Updates only the rows whose visible content changed, a badge roll-up's workspace row included. A label alone
-        /// is relabeled in place; any other delta takes a per-row `reloadItem` at the
-        /// row's stable frame, so the tree never re-lays-out. Skipped mid-rename so it can't drop an in-progress edit.
+        /// is relabeled in place; any other delta takes a per-row `reloadItem`, and only an info line change also
+        /// resizes the row. Skipped mid-rename so it can't drop an in-progress edit.
         private func reloadChangedContentRows() {
             guard let outline = outlineView, !renameController.isRenameInFlight else { return }
             func reloadIfChanged(_ id: UUID, _ content: RowContent) {
@@ -472,8 +478,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 guard let node = nodeCache[id] else { return }
                 if node.kind == .session, previous?.differsOnlyInLabel(from: content) == true, relabel(node, content.label) { return }
                 outline.reloadItem(node)
-                let row = outline.row(forItem: node)
-                if content.info != previous?.info, row >= 0 { outline.noteHeightOfRows(withIndexesChanged: IndexSet(integer: row)) }
+                if content.info != previous?.info { updateRowHeight(of: node, in: outline) }
             }
             for (id, content) in rowContents() { reloadIfChanged(id, content) }
         }
@@ -548,7 +553,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 let sessions = store.workspaces.flatMap(\.sessions)
                 let folders = store.workspaces.flatMap(\.folders)
                 expandedParentIDs.formIntersection(Set(sessions.map(\.id) + folders.map(\.id)))
-                expandedParentIDs.formUnion(sessions.filter(\.isExpanded).map(\.id) + folders.filter(\.isExpanded).map(\.id))
+                // a folder its workspace row stands for has no row to fold, so it counts as open
+                expandedParentIDs.formUnion(sessions.filter(\.isExpanded).map(\.id) + folders.filter(\.isExpanded).map(\.id)
+                    + rowlessFolderIDs)
             } else {
                 // flat flagged list: non-expandable session rows; no workspace nodes, so they leave the cache.
                 roots = flatFlaggedSessions.map { session in
@@ -635,9 +642,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
             ])
         }
 
-        // the keymap path, so enablement is asked at the click rather than cached on the link.
+        // The palette command checks enablement at click time.
         @objc func addFlaggedSessionsClicked(_ sender: NSButton) {
-            actions.perform(.editFlaggedSessions, in: sender.window)
+            actions.runPaletteCommand(.editFlaggedSessions)
         }
 
         /// Seeds the tracked expansion set from the persisted `Workspace.isExpanded`. Sets only the tracked
@@ -678,8 +685,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 }
             }
             suppressExpansionPersist = false
-            // a deliberate command, so persist the whole-tree state once, unlike the per-toggle callback.
-            store.setWorkspacesExpanded(expandedWorkspaceIDs)
+            // a deliberate command, so persist the whole-tree state once. The kept workspace may be open only for
+            // the selection, so it keeps its saved fold.
+            store.setWorkspacesExpanded(expandedWorkspaceIDs.intersection(store.namedWorkspaces.filter(\.isExpanded).map(\.id)))
             // keep the active workspace's row on screen (mirrors syncSelection's scroll-into-view).
             guard let keepID, let node = nodeCache[keepID] else { return }
             let row = outline.row(forItem: node)
@@ -737,15 +745,17 @@ struct WorkspaceSidebar: NSViewRepresentable {
             guard let selectedID = shownID ?? store.selectedSessionID, let node = nodeCache[selectedID], node.kind != .workspace || selectedID == shownID else {
                 outline.deselectAll(nil)
                 lastRevealedSelection = nil
+                foldBackAfterMove(landing: nil)
                 return
             }
-            // the intrusive reveal (expanding a collapsed owner, scrolling into view) fires only when the selection
-            // or its parent changes, so cwd/title/badge updates leave a user-collapsed workspace and scroll alone.
+            // an intrusive reveal on every cwd/title/badge update would undo a user's collapse and scroll
             let parentID = store.session(withID: selectedID).flatMap { $0.parentID ?? $0.folderID }
+            let workspaceID = store.workspace(forSession: selectedID)?.id
             let suppressed = store.suppressesReveal(of: selectedID)
             // left unrecorded while suppressed, so the plain select that ends it reveals the same session
             if suppressed { lastRevealedSelection = nil }
-            let selectionChanged = !suppressed && (selectedID != lastRevealedSelection || parentID != lastRevealedParent)
+            let selectionChanged = !suppressed && (selectedID != lastRevealedSelection || parentID != lastRevealedParent
+                || workspaceID != lastRevealedWorkspace)
             // a session selected by keyboard nav may live in a collapsed workspace, whose row is -1 until
             // expanded; expand its owner first so the row resolves. A VIEW action, so suppress the persist:
             // navigating into a deliberately collapsed workspace shows the session without un-collapsing it
@@ -757,6 +767,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 }
                 suppressExpansionPersist = false
             }
+            foldBackAfterMove(landing: node)
             var rows = IndexSet()
             let selectedIDs = shownID != nil || store.sidebarSelectionIDs.isEmpty ? [selectedID] : store.sidebarSelectionIDs
             for id in selectedIDs {
@@ -778,18 +789,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
             }
             lastRevealedSelection = suppressed ? nil : selectedID
             lastRevealedParent = parentID
-        }
-
-        /// The rows that hold the row `id`, outermost first, so a reveal expands them in order.
-        private func ownerNodes(of id: UUID) -> [SidebarNode] {
-            func path(in nodes: [SidebarNode]) -> [SidebarNode]? {
-                for node in nodes {
-                    if node.id == id { return [] }
-                    if let rest = path(in: node.children) { return [node] + rest }
-                }
-                return nil
-            }
-            return path(in: roots) ?? []
+            lastRevealedWorkspace = workspaceID
         }
 
         func outlineViewSelectionDidChange(_ notification: Notification) {
@@ -815,11 +815,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
             // a genuine user row click (the applyingSelection guard skips programmatic sync, so auto-follow's
             // own jump never reaches here) counts as activity, buying the full idle grace before it pulls back.
             store.noteUserActivity()
+            foldBack.clickedAt = ProcessInfo.processInfo.systemUptime
             let indicator = store.openSession(activeID, sidebarSelection: selectedIDs)
             // land on the selected session's blocked pane when it carries a pane-tagged block (else a
             // no-op), async so it runs after the selection + the sidebar's focus-restore settle.
             DispatchQueue.main.async { [weak self] in
-                self?.actions.revealActiveBlockedPane(captured: indicator)
+                self?.actions.revealActiveBlockedPane(captured: indicator, keepingChosenPane: true)
             }
         }
 
@@ -834,7 +835,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         func focusActiveTerminal(attempt: Int = 0) {
             if renameController.isRenameInFlight || store.windowView != .terminal { return }
             let window = outlineView?.window
-            if GhosttySurfaceView.editsText(window?.firstResponder) || GhosttySurfaceView.paletteOwnsFocus(in: window) { return }
+            if KeyboardMonitor.editsText(window?.firstResponder) || GhosttySurfaceView.paletteOwnsFocus(in: window) { return }
             if let session = store.activeSession, HtmlOverlayRegistry.shared.focusCover(of: session) { return }
             if let window, let surface = store.activeSession?.topmostSurface as? GhosttySurfaceView, surface.window === window {
                 guard !surface.deferFocusToAsk() else { return }
@@ -861,7 +862,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
 
         func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
             guard let node = item as? SidebarNode else { return false }
-            return !node.children.isEmpty
+            return node.kind == .workspace || !node.children.isEmpty
         }
 
         /// Leading row icons as monochrome template symbols. A flagged SESSION swaps to its base glyph's

@@ -70,9 +70,10 @@ struct Session: ParsableCommand {
 
     struct Go: RequestCommand {
         static let configuration = CommandConfiguration(commandName: "go",
-            abstract: "Navigate sessions: next|prev|first|last|next-attention|prev-attention|back|forward|N.")
+            abstract: "Navigate sessions: next|prev|next-visible|prev-visible|first|last|next-attention|prev-attention|back|forward|N.")
         @Option(name: .long, help: """
-            Direction: next, prev, first, last, next-attention, prev-attention (attention = blocked/completed, \
+            Direction: next, prev, next-visible, prev-visible (skip sessions in collapsed workspaces and companions under folded parents), first, last, \
+            next-attention, prev-attention (attention = blocked/completed, \
             plus active when enabled in Settings), back, forward (the window's visit history), or a 1-based \
             position N in the sidebar order.
             """) var to: String
@@ -217,6 +218,7 @@ struct Session: ParsableCommand {
             @OptionGroup var target: TargetOptions
             @OptionGroup var options: ClientOptions
             @OptionGroup var operation: OperationOptions
+            @OptionGroup var attach: AttachOptions
 
             func validate() throws {
                 if let axis, SplitAxis(rawValue: axis) == nil {
@@ -225,8 +227,8 @@ struct Session: ParsableCommand {
             }
 
             func makeRequest() throws -> ControlRequest {
-                operation.stamp(ControlRequest(cmd: .sessionSplit, target: target.target,
-                                               args: options.withWindow(ControlArgs(mode: mode, axis: axis))))
+                attach.stamp(operation.stamp(ControlRequest(cmd: .sessionSplit, target: target.target,
+                                                            args: options.withWindow(ControlArgs(mode: mode, axis: axis)))))
             }
         }
 
@@ -234,11 +236,24 @@ struct Session: ParsableCommand {
             static let configuration = CommandConfiguration(
                 abstract: "Close the split pane (destroys it, killing whatever it runs); ok when there is none.")
             @OptionGroup var target: TargetOptions
+            @Option(name: .customLong("pane-id"), help: """
+                Close the pane with this id (its AGTERM_PANE_ID) instead, left or right; the other pane stays. Refused unless it is one of two.
+                """) var paneID: String?
             @OptionGroup var options: ClientOptions
             @OptionGroup var operation: OperationOptions
 
             func makeRequest() throws -> ControlRequest {
-                operation.stamp(ControlRequest(cmd: .sessionSplitClose, target: target.target, args: options.withWindow()))
+                guard let paneID else {
+                    return operation.stamp(ControlRequest(cmd: .sessionSplitClose, target: target.target, args: options.withWindow()))
+                }
+                return operation.stamp(ControlRequest(cmd: .sessionSplitClosePane, target: target.target,
+                                                      args: options.withWindow(ControlArgs(paneID: paneID))))
+            }
+
+            func run() throws {
+                guard paneID != nil else { return try defaultRun() }
+                try runCompanionRequest(try makeRequest(), options: options, echoID: false,
+                                        tooOld: "the running app is too old for closing a pane by its id")
             }
         }
     }

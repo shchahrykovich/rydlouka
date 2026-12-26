@@ -11,6 +11,8 @@ struct SessionsView: View {
     @State private var asked: SessionList.Row?
     @AppStorage("sessionsShown") private var shown = Shown.all
     @AppStorage(KeepHostSize.key) private var keepHostSize = false
+    @AppStorage(FlaggedNeedsYou.key) private var flaggedNeedsYou = false
+    @AppStorage(ShowSidebarPanels.key) private var sidebarPanels = false
     @State private var query = ""
     @State private var creating = false
     /// reasked is a close the host refused because the group changed, asked again from the list: the row that asked
@@ -22,13 +24,17 @@ struct SessionsView: View {
     @State private var outcome: String?
     @State private var pending: Task<Void, Never>?
     @State private var snoozedFolded = true
+    /// height is the list's, which caps the sidebar panel dock's page.
+    @State private var height: CGFloat = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { timeline in
             list(narrowing: narrowing(at: timeline.date), now: timeline.date)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .disabled(working != nil || sessions.waking)
         .onDisappear {
+            sessions.panels.release()
             sessions.stopReaching()
             pending?.cancel()
             pending = nil
@@ -94,10 +100,10 @@ struct SessionsView: View {
         } message: { _ in
             Text("An empty name restores the automatic one.")
         }
-        .alert(host.name, isPresented: Binding(get: { outcome != nil }, set: { if !$0 { outcome = nil } })) {
+        .alert(host.name, isPresented: Binding(get: { failure != nil }, set: { if !$0 { (outcome, sessions.notice) = (nil, nil) } })) {
             Button("OK") {}
         } message: {
-            Text(outcome ?? "")
+            Text(failure ?? "")
         }
         .overlay {
             if let working = working ?? (sessions.waking ? "Unsnoozing…" : nil) {
@@ -105,9 +111,13 @@ struct SessionsView: View {
                     .padding()
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     .accessibilityIdentifier("sessions-working")
+            } else if loadingList {
+                ProgressView("Loading sessions…")
             }
         }
     }
+
+    private var failure: String? { outcome ?? sessions.notice }
 
     /// acting is whether the list can ask its host for a change: connected, serving and not already waiting on one.
     private var acting: Bool { link.state == .connected && sessions.availability == .serving && working == nil }
@@ -265,11 +275,9 @@ struct SessionsView: View {
 
     private func list(narrowing: SessionList.Narrowing?, now: Date) -> some View {
         let snoozed = narrowing.map { sessions.snoozed.filter($0.keeps) } ?? sessions.snoozed
+        let waiting = sessions.waiting
+        let needsYou = shown == .flagged && flaggedNeedsYou ? waiting.filter { $0.flagged == true } : waiting
         return List {
-            if let notice = sessions.notice {
-                Section { Text(notice).foregroundStyle(.secondary) }
-                    .accessibilityIdentifier("sessions-notice")
-            }
             if let banner {
                 Section {
                     Label(banner, systemImage: "arrow.triangle.2.circlepath")
@@ -279,8 +287,8 @@ struct SessionsView: View {
                     if link.failure != nil { retry }
                 }
             }
-            if sessions.availability == .serving, !sessions.waiting.isEmpty {
-                NeedsYou(rows: sessions.waiting, actions: rowActions, open: open, ask: askWaking)
+            if sessions.availability == .serving, !needsYou.isEmpty {
+                NeedsYou(rows: needsYou, actions: rowActions, open: open, ask: askWaking)
                     .disabled(link.state != .connected)
             }
             if case .stopped(let reason) = link.state {
@@ -310,7 +318,14 @@ struct SessionsView: View {
             if shown == .flagged, sessions.availability == .serving {
                 Section {
                     HStack {
-                        Label("Flagged sessions", systemImage: "flag")
+                        Label {
+                            Text("Flagged sessions")
+                            if waiting.count > needsYou.count {
+                                Text("\(waiting.count - needsYou.count) hidden from NEEDS YOU").font(.caption).foregroundStyle(.orange)
+                            }
+                        } icon: {
+                            Image(systemName: "flag")
+                        }
                         Spacer()
                         Button("Show all") { shown = .all }
                     }
@@ -325,6 +340,50 @@ struct SessionsView: View {
             }
         }
         .listSectionSpacing(.compact)
+        // a list with no rows draws a white background instead of the grouped one
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+        // after layout, since the page it loads changes the view; a list that left first cancels it
+        .task(id: shownTab(in: panelTabs)?.window) {
+            guard !Task.isCancelled else { return }
+            sessions.panels.show(shownTab(in: panelTabs)?.window)
+        }
+    }
+
+    /// panelTabs are the Mac windows' sidebar panels, in the Mac's window order, while the setting is on and the Mac
+    /// serves the list; a window whose catalog it refuses has none, since no panel of it would load.
+    private var panelTabs: [SidebarPanelDock.Tab] {
+        guard sidebarPanels else { return [] }
+        guard sessions.availability == .waiting || sessions.availability == .serving else { return [] }
+        return sessions.catalogs.compactMap { catalog in
+            guard catalog.refusal == nil, let window = catalog.window, let panel = catalog.snapshot?.panel else { return nil }
+            return .init(window: window, name: catalog.name ?? panel.title, panel: panel)
+        }
+    }
+
+    /// shownTab is the chosen window's panel, or the first while it has none; a chosen window whose first catalog has
+    /// yet to arrive shows none, so no other panel's page runs meanwhile.
+    private func shownTab(in tabs: [SidebarPanelDock.Tab]) -> SidebarPanelDock.Tab? {
+        guard let chosen = sessions.panels.chosen else { return tabs.first }
+        if let tab = tabs.first(where: { $0.window == chosen }) { return tab }
+        let pending = sessions.catalogs.contains { $0.window == chosen && $0.snapshot == nil && $0.refusal == nil }
+        return pending ? nil : tabs.first
+    }
+
+    @ViewBuilder private var dock: some View {
+        let tabs = panelTabs
+        if let shown = shownTab(in: tabs) {
+            SidebarPanelDock(tabs: tabs, shown: shown, named: sessions.catalogs.count > 1, page: sessions.panels.page(for: shown.window),
+                             maxHeight: height * SidebarPanelDock.maxShare, folded: sessions.panels.folded, acting: acting,
+                             choose: { sessions.panels.choose($0) }, toggle: { sessions.panels.toggleFold() },
+                             command: { verb in
+                                 perform(verb == "close" ? "Closing panel…" : "Reloading panel…",
+                                         unanswered: "\(host.name) did not answer. Check the panel on the Mac.") {
+                                     await sessions.panelCommand(verb, window: shown.window, page: shown.panel.page)
+                                 }
+                             })
+        }
     }
 
     /// retry sits under the last failure, which stays up while the next attempt runs.
@@ -396,6 +455,13 @@ struct SessionsView: View {
         return link.failure == nil
     }
 
+    /// loadingList is a list with nothing to show yet: no catalog, or an only one still loading.
+    private var loadingList: Bool {
+        guard loading, sessions.availability == .waiting || sessions.availability == .serving else { return false }
+        let catalogs = sessions.catalogs
+        return catalogs.count < 2 && catalogs.allSatisfy { $0.snapshot == nil && $0.refusal == nil }
+    }
+
     /// content is every catalog's tree; `snoozed` says the Snoozed section below has rows, so the list is not empty.
     @ViewBuilder private func content(narrowing: SessionList.Narrowing?, now: Date, snoozed: Bool) -> some View {
         switch sessions.availability {
@@ -408,9 +474,6 @@ struct SessionsView: View {
                                    description: Text("Open a window on \(host.name) to see its sessions here."))
         case .waiting, .serving:
             let catalogs = sessions.catalogs
-            if catalogs.isEmpty, loading {
-                Section { ProgressView("Loading sessions…") }
-            }
             let shown = narrowing.map { narrowing in catalogs.filter { shows($0, narrowing, now: now) } } ?? catalogs
             if let narrowing, shown.isEmpty, !snoozed, !catalogs.isEmpty {
                 if narrowing.query.isEmpty {
@@ -461,8 +524,8 @@ struct SessionsView: View {
             SessionTree(list: narrowing.map { built.narrowed(by: $0) } ?? built, window: catalog.window, narrowing: narrowing,
                         heading: heading, live: catalog.fresh && link.state == .connected,
                         sessions: sessions, actions: rowActions, open: open, ask: askWaking)
-        } else if catalog.refusal == nil, loading {
-            Section { ProgressView("Loading \(catalog.name ?? "sessions")…") }
+        } else if catalog.refusal == nil, loading, !loadingList {
+            Section { ProgressView("Loading \(catalog.name ?? "sessions")…").frame(maxWidth: .infinity) }
         }
     }
 }
@@ -500,7 +563,7 @@ private struct WindowHeader: View {
 }
 
 /// FoldChevron is a header's fold mark, at the trailing end as iOS draws a collapsible section.
-private struct FoldChevron: View {
+struct FoldChevron: View {
     let folded: Bool
 
     var body: some View {
@@ -599,7 +662,7 @@ private struct SessionTree: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let top { top }
-                        WorkspaceHeader(workspace: workspace, folded: folded, foldable: narrowing == nil) {
+                        WorkspaceHeader(workspace: workspace, folded: folded, foldable: narrowing == nil && !workspace.rows.isEmpty) {
                             sessions.toggleFold(workspace.id, window: window)
                         }
                         .opacity(live ? 1 : 0.5)
@@ -611,8 +674,8 @@ private struct SessionTree: View {
     }
 
     private func rows(_ workspace: SessionList.Workspace) -> some View {
-        ForEach(workspace.rows) { SessionRow(row: $0, cutoff: shownSince($0), plainIcon: narrowing?.flagged == true, actions: actions,
-                                              open: open, ask: ask) }
+        ForEach(workspace.rows) { SessionRow(row: $0, cutoff: shownSince($0), plainIcon: narrowing?.flagged == true, live: live,
+                                              actions: actions, open: open, ask: ask) }
             .opacity(live ? 1 : 0.5)
             .disabled(!live)
     }
@@ -673,8 +736,10 @@ private struct SessionRow: View {
     var cutoff: Date?
     /// plainIcon drops the flagged fill where every row is flagged, as the Mac's flagged layouts do.
     var plainIcon = false
-    /// now is the Snoozed section's clock: set, the row says when it returns in place of its context line.
+    /// now is the Snoozed section's clock: set, the row says when it returns in place of its context and info lines.
     var now: Date?
+    /// live is false in a dimmed tree, whose catalog is not current.
+    var live = true
     let actions: RowActions
     let open: (SessionList.Row) -> Void
     let ask: (SessionList.Row) -> Void
@@ -800,8 +865,12 @@ private struct SessionRow: View {
                     Label(question.ask.title, systemImage: "questionmark.bubble")
                         .font(.caption).foregroundStyle(.orange).lineLimit(2)
                         .accessibilityIdentifier("sessions-row-question-\(row.name)")
-                } else if let context = row.context {
-                    Text(context).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel)).lineLimit(1)
+                } else {
+                    if let context = row.context {
+                        Text(context).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel)).lineLimit(1)
+                    }
+                    // the host clears an expired line, so one kept from before a lost connection may be long over
+                    if let info = row.info, live, !row.stale { InfoLine(info: info) }
                 }
             }
             Spacer(minLength: 0)

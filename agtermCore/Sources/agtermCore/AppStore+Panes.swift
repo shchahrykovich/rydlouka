@@ -85,6 +85,7 @@ extension AppStore {
 
     /// Idempotently shows or hides a split, optionally selecting its arrangement when showing. Hiding never
     /// changes the stored axis, so generic hide/show and a later same-axis command preserve the layout.
+    /// It records no pane choice: another host's layout comes through here too, so a user's hide records its own.
     /// `focusesNewSplit` false keeps a new split's primary focused, for a split another Mac asked for.
     public func setSplitVisibility(_ sessionID: UUID, shown: Bool, axis: SplitAxis? = nil, focusesNewSplit: Bool = true) {
         guard let session = session(withID: sessionID) else { return }
@@ -284,32 +285,15 @@ extension AppStore {
         session.isSplit = false
         session.hasSplit = false
         session.splitFocused = false
-        session.splitAxis = .leftRight
+        session.dropPaneChoice()
         if let token = session.progressToken(of: .split) { clearProgress(token: token, reason: .closed) }
+        // a search bar pinned to the torn-down split surface would stay stuck (the weak `searchSurface`
+        // zeroes but `searchActive` stays true); one on the surviving pane stays.
+        if session.searchSurface == nil || session.searchSurface === session.splitSurface { session.clearSearch() }
         session.splitSurface?.teardown()
         session.splitSurface = nil
-        session.splitCwd = nil
-        session.splitTitle = nil
-        session.initialSplitCwd = nil
-        dropPaneBackground(.right, of: session)
-        session.splitPaneIdentity = nil
-        // the right pane is gone: drop its persisted pin, captured/creation commands, and armed payloads so a
-        // fresh split is a plain shell. `restore.capture` can fill the capture slot mid-run, so it matters too.
-        session.splitRestoreCommand = nil
-        session.pendingSplitRestoreCommand = nil
-        session.splitForegroundCommand = nil
-        session.pendingSplitForegroundCommand = nil
-        session.splitInitialCommand = nil
-        session.splitCommandWait = false
-        session.splitRatio = nil // tearing down the split clears its geometry too, so a fresh split opens even
-        // the right pane is gone, so its overlay has nothing left to cover and nobody left to read its status.
         if session.paneOverlay(.right) != nil { scheduleTreeChanged() }
-        clearProgress(of: session.rightOverlaySurface, reason: .closed)
-        session.teardownPaneOverlay(.right)
-        dropRemoteOverlay(.right, of: session)
-        // a search bar pinned to the torn-down split surface would stay stuck (the weak `searchSurface`
-        // zeroes but `searchActive` stays true), so reset search on the surviving session.
-        session.clearSearch()
+        forgetSplit(of: session)
         // the departing right pane owned any `.right`-tagged block, which no survivor can keystroke-clear.
         clearPaneStatus(.right, of: session)
         if wasShown { emitPaneVisibility(.paneSplit, session: session, shown: false) }
@@ -359,9 +343,11 @@ extension AppStore {
         session.surface = survivor
         session.splitSurface = nil
         session.daemonBackedPanes.remove(session.paneIdentity)
-        ZmxLeadBook.shared.forget(pane: session.paneIdentity)
-        RemoteEndBook.shared.clear(pane: session.paneIdentity)
-        disposeMailboxes([session.paneIdentity])
+        if heldElsewhere?().panes.contains(session.paneIdentity) != true {
+            ZmxLeadBook.shared.forget(pane: session.paneIdentity)
+            RemoteEndBook.shared.clear(pane: session.paneIdentity)
+            disposeMailboxes([session.paneIdentity])
+        }
         // the survivor's override moves left with it; its text file is keyed by the identity promoted below
         dropPaneBackground(.left, of: session)
         (session.paneBackgrounds.left, session.paneBackgrounds.right) = (session.paneBackgrounds.right, nil)
@@ -371,6 +357,7 @@ extension AppStore {
         session.isSplit = false
         session.hasSplit = false
         session.splitFocused = false
+        session.dropPaneChoice()
         session.splitAxis = .leftRight
         session.splitRatio = nil // promoted to a single pane; a later split should open even, not stale
         // creation identity follows the surviving pane, replacing the exited primary's command outright.
@@ -441,6 +428,7 @@ extension AppStore {
             }
         }
         if wasShown { emitPaneVisibility(.paneSplit, session: session, shown: false) }
+        onSplitPromoted?(session.id)
     }
 
     /// hasLiveSplit is whether a split pane is still running to take the primary slot: its surface on the Mac, or with
@@ -479,6 +467,26 @@ extension AppStore {
         save()
     }
 
+    // `restore.capture` can fill the capture slot mid-run, so the captured command goes too
+    func forgetSplit(of session: Session) {
+        dropPaneBackground(.right, of: session)
+        session.splitPaneIdentity = nil
+        session.splitCwd = nil
+        session.initialSplitCwd = nil
+        session.splitTitle = nil
+        session.splitAxis = .leftRight
+        session.splitRatio = nil
+        session.splitRestoreCommand = nil
+        session.pendingSplitRestoreCommand = nil
+        session.splitForegroundCommand = nil
+        session.pendingSplitForegroundCommand = nil
+        session.splitInitialCommand = nil
+        session.splitCommandWait = false
+        clearProgress(of: session.rightOverlaySurface, reason: .closed)
+        session.teardownPaneOverlay(.right)
+        dropRemoteOverlay(.right, of: session)
+    }
+
     /// The split pane's shell exited: collapses to the primary (`closeSplit`) ONLY when a genuine two-pane
     /// split is live, BOTH `surface` and `splitSurface` set. Otherwise this was the session's last pane —
     /// promoted into the primary slot (`splitSurface == nil`) while keeping the split pane's `onExit`, so its
@@ -501,6 +509,29 @@ extension AppStore {
             return
         }
         closeSplit(sessionID, alreadyFinalized: alreadyFinalized)
+    }
+
+    /// closePane ends the pane `identity` whichever slot it holds, the other pane then being the session's only one. False,
+    /// with nothing closed, unless `identity` is one of two panes: the last pane is never closed here.
+    public func closePane(_ sessionID: UUID, identity: UUID) -> Bool {
+        guard let session = session(withID: sessionID), session.hasSplit else { return false }
+        if session.splitPaneIdentity == identity {
+            closeSplit(sessionID)
+            return true
+        }
+        guard session.paneIdentity == identity, hasLiveSplit(session, survivor: session.splitSurface) else { return false }
+        // promotion follows an exit, so a pane that still runs is ended first
+        if heldElsewhere?().panes.contains(identity) != true, session.locallyManagedPaneIdentities.contains(identity) {
+            paneFinalizer?([identity])
+        }
+        launchPaneDrop?([identity])
+        promoteSplit(session)
+        return true
+    }
+
+    /// closePaneRefusal is what every host answers when `closePane` closed nothing.
+    public static func closePaneRefusal(_ paneID: String) -> String {
+        "pane \(paneID) is not one of two open panes of the session; nothing was closed"
     }
 
     /// closeLastPaneRow closes a row whose last pane went. A row its origin ended closes alone, as at relaunch, its

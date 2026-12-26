@@ -29,6 +29,28 @@ extension AppStore {
         return normalized.contains(selectedSessionID) ? normalized : []
     }
 
+    /// selectedGroupIDs is the workspaces holding a selected session, the parents of selected companions, and the
+    /// folders of both.
+    public var selectedGroupIDs: Set<UUID> {
+        let selected = Set(sidebarSelectionIDs).union([selectedSessionID].compactMap { $0 })
+        let owners = workspaces.filter { $0.sessions.contains { selected.contains($0.id) } }.map(\.id)
+        let parents = selected.compactMap { session(withID: $0)?.parentID }
+        let folders = (Array(selected) + parents).compactMap { session(withID: $0)?.folderID }
+        return Set(parents + folders).union(owners)
+    }
+
+    /// leftRevealedGroupIDs is the groups to close once the selection moves: open in the sidebar, saved folded,
+    /// holding no selected session. The ordinary tree's sole focused workspace stays open.
+    /// Meaningful only while a sidebar reports what it shows.
+    public var leftRevealedGroupIDs: Set<UUID> {
+        var savedOpen = Set(workspaces.filter(\.isExpanded).map(\.id))
+        savedOpen.formUnion(workspaces.flatMap(\.sessions).filter(\.isExpanded).map(\.id))
+        savedOpen.formUnion(workspaces.flatMap(\.folders).filter(\.isExpanded).map(\.id))
+        var left = sidebarExpandedWorkspaceIDs.union(sidebarExpandedParentIDs).subtracting(savedOpen).subtracting(selectedGroupIDs)
+        if showsOrdinaryTree, let focused = soleFocusedWorkspaceID { left.remove(focused) }
+        return left
+    }
+
     func pruneSidebarSelection() {
         sidebarSelectionRaw = sidebarSelectionIDs
     }
@@ -67,5 +89,61 @@ extension AppStore {
 
     private var visibleSidebarSessionIDs: [UUID] {
         navigableSessions.map(\.id)
+    }
+
+    /// Follow the outline while shown. When hidden, use saved folds and the ordinary tree's sole-focus reveal.
+    /// Flagged layouts never nest companions, even in the flagged tree.
+    func foldedSessionIDs() -> Set<UUID> {
+        guard rendersWorkspaceRows(flaggedLayout: flaggedLayout) else { return [] }
+        let focused = showsOrdinaryTree ? soleFocusedWorkspaceID : nil
+        var folded = Set<UUID>()
+        for workspace in workspaces {
+            let open = sidebarVisible ? sidebarExpandedWorkspaceIDs.contains(workspace.id)
+                : workspace.isExpanded || workspace.id == focused
+            if !workspace.isRoot && !open {
+                folded.formUnion(workspace.sessions.map(\.id))
+            } else if sidebarMode == .tree {
+                // the sidebar reports a folder that has no row of its own as open
+                var expanded = sidebarExpandedParentIDs
+                if !sidebarVisible {
+                    expanded = Set(workspace.sessions.filter(\.isExpanded).map(\.id))
+                    expanded.formUnion(workspace.folders.filter(\.isExpanded).map(\.id))
+                    if let merged = workspace.folderOfTheSameName { expanded.insert(merged.id) }
+                }
+                let rows = showsOrdinaryTree && takesFoldersAndChannels
+                for session in workspace.sessions {
+                    if let parent = session.parentID, !expanded.contains(parent) { folded.insert(session.id) }
+                    let folder = rows ? (session.parentID.flatMap { self.session(withID: $0) } ?? session).folderID : nil
+                    if let folder, !expanded.contains(folder) { folded.insert(session.id) }
+                }
+            }
+        }
+        return folded
+    }
+
+    /// Whether the CURRENT workspace is folded ON SCREEN — what Collapse/Expand Workspace acts on, NOT the
+    /// persisted `!isExpanded` the `collapsed` read-back reports. The two diverge constantly here, since a
+    /// reveal opens the owner of a newly selected session without persisting and this workspace is by
+    /// definition the selection's owner: the persisted flag would call a visibly open row collapsed and spend
+    /// the keystroke re-persisting. With no sidebar there are no rows to read.
+    public var isCurrentWorkspaceCollapsed: Bool {
+        guard let id = currentWorkspaceID else { return false }
+        guard sidebarVisible else { return workspaces.first(where: { $0.id == id })?.isExpanded == false }
+        return !sidebarExpandedWorkspaceIDs.contains(id)
+    }
+
+    /// Marks each workspace expanded iff its id is in `expandedIDs`, one `save()` for the whole diff and no
+    /// write when nothing changed. Backs Expand / Collapse Workspaces, which set every workspace at once;
+    /// per-row toggles use `setWorkspaceExpanded` instead.
+    public func setWorkspacesExpanded(_ expandedIDs: Set<UUID>) {
+        var changed = false
+        for index in workspaces.indices where !workspaces[index].isRoot {
+            let expanded = expandedIDs.contains(workspaces[index].id)
+            if workspaces[index].isExpanded != expanded {
+                workspaces[index].isExpanded = expanded
+                changed = true
+            }
+        }
+        if changed { save() }
     }
 }

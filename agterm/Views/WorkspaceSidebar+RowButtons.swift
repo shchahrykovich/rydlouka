@@ -54,11 +54,11 @@ extension WorkspaceSidebar.Coordinator {
     }
 
     @objc func rowButtonClicked(_ sender: NSButton) {
-        // the click must not fold the row too
-        pendingRowToggle?.cancel()
-        pendingRowToggle = nil
         guard let button = (sender as? RowButtonStrip.Button)?.button, let outline = outlineView,
               case let row = outline.row(for: sender), row >= 0, let node = outline.item(atRow: row) as? SidebarNode else { return }
+        // the click must not fold the row too
+        cancelRequestedFold(of: node.id)
+        foldBack.clickedAt = ProcessInfo.processInfo.systemUptime
         switch button.builtin {
         case .channel: newChannel(in: node.id)
         case .folder:
