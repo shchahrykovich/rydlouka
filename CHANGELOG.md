@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.17.0 - 2026-12-26
+
+### New Features
+
+- **Make files and folders in the folder view.** Right-click a folder, a file or the empty space in the Files list and choose **New File…** or **New Folder…**. A name that is already taken is refused, so nothing is replaced
+- the same menu opens a folder in the app chosen in Settings (**Open in Finder** by default) and has **Reveal in Finder**
+- **Previous Visible Session** and **Next Visible Session** in the Navigate menu skip sessions in folded workspaces and folders, and companions under a folded parent. They have no default shortcut: bind `previous_visible_session` and `next_visible_session` in `keymap.conf`, or run `rydloukactl session go --to prev-visible` or `next-visible`
+- drag the line above a sidebar panel to change its height, or run `rydloukactl sidebar panel height N`
+- `rydloukactl workspace new --after` or `--before` puts the new workspace next to another one
+- `rydloukactl insert --submit` presses Return after the text, for a page that sends on Return
+- `rydloukactl tree --json` reports the sessions selected in the sidebar as `sidebarSelection`
+
+### Improved
+
+- **A folded workspace, folder or companion group folds again when you leave it.** Selecting a session inside one opens it, and before it stayed open. To keep it open, open it by hand
+- the bar above a page shows the page title first, then its file or site
+- holding a shortcut for the next session, workspace or window, or for the font size, responds faster and stops sooner when you let go
+- shortcuts from `keymap.conf` come first in a focused terminal. A focused page gets most menu shortcuts first
+- `rydloukactl tree` uses less CPU when there are many sessions
+- the iPhone app, when you build it from this version: dictation into the terminal, word selection by touch and hold, the Mac's sidebar panels and the session info line in the session list, and renaming a paired host
+
+### Bug Fixes
+
+- **Open in Finder** on a folder that macOS shows as one file, such as an app, could run it. Rydlouka now refuses, and **Reveal in Finder** shows where it is
+- the `session restore` command of a pane did not run when a closed session or window was opened again
+- commands saved for the next launch were lost when Rydlouka quit after a launch whose window never opened
+- after a launch that restored many panes, `session restart` and `session lead` could refuse some of them
+- the hover buttons of a workspace could stay shown or disappear under a still pointer when the sidebar moved
+- ⌃P and Ctrl-Tab acted on the terminal window behind the quick terminal or Settings
+- the keyboard could be lost during a rename, in Find, in the dashboard, or after a split was hidden
+- ⌘F did not open Find on a markdown page that is a session of its own
+- typing and pasted files could reach a page before it was visible
+- sessions shown from another Mac: fixes for splits, closed panes, reconnecting and reopening a closed session. Update both Macs
+- a Codex session showed as active while a subagent went on working, and not as blocked while a prompt was open. Install the agent hooks again to get this
+- the tooltip of a page stayed on screen when the page was hidden or covered
+- the pink sidebar tint was hard to tell from the red one
+
 ## v1.16.0 - 2026-12-24
 
 ### New Features
