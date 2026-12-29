@@ -31,6 +31,10 @@ fi
 TAG="v$VERSION"
 DMG="$BUILD_DIR/rydlouka-$VERSION.dmg"
 
+# shellcheck source=scripts/release-space.sh disable=SC1091 # a per-file run does not follow it
+. "$ROOT/scripts/release-space.sh"
+require_free_space "$ROOT"
+
 # ── plugin manifest version ───────────────────────────────────────────────────
 # The agent skill also ships as a Claude Code / Codex plugin, and both plugin
 # managers key their install cache on the manifest "version" — an unbumped
@@ -287,4 +291,6 @@ else
   echo "==> cask bumped to $VERSION"
 fi
 rm -rf "$TAP_DIR"
+# everything is published by now, so a failed cleanup must not read as a failed release
+clean_release "$ROOT" "$VERSION" || echo "==> WARNING: could not delete all build output" >&2
 echo "==> done"

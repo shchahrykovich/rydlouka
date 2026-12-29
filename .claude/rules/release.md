@@ -2,6 +2,7 @@
 paths:
   - "scripts/release.sh"
   - "scripts/sign.sh"
+  - "scripts/release-space.sh"
   - "packaging/rydlouka.rb"
 ---
 
@@ -26,6 +27,9 @@ paths:
   the app was sealed no longer installs.
   Build the two packages one after the other. Side by side they ran Docker's 8 GB VM out of memory: the compiler was
   killed with signal 9 and the daemon stopped answering.
+- `release.sh` refuses to start with under 15 GB free (`AGTERM_RELEASE_FREE_GB` overrides), and after a publish deletes
+  the build output, so the next build starts from zero. It keeps this version's packages, the previous version's and the
+  Swift SDK download. A dry run or a failed release deletes nothing (`scripts/release-space.sh`).
 - `release.sh` copies `packaging/rydlouka.rb` into the tap only when the tap has no cask, then rewrites
   just `version` and `sha256`. Any other cask edit is made by hand in `shchahrykovich/homebrew-apps` too, and the
   two files must stay identical apart from those two lines. `packaging/agterm.rb` is upstream's and unused here.
