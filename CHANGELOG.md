@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.18.0 - 2026-12-29
+
+### New Features
+
+- **Reviews.** An agent can ask you to review a document, a git diff or a folder. Click a line to write a note, answer the questions, and press **Submit**: your notes and answers go back to the agent. Notes are saved as you type and come back after a restart. Try it with `rydloukactl review open plan.md`, `review open --diff HEAD~1` or `review open --folder .`
+- **Files page.** **File ▸ Files** shows the folder of the current terminal as a tree, with the picked file beside it. **Diff** shows what changed since the main branch. It also works for a session from another Mac or a Linux server. The folder view in the sidebar stays as it was
+- **Save a file from another host.** ⌘⌥-click a path in a remote session, and Rydlouka asks where to save the file on this Mac, up to 64 MB. Update both ends
+- **Run an action or a command by name.** `rydloukactl act toggle_split` runs a built-in action. `rydloukactl call session.split --args '{"mode":"on"}'` sends a command with JSON. `--list` shows the names
+- `rydloukactl call` can also run a method that an open HTML page offers
+- `open` rules in `keymap.conf` now work for files that Rydlouka has no page for, such as `*.xlsx`
+- `keymap.conf` can bind Ctrl-1 and Ctrl-2
+- the iPhone app, when you build it from this version: reviews, the Files page, and **Copy as Paragraph** for selected lines
+
+### Improved
+
+- text pages, markdown pages and reviews have their own text size. ⌘+ and ⌘− there no longer change web pages
+- a wide markdown table scrolls sideways, and its words are no longer cut into pieces
+- a mouse wheel scrolls text and markdown pages as fast as web pages
+- holding any shortcut for the next session or the font size repeats it, function keys included
+
+### Bug Fixes
+
+- after an app update, sessions that stayed open lost Accessibility, Screen Recording and the microphone. This works for sessions started in 1.18.0 or later
+- Rydlouka could start with no window and show only the question about update checks
+- a markdown table inside a quote crashed the app
+- the keyboard could leave the page or terminal you had just clicked, and typing went to another place
+- a program over one pane could end at once when it was opened right after another one closed
+- a file from another host could be saved cut off when it was replaced during the copy
+- the panel shown while files are pasted to another host closed after 30 seconds, though the copy went on
+- `session type` did not reach a scratch terminal that another Mac leads
+- a remote window could lose its folds and filter in a crash soon after it was reopened
+
 ## v1.17.0 - 2026-12-26
 
 ### New Features
