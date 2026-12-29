@@ -47,7 +47,7 @@ extension WorkspaceSidebar.Coordinator {
 }
 
 extension NSView {
-    var isUnderPointer: Bool {
+    var isUnderMouse: Bool {
         guard let window else { return false }
         return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }

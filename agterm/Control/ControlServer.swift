@@ -157,14 +157,16 @@ final class ControlServer {
     var remoteCatalogs: [UUID: RemoteCatalogLink] = [:]
     /// replicaPages are the pages this Mac shows for origins, by local page id; `ControlServer+RemotePage` owns them.
     var replicaPages: [UUID: ReplicaPageRecord] = [:]
-    /// remoteLinkRefusalHuds are the slot generations of the refusal panels a forwarded click opened, which a mirrored
-    /// HUD may replace; `ControlServer+RemoteLinkClick` owns them.
+    /// reviewHosts are the hosts that keep the reviews shown here since launch, for `review.*` about one, its answer included.
+    var reviewHosts: [UUID: String] = [:]
+    /// remoteLinkRefusalHuds are the slot generations of the refusal panels a forwarded click or a failed save opened,
+    /// which a mirrored HUD may replace; `ControlServer+RemoteLinkClick` owns them.
     var remoteLinkRefusalHuds: [UUID: Int] = [:]
-    /// remoteOpeners are the `open` rules this Mac runs on files another host offers, by the stream each click was
-    /// made on (`remoteConnectionIDs`); `ControlServer+RemoteOpener` owns them.
+    /// remoteOpeners are the `open` rules this Mac runs on files another host offers and the saves of such files, by the
+    /// stream each click was made on (`remoteConnectionIDs`); `ControlServer+RemoteOpener` owns them.
     lazy var remoteOpeners = RemoteOpeners()
     var remoteConnectionIDs: [UUID: UUID] = [:]
-    /// snapshotBook holds the files this Mac offered for viewers' `open` rules.
+    /// snapshotBook holds the files this Mac offered for viewers' `open` rules and saves.
     lazy var snapshotBook = SnapshotOfferBook(clock: { [unowned self] in hudClock() })
     /// pageLauncher and forwardLauncher start a page's channel helper and port forward; injectable so a hosted test needs no ssh.
     var pageLauncher: RemotePageLauncher = RemotePageProcess()
@@ -180,6 +182,10 @@ final class ControlServer {
     var pendingReplicaStates: Set<UUID> = []
     var replicaFlushScheduled = false
     var openWorkTracking = 0
+    /// Count a page call until its worker closes the socket, including the time spent writing a large reply.
+    nonisolated private let pageCallCount = OSAllocatedUnfairLock(initialState: 0)
+    var pageCallLimit = 128
+    var pageCallDeadline = Duration.seconds(30)
 
     nonisolated private func cachedWindows() -> [ControlWindowNode] {
         cacheLock.lock(); defer { cacheLock.unlock() }
@@ -366,7 +372,7 @@ final class ControlServer {
         // through `dispatch`, not the dispatcher, so a page request refreshes the window cache and reaches the
         // commands only the app's own switch handles
         HtmlOverlayRegistry.shared.dispatch = { [weak self] request in
-            await self?.dispatch(request) ?? ControlResponse(ok: false, error: "control is unavailable")
+            await self?.dispatchPage(request) ?? ControlResponse(ok: false, error: "control is unavailable")
         }
         HtmlOverlayRegistry.shared.windowID = { [weak library] store in library?.windowID(for: store)?.uuidString }
         HtmlOverlayRegistry.shared.closePageSession = { [weak actions] store, id in actions?.closePageSession(id, in: store) ?? false }
@@ -461,8 +467,9 @@ final class ControlServer {
         shutdownCatalogStreams()
         pageAttachments.shutdown()
         snapshotBook.shutdown()
-        stopRemoteCatalogs()
+        // first, since a catalog stops its rows one by one, each reporting a save it cuts off
         stopRemotePresentations()
+        stopRemoteCatalogs()
         guard let loop = listener else { return }
         loop.stop()
         listener = nil
@@ -679,9 +686,15 @@ final class ControlServer {
             return
         case .network:
             handedOff = true
+            let pageCall = request.cmd == .sessionOverlayCall
+            if pageCall { _ = fcntl(conn, F_SETFD, FD_CLOEXEC) }
             let runRequest: @Sendable () -> Void = {
-                defer { close(conn) }
-                _ = server.responseWriter(conn, runBlocking { await server.dispatch(request) })
+                defer {
+                    close(conn)
+                    if pageCall { server.pageCallCount.withLock { $0 -= 1 } }
+                }
+                let reply = runBlocking { await server.dispatch(request) }
+                _ = server.responseWriter(conn, pageCall ? boundedPageCallReply(reply) : reply)
             }
             let worker = Thread(block: runRequest)
             worker.name = "com.umputun.agterm.control.remote"
@@ -701,15 +714,20 @@ final class ControlServer {
         }
     }
 
-    /// Commands whose dispatch awaits an ssh round trip. `zmx.attach` re-resolves the remote first, so it
+    /// Commands that must leave the accept loop free. `zmx.attach` re-resolves the remote first, so it
     /// carries the same wait; local `zmx.list` blocks too, but bounded, and stays inline to keep cache order.
     /// `session.restart` waits on process exits for seconds, while the shell it starts calls this socket.
     nonisolated private static func waitsOnNetwork(_ cmd: Command) -> Bool {
         // companion creation may ssh to a remote parent's origin, which can be this Mac's own socket;
         // update.check waits on the feed, session.paste may copy files to an origin, session.rename may wait on
-        // an origin's answer, and remote.list on a self check that runs ssh -G
+        // an origin's answer, remote.list on a self check that runs ssh -G, a review's open on slow storage, its other
+        // commands on the host that keeps it, and closing a window or an overlay on a review saved there
+        // a page handler can call this socket itself while its caller waits, and a text page may be on another screen
         [.zmxTree, .zmxAttach, .zmxAttachGroup, .sessionRestart, .sessionRename, .sessionCompanionNew, .sessionCompanionDuplicate,
          .sessionCompanionPage, .sessionRemoteNew, .windowRemoteOpen, .updateCheck, .sessionPaste, .remoteList,
+         .reviewOpen, .reviewShow, .reviewNote, .reviewAnswer, .reviewSubmit, .reviewCancel, .reviewResult, .reviewMove, .reviewLater,
+         .windowClose, .sessionOverlayClose, .sessionOverlayCall, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlayFollow,
+         .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand,
          .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderTask].contains(cmd) || AutomationCommand.all.contains(cmd)
     }
 
@@ -797,7 +815,20 @@ final class ControlServer {
             if case .refused(let response) = route { return .reply(response) }
             return .remote(route)
         }
-        if Self.waitsOnNetwork(request.cmd) { return .network }
+        if Self.waitsOnNetwork(request.cmd) {
+            if request.cmd == .sessionOverlayCall {
+                let limit = pageCallLimit
+                let reserved = pageCallCount.withLock { count in
+                    guard count < limit else { return false }
+                    count += 1
+                    return true
+                }
+                guard reserved else {
+                    return .reply(ControlResponse(ok: false, error: OverlayCallError.serverBusy(limit), code: .busy))
+                }
+            }
+            return .network
+        }
         return .reply(await dispatch(request))
     }
 
@@ -827,7 +858,7 @@ final class ControlServer {
                 .surfaceCursor,
                 .sessionStatus, .sessionFlag, .sessionSnooze, .sessionUnsnooze, .sessionContext, .sessionInfo, .sessionProgress, .sessionTint,
                 .workspaceTint, .sessionSeen, .sessionIcon, .workspaceIcon, .iconGet, .sessionRestore, .notify,
-                .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .keymapRunPane,
+                .actionRun, .fontInc, .fontDec, .fontReset, .keymapReload, .keymapList, .keymapRun, .keymapRunPane,
                 .hooksReload, .hooksList, .browserClear, .browserLinks, .pageStyle,
                 .configReload, .themeSet, .themeList,
                 .sidebar, .sidebarMode, .sidebarFlaggedLayout, .sidebarDensity, .sidebarWorkspaceWeight, .sidebarExpand,
@@ -837,9 +868,10 @@ final class ControlServer {
                 .sessionPaste, .sessionPasteText, .sessionSelectAll,
                 .sessionSearch, .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize,
                 .sessionOverlayReload, .sessionOverlayNavigate,
-                .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText, .sessionOverlayPage,
+                .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText, .sessionOverlayPage, .sessionOverlayCall,
                 .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayFollow, .sessionOverlaySearch,
-                .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand, .sessionOverlayPin,
+                .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlayWrap, .sessionOverlayExpand,
+                .sessionOverlayPin,
                 .sessionBackground, .sessionText, .quick, .quickType, .quickText,
                 .windowNew, .windowList, .windowSelect, .windowGo,
                 .windowClose, .windowRename, .windowDelete, .windowResize, .windowMove, .windowZoom,
@@ -848,6 +880,7 @@ final class ControlServer {
                 .restoreClear, .restoreCapture, .restoreMode, .zmxList, .zmxPrune, .zmxKill, .zmxKillPane, .zmxReset, .zmxTree,
                 .zmxAttach, .zmxAttachGroup, .zmxPresent, .zmxScreen, .catalogSubscribe, .catalogOp, .sessionOverlayJobRun, .sessionOverlayPageServe, .dashboard, .version, .updateCheck, .remoteList,
                 .recentList, .recentOpen, .recentClear, .sessionRemoteNew, .questionAnswer, .questionPresence, .insert, .insertSubmit,
+                .reviewOpen, .reviewShow, .reviewNote, .reviewAnswer, .reviewSubmit, .reviewCancel, .reviewResult, .reviewMove, .reviewLater,
                 .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderAdd, .folderRemove, .folderList, .folderShow, .folderTask,
                 .folderMove, .folderSession, .folderTake, .folderOpen, .folderButtons, .workspaceButtons,
                 .resourceList, .resourceAdd, .resourceSet, .resourceShow, .resourceStart, .resourceStop, .resourceRemove,
@@ -876,92 +909,6 @@ final class ControlServer {
             return ControlResponse(ok: false, error: "debug.appearance is a UI-test-only seam")
         }
         return ControlResponse(ok: true, result: ControlResult(text: settingsModel.lastAppliedIsDark ? "dark" : "light"))
-    }
-
-    /// Project a window's workspace tree into the wire `ControlTree`, marking the active session and the
-    /// active workspace (`currentWorkspaceID`, what `--target active` resolves to — not necessarily the
-    /// selected session's owner, since an empty or foreground-created workspace becomes current on its own).
-    func buildTree(in store: AppStore) -> ControlTree {
-        let shellBasename = ProcessInfo.processInfo.environment["SHELL"].map(CommandRestore.basename)
-        let sessions = store.workspaces.flatMap(\.sessions)
-        var leaders: [String: pid_t]?
-        if ZmxForegroundRefreshPolicy.hasWrappedPane(in: sessions.filter { $0.remoteHost == nil }) {
-            if let zmxClient {
-                leaders = zmxClient.sessionLeaderPIDs()
-                zmxForegroundResolver?.acceptLeaderSnapshot(leaders)
-            } else {
-                zmxForegroundResolver?.refreshIfNeeded()
-            }
-        }
-        let attributions = liveAttributions(in: sessions, leaders: leaders)
-        // the projected window owns its quick terminal; find its id by store identity to read the live
-        // QuickTerminalController.isVisible (a nil controller — never opened, or tearing down — reads false).
-        let windowID = library.windowID(for: store)
-        // the window's dashboard controller (nil until WindowContentView registers it), read LIVE for the four
-        // dashboard read-backs: the keyboard-driven dashboard bypasses the command path, so a cache goes stale.
-        let dashboard = DashboardControllerRegistry.shared.controller(for: windowID)
-        var tree = store.controlTree(
-            paneForeground: { session in
-                (session.surface as? GhosttySurfaceView).flatMap {
-                    ForegroundProcess.running(for: $0, shellBasename: shellBasename,
-                                              zmxResolver: zmxForegroundResolver)
-                }
-            },
-            splitPaneForeground: { session in
-                (session.splitSurface as? GhosttySurfaceView).flatMap {
-                    ForegroundProcess.running(for: $0, shellBasename: shellBasename,
-                                              zmxResolver: zmxForegroundResolver)
-                }
-            },
-            liveAttribution: { attributions[$0]?.attribution },
-            liveHostStale: { attributions[$0]?.staleHost == true },
-            fontSize: { ($0.addressableSurface as? GhosttySurfaceView)?.currentFontSize() },
-            splitFontSize: { ($0.splitSurface as? GhosttySurfaceView)?.currentFontSize() },
-            scratchFontSize: { ($0.scratchSurface as? GhosttySurfaceView)?.currentFontSize() },
-            // both are app-level facts now that the quick terminal is one detached panel, so every projected
-            // window reports the same value for them rather than one of its own.
-            quickVisible: { QuickTerminalController.shared.isVisible },
-            zoomedSurface: {
-                if QuickTerminalController.shared.isZoomed { return TerminalZoomTarget.quick.controlID }
-                return windowID.flatMap { TerminalZoomRegistry.shared.controller(for: $0)?.target?.controlID }
-            },
-            // resolved through the projected window's registry entry on every tree build, and tree-only:
-            // window.list is cache-backed, so mirroring a GUI-resolved pick there would go stale.
-            pickPending: { windowID.flatMap { PickRegistry.shared.controller(for: $0)?.pending?.id } },
-            askPending: { windowID.flatMap { PickRegistry.shared.controller(for: $0)?.pendingAsk?.id } }, // GUI asks only
-            dashboardMembers: {
-                guard let dashboard, dashboard.isOpen else { return nil }
-                return dashboard.members.map(\.controlRef)
-            },
-            dashboardHighlighted: {
-                guard let dashboard, dashboard.isOpen else { return nil }
-                return dashboard.highlighted?.controlRef
-            },
-            dashboardFontSize: {
-                guard let dashboard, dashboard.isOpen else { return nil }
-                return dashboard.appliedFontSize
-            },
-            dashboardFontMode: {
-                guard let dashboard, dashboard.isOpen else { return nil }
-                switch dashboard.fontMode {
-                case .auto: return "auto"
-                case .fixed: return "fixed"
-                case .untouched: return "untouched"
-                }
-            },
-            app: identity,
-            liveReset: liveResetReadback(), indexUnsaved: library.indexUnsaved,
-            // the mirror the sidebars render from, so the read-back names what is on screen.
-            flaggedLayout: GhosttyApp.shared.flaggedViewLayout,
-            htmlZoom: HtmlOverlayRegistry.shared.zoom,
-            linkOpenMode: settingsModel.settings.effectiveLinkOpenMode,
-            sidebarDensity: GhosttyApp.shared.sidebarDensity,
-            sidebarWorkspaceWeight: GhosttyApp.shared.sidebarWorkspaceWeight, routes: actions.router?.sessionAddresses ?? [:]
-        )
-        tree.remote = windowID.flatMap(library.remoteNode(for:))
-        tree.catalogViewers = windowID.flatMap(originViewers)
-        tree.pageStyle = ControlPageStyle(settingsModel.settings.effectivePageStyle)
-        return tree
     }
 
     /// Creates a session in `workspaceID` of `store` with the `session.new` args (cwd default $HOME, optional

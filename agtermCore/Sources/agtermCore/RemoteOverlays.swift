@@ -20,7 +20,7 @@ public struct RemoteOverlaySlot: Equatable, Sendable {
     public var ended = false
     /// page is what the slot holds instead of a program; `job` is then the page id.
     public var page: RemotePage?
-    /// presenterSized marks a picture the presenter fitted itself, whose points only it knows, until a resize
+    /// presenterSized marks a picture or a review the presenter fitted itself, whose points only it knows, until a resize
     /// replaces its size whole.
     public var presenterSized = false
     /// request is a program's request as first made, sent again at each offer.
@@ -98,6 +98,12 @@ public struct RemotePage: Equatable, Sendable {
         return seq
     }
 
+    /// show makes a page that no presenter holds one to be shown by the next.
+    mutating func show() {
+        hidden = false
+        requested = nil
+    }
+
     /// apply takes the presenter's report, true when the reported visibility, a log's following, the search query or
     /// the wrap changed; counts alone never count. A report echoing the pending request's sequence settles it; an
     /// older one leaves the request pending.
@@ -111,12 +117,22 @@ public struct RemotePage: Equatable, Sendable {
         }
         hidden = state.hidden
         if let requested, state.appliedSeq >= requested.seq { self.requested = nil }
-        let textChanged = state.text.map { overlay.mirror($0) } ?? overlay.dropMarkdownReports()
-        return wasHidden != hidden || textChanged
+        let changed: Bool
+        if overlay.source.folderRoot != nil {
+            // a screen that has not read the folder yet says nothing of it, and what the last one showed is what it opens with
+            changed = state.folder.map { overlay.mirror($0, state.text) } ?? false
+        } else {
+            changed = state.text.map { overlay.mirror($0) } ?? overlay.dropViewerReports()
+        }
+        return wasHidden != hidden || changed
     }
 
-    /// apply takes the text state a `pageResult` carried; true on the same transitions as a report.
-    mutating func apply(_ text: PresentationTextState) -> Bool { overlay.mirror(text) }
+    /// apply takes the state a `pageResult` carried; true on the same transitions as a report.
+    mutating func apply(_ result: PresentationPageResult) -> Bool {
+        guard let folder = result.folder else { return result.state.map { overlay.mirror($0) } ?? false }
+        overlay.current = folder.shown.map { HtmlPageInfo(page: folder.root + "/" + $0, title: nil, canGoBack: false, canGoForward: false) }
+        return overlay.mirror(folder, result.state)
+    }
 }
 
 /// PageRefusal is a viewer that refused a page's move, at the session's lead report count `lead`.

@@ -70,8 +70,10 @@ struct AskTextEditor: NSViewRepresentable {
     /// routesVertical sends Up/Down to the dialog, for the free-form row of a choice list; a standalone field
     /// keeps them as caret movement.
     var routesVertical = false
-    /// onFocus runs when the one-line field takes first responder, so a click into it can move the list cursor.
+    /// onFocus runs when the editor takes first responder, so a click into it can move the list cursor or select its pane.
     var onFocus: (() -> Void)?
+    /// onPress runs before a mouse press in the multiline editor moves its caret.
+    var onPress: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -141,6 +143,8 @@ struct AskTextEditor: NSViewRepresentable {
             textView.string = text
             textView.delegate = context.coordinator
             textView.onSubmit = { context.coordinator.onKey(.activate) }
+            textView.onFocus = { [weak coordinator = context.coordinator] in coordinator?.onFocus?() }
+            textView.onPress = { [weak coordinator = context.coordinator] in coordinator?.onPress?() }
             textView.setAccessibilityIdentifier("ask-input")
             scroll.documentView = textView
             view = scroll
@@ -167,6 +171,7 @@ struct AskTextEditor: NSViewRepresentable {
         private(set) var onText: (String) -> Void = { _ in }
         private(set) var onKey: (AskKey) -> Void = { _ in }
         private(set) var onFocus: (() -> Void)?
+        private(set) var onPress: (() -> Void)?
         private var mode: ControlAskInputMode = .line
         private var foreground: NSColor = .textColor
         private var routesVertical = false
@@ -175,6 +180,7 @@ struct AskTextEditor: NSViewRepresentable {
             onText = editor.onText
             onKey = editor.onKey
             onFocus = editor.onFocus
+            onPress = editor.onPress
             mode = editor.mode
             foreground = editor.foreground
             routesVertical = editor.routesVertical
@@ -336,6 +342,19 @@ final class AskTextScrollView: NSScrollView {
 /// key equivalent, only while this view is first responder and no composition is in progress.
 final class AskTextView: NSTextView {
     var onSubmit: (() -> Void)?
+    var onFocus: (() -> Void)?
+    var onPress: (() -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { onFocus?() }
+        return became
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onPress?()
+        super.mouseDown(with: event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard window?.firstResponder === self, !hasMarkedText(), [36, 76].contains(event.keyCode),
@@ -454,9 +473,7 @@ struct AskChoiceList: View {
     @ViewBuilder
     private func marker(checked: Bool, current: Bool) -> some View {
         if style == .gui {
-            Image(systemName: form.multiple ? (checked ? "checkmark.square.fill" : "square")
-                                            : (checked ? "largecircle.fill.circle" : "circle"))
-                .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+            AskChoiceMarker(multiple: form.multiple, checked: checked, checkedColor: .accentColor, color: .secondary)
                 .frame(width: markerWidth)
         } else {
             Text(verbatim: form.multiple ? (checked ? "[x]" : "[ ]") : (checked ? "(•)" : "( )"))
@@ -464,5 +481,18 @@ struct AskChoiceList: View {
                 .fixedSize()
                 .frame(width: markerWidth, alignment: .leading)
         }
+    }
+}
+
+/// AskChoiceMarker is the checkbox or radio button before a choice.
+struct AskChoiceMarker: View {
+    let multiple: Bool
+    let checked: Bool
+    let checkedColor: Color
+    let color: Color
+
+    var body: some View {
+        Image(systemName: multiple ? (checked ? "checkmark.square.fill" : "square") : (checked ? "largecircle.fill.circle" : "circle"))
+            .foregroundStyle(checked ? checkedColor : color)
     }
 }

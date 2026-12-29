@@ -13,6 +13,24 @@ public extension ControlActions {
         .failure(.unsupported)
     }
 
+    func openReview(_: String?, window _: String?, options _: ControlReviewOpenOptions) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("review.open"))
+    }
+
+    func endReview(_: UUID, outcome _: ReviewOutcome, with _: ReviewAnswers?) async -> ReviewFailure? {
+        .refused(ControlActionsUnsupported.message("review"))
+    }
+
+    func moveReview(_: UUID, to _: String) async -> ReviewFailure? { .refused(ControlActionsUnsupported.message("review.move")) }
+
+    func putReviewAside(_: UUID) async -> ReviewFailure? { .refused(ControlActionsUnsupported.message("review.later")) }
+
+    var remoteReviews: Set<UUID> { [] }
+
+    func runRemoteReview(_ request: ControlRequest, id _: UUID) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message(request.cmd.rawValue))
+    }
+
     func messageQueued(_: UUID, from _: String?, to _: [MessageRecipient]) {}
 
     func pasteSessionText(_: String?, window _: String?, pane _: StatusPane?, paneID _: String?,
@@ -92,6 +110,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.page"))
     }
 
+    func callPage(_: PageCall) async -> PageCallOutcome {
+        .failure(.noService, ControlActionsUnsupported.message("session.overlay.call"))
+    }
+
     func setSessionOverlayFollow(_: String?, window _: String?, pane _: OverlayPane?,
                                  mode _: ControlToggleMode) async -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.follow"))
@@ -123,6 +145,14 @@ public extension ControlActions {
 
     func goSessionOverlayFiles(_: String?, window _: String?, pane _: OverlayPane?, to _: String) async -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.files"))
+    }
+
+    func openSessionOverlayFile(_: String?, window _: String?, pane _: OverlayPane?, path _: String) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.open.file"))
+    }
+
+    func setSessionOverlayDiff(_: String?, window _: String?, pane _: OverlayPane?, mode _: ControlToggleMode) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.diff"))
     }
 
     // outcomes live in agtermCore, so every host answers the read the same way and owes no conformance
@@ -239,6 +269,10 @@ public extension ControlActions {
 
     func pageStyle(_: PageStyle.Change) -> ControlResponse {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("page.style"))
+    }
+
+    func runAction(_: Action) -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message(Command.actionRun.rawValue))
     }
 
     func runCustomCommand(name _: String, target _: String?, window _: String?) -> ControlResponse {

@@ -14,6 +14,10 @@ extension ControlServer: ClosedPageReopening {
         guard let session = store.selectedSessionID.flatMap(store.session(withID:)), session.content == .terminal else {
             return ControlResponse(ok: false, error: "no terminal session to show the page over")
         }
+        // closing a review would cancel it
+        guard session.htmlOverlay?.source.reviewID == nil else {
+            return ControlResponse(ok: false, error: "a review is open over the session: finish it first")
+        }
         if session.htmlOverlay != nil, session.htmlOverlay?.replicaOf == nil { store.closeOverlay(session.id) }
         let response = openSessionOverlay(session.id.uuidString, window: nil, options: Self.reopenOptions(page))
         if response.ok { _ = library.takeClosedPage(id) }
@@ -56,6 +60,7 @@ extension ControlServer: ClosedPageReopening {
         case .text: source = .text(path: path, line: page.line)
         case .document: source = .document(path: path)
         case .pdf: source = .pdf(path: path)
+        case .files: source = .files(root: path)
         }
         let log = page.kind == .text && page.line == nil && TextPage.isLog(file: path)
         let viewer = source.kind.isViewer

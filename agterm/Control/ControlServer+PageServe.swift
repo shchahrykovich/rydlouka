@@ -35,14 +35,12 @@ extension ControlServer: PageServeHost {
 
     /// endRemotePage ends page `page` wherever its reservation sits, which also tells the presenter.
     func endRemotePage(_ page: UUID) {
-        for store in openStores {
-            for session in store.workspaces.flatMap(\.sessions) {
-                guard let slot = session.remoteOverlays.slot(job: page.uuidString) else { continue }
-                store.closeRemoteOverlay(session.id, pane: slot.pane)
-                return
-            }
-        }
+        for store in openStores where store.closeLostPage(page) { return }
     }
+
+    func folderStore(_ page: UUID) -> AppStore? { openStores.first { $0.remotePageClaimToken(page) != nil } }
+
+    func closeReview(_ id: UUID, _ exit: ReviewExit) -> ReviewFailure? { library.closeReview(id, exit) }
 
     func reofferLostPage(_ page: UUID) -> Bool { openStores.contains { $0.remotePageLost(page) } }
 
@@ -68,6 +66,13 @@ extension ControlServer: PageServeHost {
 
     func pageCandidateFailed(_ page: UUID, token: String) -> Bool {
         openStores.contains { $0.failPageCandidate(page, token: token) }
+    }
+
+    func localSessionPage(_ id: UUID) -> HtmlOverlay? {
+        for store in openStores where store.htmlOverlaySlot(id) != nil {
+            return store.htmlOverlay(withID: id)
+        }
+        return nil
     }
 
     /// remotePagePlace finds where page `page` is reserved now, nil once it ended or the viewer it was handed to left:

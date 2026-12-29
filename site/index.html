@@ -2378,22 +2378,22 @@
         <div class="opener">
           <h2>Leave a note on the diff.</h2>
           <p>
-            Keep the review in a companion under the session that made the change. Check the patch, mark the line you
-            want revised and switch back to the agent without losing your place. The page here is a custom one: your
-            agent can <a href="/docs#page-bridge-submit">build its own</a> and get your notes back.
+            An agent opens <a href="/docs#reviews">a review</a> of its patch, plan or HTML page over the session. Mark
+            the line you want revised, answer the questions it pinned to the text and press Submit: the agent gets your
+            notes back and goes on. A review follows you to another Mac or to the iPhone, notes included.
           </p>
         </div>
         <figure>
-          <a href="/assets/screenshot-diff-note.webp" title="Enlarge"
+          <a href="/assets/docs-review-changes.webp" title="Enlarge"
             ><img
-              src="/assets/screenshot-diff-note.webp"
+              src="/assets/docs-review-changes.webp"
               width="2374"
               height="1392"
               loading="lazy"
-              alt="An inline note on line 40 of ControlServer.swift asks to document when the App Nap activity ends."
+              alt="A diff of CatalogProjection.swift with a note under an added line and an answered question further down."
           /></a>
           <figcaption>
-            The note on the added line reads “say here that it is released when the socket closes”.
+            The yellow card is a note on the added line, the red one a question the agent pinned there.
           </figcaption>
         </figure>
       </section>
@@ -2654,7 +2654,8 @@
           <div role="group" aria-label="Built-in file viewers">
             <button aria-pressed="true">Markdown</button><button aria-pressed="false">Source</button
             ><button aria-pressed="false">Live log</button><button aria-pressed="false">Patch</button
-            ><button aria-pressed="false">JSON Lines</button><button aria-pressed="false">Image</button>
+            ><button aria-pressed="false">JSON Lines</button><button aria-pressed="false">Image</button
+            ><button aria-pressed="false">Folder</button>
           </div>
           <div aria-live="polite">
             <figure>
@@ -2738,6 +2739,20 @@
               /></a>
               <figcaption>
                 The image viewer shows agterm’s app icon artwork over the shell. It opens PNG, JPG, GIF and WebP files.
+              </figcaption>
+            </figure>
+            <figure hidden>
+              <a href="/assets/screenshot-files.webp" title="Enlarge"
+                ><img
+                  src="/assets/screenshot-files.webp"
+                  width="2374"
+                  height="1392"
+                  loading="lazy"
+                  alt="The agterm repository as a tree with an M on the changed LinkOpener.swift, and that file beside it."
+              /></a>
+              <figcaption>
+                <a href="/docs#files">Files</a> shows a whole repository or any folder as a tree. Letters mark what
+                changed since the main branch, and Diff shows the changes of the open file.
               </figcaption>
             </figure>
           </div>

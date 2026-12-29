@@ -9,6 +9,8 @@ private let replicaLogger = Logger(subsystem: "com.umputun.agterm", category: "R
 struct ReplicaPageRecord {
     var page: ReplicaPage
     let channel: PageServeClient?
+    /// review is the review the page shows, which has text to send after the page is gone.
+    var review: ReviewReplica?
     /// poolUser is the ssh channel a catalog row's page holds in `pool` for as long as it is shown; the pool is kept
     /// here because a closed row is gone from its store before its page is released.
     var poolUser: String?
@@ -68,8 +70,11 @@ extension ControlServer {
         let channel = argv.map { _ in PageServeClient() }
         replicaPages[local] = ReplicaPageRecord(session: id, origin: origin, channel: channel, poolUser: poolUser, pool: pool,
                                                 offer: page.offer)
+        let review = slot.page.source.reviewID == nil ? nil : channel.map { ReviewReplica($0) }
+        replicaPages[local]?.review = review
+        if let id = slot.page.source.reviewID { reviewHosts[id] = session.remoteHost }
         _ = HtmlOverlayRegistry.shared.page(for: slot.page, store: store, backgroundColor: page.backgroundColor,
-                                            replica: channel.map { HtmlReplicaLink.over($0) })
+                                            replica: channel.map { HtmlReplicaLink.over($0, review: review) })
         if let channel, let argv {
             channel.onClose = { [weak self, weak store] in
                 self?.replicaPages[local]?.page.channelLost = true
@@ -79,7 +84,8 @@ extension ControlServer {
                 let launcher = pageLauncher
                 Task { @MainActor [weak self] in
                     let ready = await pool.ready(path)
-                    guard self?.replicaPages[local]?.channel === channel else { return }
+                    // a review released before this waits for its channel to start or close
+                    guard self?.replicaPages[local] != nil else { return channel.close("page closed") }
                     guard ready else { return channel.close("no connection to \(pool.host)") }
                     channel.start(argv, launcher: launcher)
                 }
@@ -136,11 +142,17 @@ extension ControlServer {
     func replicaPageReleased(_ local: UUID) {
         guard let record = replicaPages.removeValue(forKey: local) else { return }
         record.forward?.stop()
-        record.poolUser.map { record.pool?.release($0) }
         pendingReplicaStates.remove(local)
         remoteClients[record.page.session]?.answer(.pageClosed(record.page.closed))
+        let release: @MainActor () -> Void = { record.poolUser.map { record.pool?.release($0) } }
+        if let review = record.review, record.channel?.closed == false {
+            record.channel?.onClose = release
+            Task { await review.finish() }
+            return
+        }
         record.channel?.onClose = nil
         record.channel?.close("page closed")
+        release()
     }
 
     /// closeOriginPage takes down the page the origin closed; one it withdrew after a lost channel is reported back as
@@ -173,7 +185,7 @@ extension ControlServer {
         case .browser: refusal = registry.navigate(local, .browser)
         case .resize: store.resizeReplicaPage(command.page, forSession: id, sizePercent: command.sizePercent,
                                               points: command.points, merge: command.merge == true)
-        case .follow, .search, .wrap, .expand, .changes, .files: return
+        case .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff: return
         }
         if let refusal {
             replicaLogger.notice("origin request \(command.action.rawValue, privacy: .public) not applied: \(refusal, privacy: .public)")
@@ -191,7 +203,7 @@ extension ControlServer {
             guard let self, let store = library.store(forSession: id), let slot = store.replicaPage(command.page, forSession: id),
                   slot.page.id == local else { return nil }
             let response = await runTextPageAction(action, in: store, sessionID: id, pane: slot.pane)
-            return (response, store.replicaPageState(local, appliedSeq: replicaPages[local]?.page.appliedSeq ?? 0)?.text)
+            return (response, store.replicaPageState(local, appliedSeq: replicaPages[local]?.page.appliedSeq ?? 0))
         }, answer: { [weak self] result in
             if !result.ok { replicaLogger.notice("origin request \(command.action.rawValue, privacy: .public) not applied: \(result.error ?? "", privacy: .public)") }
             self?.remoteClients[id]?.answer(.pageResult(result))
@@ -219,7 +231,8 @@ extension ControlServer {
         pendingReplicaStates.removeAll()
         for local in pages {
             guard let record = replicaPages[local], let store = library.store(forSession: record.page.session),
-                  let state = store.replicaPageState(local, appliedSeq: record.page.appliedSeq) else { continue }
+                  var state = store.replicaPageState(local, appliedSeq: record.page.appliedSeq) else { continue }
+            state.folderChange = store.takeFolderChange(local)
             remoteClients[record.page.session]?.answer(.pageState(record.page.stamped(state)))
         }
     }

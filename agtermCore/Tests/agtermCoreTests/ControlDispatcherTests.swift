@@ -4,6 +4,30 @@ import Testing
 
 @MainActor
 struct ControlDispatcherTests {
+    @Test func actionRunIgnoresNullParams() async throws {
+        let actions = MockControlActions()
+        let json = #"{"cmd":"action.run","args":{"name":"toggle_sidebar","params":null}}"#
+        let request = try JSONDecoder().decode(ControlRequest.self, from: Data(json.utf8))
+        #expect(await ControlDispatcher(actions: actions).dispatch(request)?.ok == true)
+        #expect(actions.calls == [.actionRun(.toggleSidebar)])
+    }
+
+    @Test func actionsUseTheCurrentUIAndRejectExplicitAddresses() async {
+        let actions = MockControlActions()
+        let dispatcher = ControlDispatcher(actions: actions)
+        let args = ControlArgs(name: "toggle_split")
+        let result = await dispatcher.dispatch(ControlRequest(cmd: .actionRun, args: args))
+        #expect(result?.ok == true)
+        for request in [ControlRequest(cmd: .actionRun, target: "abc", args: args),
+                        ControlRequest(cmd: .actionRun, args: ControlArgs(name: "toggle_split", window: "abc")),
+                        ControlRequest(cmd: .actionRun, args: ControlArgs(name: "unknown")),
+                        ControlRequest(cmd: .actionRun)] {
+            let refused = await dispatcher.dispatch(request)
+            #expect(refused?.ok == false)
+        }
+        #expect(actions.calls == [.actionRun(.toggleSplit)])
+    }
+
     @Test func sessionSelectGoCloseAndRenameRouteThroughActions() async {
         let actions = MockControlActions()
         let dispatcher = ControlDispatcher(actions: actions)

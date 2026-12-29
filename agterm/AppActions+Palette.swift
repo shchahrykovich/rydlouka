@@ -54,6 +54,7 @@ extension AppActions {
             otherWindowHasKey: WindowRegistry.shared.otherWindowHasKey,
             activeSessionHasOverlay: activeStore?.activeSession?.hideableOverlaySlots(nil).isEmpty == false,
             activeSessionShowsPage: !quickTerminal.holdsKey && activeStore?.windowView == .terminal && activeStore?.activeSession?.reloadablePage != nil,
+            terminalCovered: activeStore.map { $0.windowView != .terminal } == true,
             activeSessionIsPage: activeStore?.activeSession?.content == .page,
             activeSessionPageHasFind: activeStore?.activeSession?.searchablePage != nil,
             activeSessionIsCompanion: activeStore?.activeSession?.parentID != nil,
@@ -135,6 +136,7 @@ extension AppActions {
         case .swapPanes: swapActiveSessionPanes()
         case .toggleScratch: toggleScratch()
         case .toggleOverlay: toggleOverlays()
+        case .openFiles: openFiles()
         case .reloadPage: reloadPage()
         case .toggleTerminalZoom: toggleTerminalZoom()
         case .toggleSidebar: toggleSidebar()

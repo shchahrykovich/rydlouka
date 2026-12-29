@@ -1,6 +1,6 @@
 import XCTest
 @testable import agterm
-import agtermCore
+@testable import agtermCore
 
 @MainActor
 final class ControlServerRecentTests: XCTestCase {
@@ -63,6 +63,23 @@ final class ControlServerRecentTests: XCTestCase {
         XCTAssertTrue(store.session(withID: first.id) === first)
         XCTAssertTrue(store.session(withID: second.id) === second)
         XCTAssertEqual(server.listRecentClosed().result?.recent, [])
+    }
+
+    func testReopeningAPageLeavesAnOpenReviewAlone() throws {
+        let store = try XCTUnwrap(library.activeStore)
+        let session = try XCTUnwrap(store.addSession(toWorkspace: store.addWorkspace(name: "project").id, cwd: "/tmp"))
+        store.selectSession(session.id)
+        let page = ClosedPage(kind: .url, path: nil, url: URL(string: "https://example.invalid/"), sizePercent: nil, title: "page")
+        library.recordClosedPage(page)
+        let review = ReviewSource(review: Review(title: "plan", path: "/tmp/plan.txt", kind: .document), text: "one\n",
+                                  content: .document("one\n", blocks: false))
+        let id = try store.openReview(review, in: session.id, pane: nil).get()
+
+        XCTAssertFalse(server.reopenClosedPage(page.id, in: store).ok)
+
+        XCTAssertEqual(session.htmlOverlay?.source.reviewID, id)
+        XCTAssertEqual(library.closedPages.map(\.id), [page.id])
+        _ = store.endReview(id, .cancelled, by: .control)
     }
 
     // another Mac's reopen waited 20 s for a session it could not attach while its hidden split had no shell

@@ -34,6 +34,11 @@ public enum MarkdownPage {
         /// since the two parsers encode a reference differently.
         public let reference: String
         public let path: String
+
+        public init(reference: String, path: String) {
+            self.reference = reference
+            self.path = path
+        }
     }
 
     /// Embedded is the pictures a page carries: each file's data URI once in `uris`, and every reference that
@@ -89,10 +94,27 @@ public enum MarkdownPage {
         remoteImageReferences(sources: imageSources(in: markdown), folder: folder)
     }
 
+    #if !os(iOS)
+    /// folderImageReferences resolves the picture `sources` of `document` on a Files page, which may lie anywhere in its `root`.
+    public static func folderImageReferences(sources: [String], document: String, root: String) -> [Image] {
+        references(sources) { isMarkdown($0) ? nil : FileTreeReader.picture($0, in: document, root: root) }
+    }
+    #endif
+
     /// remoteImageReferences resolves picture `sources` a caller already took from its own parse, as the markdown
     /// form does.
     public static func remoteImageReferences(sources: [String], folder: String) -> [Image] {
         references(sources) { isMarkdown($0) ? nil : lexicalPath($0, folder: folder) }
+    }
+
+    /// remoteImageReferences is `folderImageReferences` for a folder on another machine, which judges each one again as it reads it.
+    public static func remoteImageReferences(sources: [String], document: String, root: String) -> [Image] {
+        references(sources) { isMarkdown($0) ? nil : FileTree.picture($0, in: document, root: root).map { root + "/" + $0 } }
+    }
+
+    /// remoteImageReferences is the same for a caller with the whole markdown text.
+    public static func remoteImageReferences(in markdown: String, document: String, root: String) -> [Image] {
+        remoteImageReferences(sources: imageSources(in: markdown), document: document, root: root)
     }
 
     /// linkGrant is what a page opened on `path` may follow links within, nil when its links stay text: a relative
@@ -116,7 +138,7 @@ public enum MarkdownPage {
         return isMarkdown(file) && file != grant.root && HtmlOverlay.contains(grant.root, file) ? lexical : nil
     }
 
-    private static func isMarkdown(_ path: String) -> Bool {
+    static func isMarkdown(_ path: String) -> Bool {
         LinkPolicy.markdownExtensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased())
     }
 
@@ -132,7 +154,7 @@ public enum MarkdownPage {
 
     /// imageSources lists every picture reference in document order, as the parser hands it over. Off Darwin it
     /// needs swift-markdown, and without it a page embeds no pictures.
-    private static func imageSources(in markdown: String) -> [String] {
+    static func imageSources(in markdown: String) -> [String] {
         #if canImport(Darwin)
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full)
         guard let parsed = try? AttributedString(markdown: markdown, options: options) else { return [] }

@@ -18,8 +18,8 @@ public struct ControlDispatcher {
             return ControlResponse(ok: false, error: "operation receipts are not taken by this agterm")
         }
         switch request.cmd {
-        case .tree:
-            return actions.controlTree(window: request.args?.window)
+        case .actionRun: return dispatchAction(request)
+        case .tree: return actions.controlTree(window: request.args?.window)
         case .eventsRead:
             return dispatchEventsRead(request)
         case .sessionCloseChecked:
@@ -46,12 +46,14 @@ public struct ControlDispatcher {
                 .sessionOverlayClose, .sessionOverlayResize, .sessionOverlayReload, .sessionOverlayNavigate,
                 .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText, .sessionOverlayPage,
                 .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayFollow,
-                .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand,
+                .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlayWrap, .sessionOverlayExpand,
                 .sessionOverlayPin, .sessionBackground,
                 .sessionText:
             return await dispatchSessionSurfaceCommand(request)
-        case .sessionOverlayJobRun, .sessionOverlayPageServe:
-            return dispatchSessionOverlayCommand(request)
+        case .sessionOverlayJobRun, .sessionOverlayPageServe, .sessionOverlayCall:
+            return await dispatchSessionOverlayCommand(request)
+        case .reviewOpen, .reviewShow, .reviewNote, .reviewAnswer, .reviewSubmit, .reviewCancel, .reviewResult, .reviewMove, .reviewLater:
+            return await dispatchReviewCommand(request)
         case .sessionCompanionNew, .sessionCompanionPage, .sessionPage, .sessionCompanionDuplicate, .sessionCompanionConvert,
                 .sessionCompanionMove, .sessionCompanionPromote, .sessionCompanionPageAttach, .sessionCollapse, .sessionExpand:
             return await dispatchCompanionCommand(request)
@@ -568,8 +570,8 @@ public struct ControlDispatcher {
             return actions.setSessionOverlayPin(request.target, window: request.args?.window, mode: mode)
         case .sessionOverlayOpen, .sessionOverlayClose, .sessionOverlayResize, .sessionOverlayReload,
              .sessionOverlayNavigate, .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy,
-             .sessionOverlayText, .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle:
-            return dispatchSessionOverlayCommand(request)
+             .sessionOverlayText, .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayOpenFile, .sessionOverlayDiff:
+            return await dispatchSessionOverlayCommand(request)
         case .sessionBackground:
             return dispatchSessionBackground(request)
         case .sessionText:
@@ -847,5 +849,17 @@ public struct ControlDispatcher {
         default:
             preconditionFailure("unexpected window command: \(request.cmd.rawValue)")
         }
+    }
+}
+
+extension ControlDispatcher {
+    private func dispatchAction(_ request: ControlRequest) -> ControlResponse {
+        guard let name = request.args?.name, let action = Action(rawValue: name) else {
+            return ControlResponse(ok: false, error: "unknown action: \(request.args?.name ?? "")")
+        }
+        guard request.target == nil, request.args == ControlArgs(name: name) else {
+            return ControlResponse(ok: false, error: "action.run takes only a name and acts on the current UI")
+        }
+        return actions.runAction(action)
     }
 }

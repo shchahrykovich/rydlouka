@@ -167,10 +167,23 @@ public enum TextPage {
         return sections
     }
 
-    /// hunkCounts reads a hunk header's old and new line counts, each 1 when the header leaves it out.
     private static func hunkCounts(_ row: String) -> (Int, Int)? {
-        guard row.hasPrefix("@@ "), let match = row.firstMatch(of: /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/) else { return nil }
-        return (match.1.flatMap { Int($0) } ?? 1, match.2.flatMap { Int($0) } ?? 1)
+        hunkHeader(row).map { ($0.oldCount, $0.newCount) }
+    }
+
+    /// HunkHeader is where a hunk starts on each side and how many lines it has there.
+    struct HunkHeader {
+        let old: Int
+        let oldCount: Int
+        let new: Int
+        let newCount: Int
+    }
+
+    /// hunkHeader reads a hunk header, each count 1 when the header leaves it out.
+    static func hunkHeader(_ row: String) -> HunkHeader? {
+        guard row.hasPrefix("@@ "), let match = row.firstMatch(of: /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/),
+              let old = Int(match.1), let new = Int(match.3) else { return nil }
+        return HunkHeader(old: old, oldCount: match.2.flatMap { Int($0) } ?? 1, new: new, newCount: match.4.flatMap { Int($0) } ?? 1)
     }
 
     /// diffLayout reads a patch's shown rows, escapes already removed and every break a LF. nil when no row sits in a
@@ -238,7 +251,7 @@ public enum TextPage {
 
     /// unquoted decodes the C-style quoted path git writes for unusual names, whose octal escapes are UTF-8 bytes,
     /// and returns where the closing quote ends.
-    private static func unquoted(_ quoted: String) -> (value: String, end: String.Index) {
+    static func unquoted(_ quoted: String) -> (value: String, end: String.Index) {
         var bytes: [UInt8] = []
         var index = quoted.index(after: quoted.startIndex)
         while index < quoted.endIndex {
@@ -303,15 +316,17 @@ public enum TextPage {
     /// log page stays raw, since its follow shift and search restore count file lines. `top`, the file line a rebuilt
     /// page of either reopens under its bar, replaces `anchor`, a pixel offset that belongs to the other layout.
     /// A `bare` page has no bar and no keys of its own.
+    /// `changes` lays the text out as the patch of one file, without its header and with that file's line numbers.
     public static func html(text: String, language: String?, line: Int?, style: String, log: TextLogState? = nil,
                             anchor: Double? = nil, search: SearchState? = nil, change: Int? = nil,
                             entered: Bool = false, file: Int? = nil, wrap: Bool = false, expand: Bool = false,
-                            top: Int? = nil, bare: Bool = false) -> String {
+                            top: Int? = nil, bare: Bool = false, changes: Bool = false) -> String {
         var text = text
+        let language = changes ? diffLanguage : language
         let table = language.map(tableLanguages.contains) ?? false
         let records = log == nil && (table || language == recordsLanguage)
         let layout = records && expand ? expanded(text, language: language) : nil
-        let language = grammar(language)
+        let grammar = Self.grammar(language)
         var attributes = ""
         if records {
             attributes += table ? " data-table" : " data-jsonl"
@@ -322,8 +337,8 @@ public enum TextPage {
             if let top, top >= 0 { attributes += " data-top=\"\(top)\"" }
         }
         let highlighted = text.utf8.count <= maxHighlightBytes
-        if log == nil, language == diffLanguage {
-            attributes += " data-diff"
+        if log == nil, grammar == diffLanguage {
+            attributes += changes ? " data-diff=\"file\"" : " data-diff"
             if let change, change > 0 { attributes += " data-change=\"\(change)\"" }
             if entered { attributes += " data-entered" }
             if let file, file > 0 { attributes += " data-file=\"\(file)\"" }
@@ -333,7 +348,7 @@ public enum TextPage {
             if !files.isEmpty, let json = try? encoder.encode(files) {
                 attributes += " data-files=\"\(MarkdownPage.escaped(String(decoding: json, as: UTF8.self)))\""
             }
-            let sections = diffSections(in: text)
+            let sections = changes ? [] : diffSections(in: text)
             if !sections.isEmpty, let json = try? encoder.encode(sections) {
                 attributes += " data-sections=\"\(MarkdownPage.escaped(String(decoding: json, as: UTF8.self)))\""
             }
@@ -344,8 +359,8 @@ public enum TextPage {
                 attributes += " data-query=\"\(MarkdownPage.escaped(search.query))\" data-current=\"\(search.current)\""
             }
         }
-        if let language, highlighted {
-            attributes += " data-language=\"\(MarkdownPage.escaped(language))\""
+        if let grammar, highlighted {
+            attributes += " data-language=\"\(MarkdownPage.escaped(grammar))\""
         }
         if let log {
             attributes += " data-log data-following=\"\(log.following)\""
@@ -418,10 +433,15 @@ public struct DiffLayout: Equatable, Sendable {
         var order: [Int] = []
         for (index, row) in rows.enumerated() {
             let changed = row.kind == .removed || row.kind == .added
+            // two files laid out with nothing between them are two changes
+            if let open = change, rows[index - 1].hunk != row.hunk {
+                changes.append(open)
+                change = nil
+            }
             if changed {
                 change = change.map { $0.lowerBound...index } ?? index...index
                 if band == nil { band = index }
-                if index + 1 == rows.count || rows[index + 1].kind != row.kind {
+                if index + 1 == rows.count || rows[index + 1].kind != row.kind || rows[index + 1].hunk != row.hunk {
                     bands.append(((band ?? index)...index, row.kind == .added))
                     band = nil
                 }

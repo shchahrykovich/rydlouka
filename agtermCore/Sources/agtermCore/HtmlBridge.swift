@@ -79,8 +79,12 @@ public struct HtmlBridgeError: Error, Equatable, Sendable {
 public enum HtmlBridge {
     // streams and post-reply work need more than one request and reply; the page read would let a file page shown
     // on another Mac read a page rendered here with this Mac's logins; insert would let a page type into another editor
-    private static let refused: Set<Command> = [.zmxPresent, .catalogSubscribe, .sessionOverlayJobRun, .sessionOverlayPageServe, .zmxReset,
-                                                .sessionCompanionPageAttach, .sidebarPanelAttach, .sessionOverlayPage, .insert, .insertSubmit]
+    // a page call would let one page run another page's code
+    // action.run acts on the Mac's current selection even when the page belongs to another session
+    private static let refused: Set<Command> = [.actionRun, .zmxPresent, .catalogSubscribe, .sessionOverlayJobRun, .sessionOverlayPageServe, .zmxReset,
+                                                .sessionCompanionPageAttach, .sidebarPanelAttach, .sessionOverlayPage, .sessionOverlayCall, .insert, .insertSubmit,
+                                                .reviewOpen, .reviewShow, .reviewNote, .reviewAnswer, .reviewSubmit, .reviewCancel, .reviewResult,
+                                                .reviewMove, .reviewLater]
     // commands that cannot default to the page's session
     private static let notSessionTargeted: Set<Command> = [.sessionNew, .sessionRemoteNew, .sessionGo, .sessionUndo, .sessionCloseChecked, .sessionOverlayJobRun,
                                                                   .sessionOverlayPageServe]
@@ -91,13 +95,10 @@ public enum HtmlBridge {
                                                    .sessionOverlayNavigate, .sessionOverlaySubmit,
                                                    .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle,
                                                    .sessionOverlayFollow, .sessionOverlaySearch, .sessionOverlayChanges,
-                                                   .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand]
+                                                   .sessionOverlayFiles, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlayWrap,
+                                                   .sessionOverlayExpand]
     // these read `args.targets` in place of `target`
     private static let batched: Set<Command> = [.sessionClose, .sessionTerminate, .sessionMove, .sessionDetach]
-    // these take their window as `target`, not as `args.window`
-    private static let windowTargeted: Set<Command> = [.windowClose, .windowSelect, .windowRename, .windowDelete,
-                                                       .windowResize, .windowMove, .windowZoom, .windowFullscreen,
-                                                       .windowMinimize]
     // these take their window only as `args.window`
     private static let windowScoped: Set<Command> = [.sidebarPanelOpen, .sidebarPanelClose, .sidebarPanelReload, .sidebarPanelCollapse,
                                                      .sidebarPanelExpand, .sidebarPanelHeight, .sidebarExpand, .sidebarCollapse, .sidebarWidth, .sidebarMode,
@@ -136,6 +137,15 @@ public enum HtmlBridge {
         }
     }
 
+    /// reviewRefusal answers a page's request that would close a review, nil for any other. `holdsReview` resolves the
+    /// slot as the command would.
+    public static func reviewRefusal(_ request: ControlRequest,
+                                     holdsReview: (_ target: String?, _ window: String?, _ pane: OverlayPane?) -> Bool) -> ControlResponse? {
+        guard [.sessionOverlayClose, .sessionOverlaySubmit].contains(request.cmd),
+              holdsReview(request.target, request.args?.window, request.args?.pane.flatMap(OverlayPane.init(controlName:))) else { return nil }
+        return ControlResponse(ok: false, error: "\(request.cmd.rawValue): a page cannot end a review")
+    }
+
     private static func decode(_ data: Data) -> Result<ControlRequest, HtmlBridgeError> {
         let decoded: ControlRequest
         do {
@@ -144,6 +154,8 @@ public enum HtmlBridge {
             return .failure(HtmlBridgeError(message: ControlWire.invalidRequestMessage(error)))
         }
         guard !refused.contains(decoded.cmd) else { return .failure(.unsupported(decoded.cmd.rawValue)) }
+        // listing a repository runs git, which can run a program the repository names
+        guard decoded.args?.folder == nil, decoded.args?.review?.open?.kind != .folder else { return .failure(HtmlBridgeError(message: "a page cannot open a folder")) }
         return .success(decoded)
     }
 
@@ -180,7 +192,7 @@ public enum HtmlBridge {
         guard addressed(request) else { return false }
         // they read no window at all
         if [.sidebar, .windowGo].contains(request.cmd) { return true }
-        if windowTargeted.contains(request.cmd) || [.windowRemoteDismiss, .windowRemoteReconnect].contains(request.cmd) {
+        if request.cmd.takesWindowTarget {
             return request.target?.trimmedOrNil == nil
         }
         if let window = request.args?.window { return window.trimmedOrNil == nil }
@@ -231,7 +243,7 @@ public enum HtmlBridge {
                 guard let session else { return .failure(.noSelectedSession) }
                 request.target = session.uuidString
                 if ownOverlay.contains(request.cmd), args.pane == nil { args.pane = pane?.rawValue }
-            } else if windowTargeted.contains(request.cmd) {
+            } else if request.cmd.takesWindowTarget, request.cmd != .windowRemoteDismiss, request.cmd != .windowRemoteReconnect {
                 request.target = window
             } else {
                 args.window = window

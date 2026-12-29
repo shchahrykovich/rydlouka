@@ -5,13 +5,13 @@ import Foundation
 /// file, so its reopen is a click forwarded to that row.
 public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case file, url, image, markdown, text, document, pdf
+        case file, url, image, markdown, text, document, pdf, files
     }
 
     public let id: UUID
     public let closedAt: Date
     public let kind: Kind
-    /// path is the file the page showed, on `host` when one is set; nil for a URL page.
+    /// path is the file or folder the page showed, on `host` when one is set; nil for a URL page.
     public let path: String?
     public let url: URL?
     public let line: Int?
@@ -73,7 +73,11 @@ public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
         case .text(let file, let at): (kind, path, line) = (.text, file, at)
         case .document(let file): (kind, path) = (.document, file)
         case .pdf(let file): (kind, path) = (.pdf, file)
-        case .unreadable: return nil
+        case .files(let root):
+            // a forwarded click opens a file there, never a folder
+            guard page.replicaOf == nil else { return nil }
+            (kind, path) = (.files, page.filesRoot ?? root)
+        case .unreadable, .review: return nil
         case .replica(let file, let content):
             path = file
             switch content {

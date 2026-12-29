@@ -87,9 +87,9 @@ public struct Agtermctl: ParsableCommand {
     public static let configuration = CommandConfiguration(
         commandName: ForkBranding.cliName,
         abstract: "Drive agterm over its control socket, and install its terminfo entry on other hosts.",
-        subcommands: [Tree.self, Events.self, Workspace.self, Session.self, Surface.self, Dashboard.self, Window.self, Quick.self,
+        subcommands: [Act.self, Call.self, Tree.self, Events.self, Workspace.self, Session.self, Surface.self, Dashboard.self, Window.self, Quick.self,
                       Sidebar.self, Notify.self, Msg.self, Font.self, Keymap.self, Hooks.self, Browser.self, Page.self, Config.self, Theme.self, Pick.self,
-                      Ask.self, AgentQuestion.self, Question.self, Phone.self, Restore.self,
+                      Ask.self, ReviewCommand.self, AgentQuestion.self, Question.self, Phone.self, Restore.self,
                       Recent.self, Remote.self, Zmx.self, Catalog.self, IconCommand.self, Terminfo.self, Paste.self, Insert.self] + hostSubcommands + [Clipboard.self, Update.self, Version.self]
     )
 

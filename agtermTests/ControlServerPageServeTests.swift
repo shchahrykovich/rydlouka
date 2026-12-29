@@ -230,6 +230,16 @@ final class ControlServerPageServeTests: XCTestCase {
         return (client, reply)
     }
 
+    func testCallReportsWhenAnotherDeviceShowsThePage() async throws {
+        let fix = try fixture()
+        let id = try openFile(fix)
+        var args = ControlArgs()
+        args.method = "comments.name"
+        let response = await fix.server.dispatch(ControlRequest(cmd: .sessionOverlayCall, target: id.uuidString, args: args))
+        XCTAssertEqual(response.code, .noService)
+        XCTAssertEqual(response.error, OverlayCallError.remote)
+    }
+
     func testARemoteHtmlOverlayCannotSendCheckedClose() throws {
         let fix = try fixture()
         _ = try openFile(fix)
@@ -346,7 +356,7 @@ final class ControlServerPageServeTests: XCTestCase {
         } ?? nil
 
         XCTAssertEqual(grown, "file is too large for the page")
-        XCTAssertTrue(fix.server.closeSessionOverlay(fix.session.id.uuidString, window: nil, pane: nil).ok)
+        XCTAssertTrue(fix.store.closeRemoteOverlay(fix.session.id, pane: nil))
         _ = try openContent(fix, .text(path: log.path, line: nil))
         let (second, _) = try claim(try XCTUnwrap(fix.presenter.token))
         try FileManager.default.removeItem(at: log)

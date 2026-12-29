@@ -109,6 +109,10 @@ paths:
 
 ## Resources and lifecycle
 
+- libghostty catches a crash of the app itself, so macOS writes no crash report and launchd logs a plain exit
+  whose code is the Mach exception type (1 is `EXC_BAD_ACCESS`).
+  The next launch writes the dump to `~/.local/state/ghostty/crash/*.ghosttycrash`: JSON header lines, each followed
+  by a body of its `length`; the body that starts with `MDMP` opens with `lldb -c <file>`.
 - `GHOSTTY_RESOURCES_DIR` points to `Contents/Resources/ghostty`; terminfo must be its sibling at
   `Contents/Resources/terminfo`. Never set `TERMINFO`; libghostty derives and overwrites it at spawn.
 - Sessions own surfaces. The eager detail deck mounts every session once in a ZStack and toggles only
@@ -383,6 +387,13 @@ paths:
 - Chrome that paints its own cursor must re-assert per move and per drag tick, then again on the next
   runloop turn re-reading live hover state: a replacement lands after a synchronous `.set()` returns, and a
   deferred pass that captured hover instead strands the shape over live terminal.
+- A native page's controls set their pointer per move through `pointer(_:)` (`PagePointer.swift`), on the one view that takes the
+  click.
+  `pointerStyle` and cursor rects lose to the page's text view, and two nested setters flicker.
+  Hidden and covered pages get the moves too: ask the page (`takesPointer`, `viewUnderPointer`), never the window.
+  What covers only part of a page (an ask, a divider, the sidebar handle) is asked per point in `isUnderChrome`; `takesPointer` is for the whole page.
+  Only a real mouse shows this: hosted tests' synthetic events do not reach the hover tracking.
+  Post `CGEvent` moves over a Debug window with a second session open and read `NSCursor.currentSystem`.
 - Reproduce manually with stacked sessions and `printf '\033]22;crosshair\007'`. What libghostty asks for
   and what the divider paints are both verified by eye.
 

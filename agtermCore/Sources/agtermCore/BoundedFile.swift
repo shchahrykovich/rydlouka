@@ -40,14 +40,37 @@ public enum BoundedFile {
         }
     }
 
+    /// OpenFile keeps a judged file open, so a read gets that file even after its path was renamed over or removed.
+    /// The descriptor closes with the last reference.
+    public final class OpenFile: Sendable {
+        public let size: Int
+        private let fd: Int32
+
+        fileprivate init(fd: Int32, size: Int) {
+            self.fd = fd
+            self.size = size
+        }
+
+        deinit { close(fd) }
+
+        /// read returns the first `size` bytes, so a file that grew is cut there; nil when it is shorter now or the
+        /// read fails.
+        func read() -> Data? {
+            withExtendedLifetime(self) { BoundedFile.readFully(fd, offset: 0, count: size) }
+        }
+    }
+
     /// check opens `path` and judges it without reading, for a caller deciding only whether a page can open.
     public static func check(path: String, maxBytes: Int) -> Result<Void, Failure> {
         withDescriptor(path: path, maxBytes: maxBytes) { _, _ in .success(()) }
     }
 
-    /// size judges `path` as `check` does and returns its length.
-    public static func size(path: String, maxBytes: Int) -> Result<Int, Failure> {
-        withDescriptor(path: path, maxBytes: maxBytes) { _, info in .success(Int(info.st_size)) }
+    /// hold judges `path` as `check` does and keeps the file open.
+    public static func hold(path: String, maxBytes: Int) -> Result<OpenFile, Failure> {
+        withDescriptor(path: path, maxBytes: maxBytes) { fd, info in
+            let held = fcntl(fd, F_DUPFD_CLOEXEC, 0)
+            return held < 0 ? .failure(.unreadable) : .success(OpenFile(fd: held, size: Int(info.st_size)))
+        }
     }
 
     /// read returns the whole regular file at `path`, through the one descriptor it checked.
@@ -69,18 +92,27 @@ public enum BoundedFile {
     public static func readTail(path: String, maxBytes: Int, unchangedFrom: FileStamp? = nil) -> Result<TailRead?, Failure> {
         withDescriptor(path: path, maxBytes: nil) { fd, info in
             let size = Int(info.st_size)
-            #if canImport(Darwin)
-            let modified = info.st_mtimespec
-            #else
-            let modified = info.st_mtim
-            #endif
-            let stamp = FileStamp(device: UInt64(truncatingIfNeeded: info.st_dev), inode: UInt64(info.st_ino), size: size,
-                                  modifiedSeconds: Int(modified.tv_sec), modifiedNanoseconds: Int(modified.tv_nsec))
+            let stamp = stamp(info)
             if stamp == unchangedFrom { return .success(nil) }
             let offset = max(0, size - maxBytes - 1)
             guard let data = readFully(fd, offset: offset, count: size - offset) else { return .failure(.unreadable) }
             return .success(TailRead(data: data, offset: offset, stamp: stamp))
         }
+    }
+
+    /// stamp is the version of the regular file at `path`, nil when it cannot be read.
+    public static func stamp(path: String) -> FileStamp? {
+        try? withDescriptor(path: path, maxBytes: nil) { _, info in .success(stamp(info)) }.get()
+    }
+
+    private static func stamp(_ info: stat) -> FileStamp {
+        #if canImport(Darwin)
+        let modified = info.st_mtimespec
+        #else
+        let modified = info.st_mtim
+        #endif
+        return FileStamp(device: UInt64(truncatingIfNeeded: info.st_dev), inode: UInt64(info.st_ino), size: Int(info.st_size),
+                         modifiedSeconds: Int(modified.tv_sec), modifiedNanoseconds: Int(modified.tv_nsec))
     }
 
     // nil when the file ends before `count` bytes, as one being truncated under the read does

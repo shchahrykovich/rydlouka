@@ -53,7 +53,7 @@ struct RouterPage {
                    html: "<p>\(code(host + (route.path ?? ""))) leads to \(code(route.target)): \(escape(reason)).</p>" + note(route))
     }
 
-    static func listing(path: String, entries: [FolderAnswer.Entry], isTop: Bool) -> RouterPage {
+    static func listing(path: String, entries: [RouterFolderAnswer.Entry], isTop: Bool) -> RouterPage {
         var items = isTop ? "" : "<li><a href=\"../\">../</a></li>"
         for entry in entries {
             let slash = entry.isFolder ? "/" : ""

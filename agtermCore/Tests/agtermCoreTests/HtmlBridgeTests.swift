@@ -39,6 +39,11 @@ struct HtmlBridgeTests {
         #expect(try request(#"{"cmd":"\#(cmd)","target":"W2"}"#).target == "W2")
     }
 
+    @Test(arguments: Command.allCases.map(\.rawValue).filter { $0.hasPrefix("review.") })
+    func aPageRunsNoReviewCommand(_ cmd: String) {
+        #expect(throws: HtmlBridgeError.self) { try build(#"{"cmd":"\#(cmd)"}"#).get() }
+    }
+
     // a name-only keymap.run from a background page ran against the window's selected session
     @Test func anUntargetedKeymapRunActsOnThePagesSession() throws {
         let built = try request(#"{"cmd":"keymap.run","args":{"name":"Deploy"}}"#)
@@ -68,7 +73,7 @@ struct HtmlBridgeTests {
     }
 
     @Test(arguments: ["zmx.present", "catalog.subscribe", "session.overlay.job.run", "session.overlay.page.serve", "zmx.reset",
-                      "session.overlay.page", "insert", "insert.submit"])
+                      "session.overlay.page", "session.overlay.call", "insert", "insert.submit"])
     func refusedCommandsNeverReachDispatch(_ cmd: String) {
         guard case .failure(let error) = build(#"{"cmd":"\#(cmd)"}"#) else { Issue.record("\(cmd) must be refused"); return }
         #expect(error.message == HtmlBridgeError.unsupported(cmd).message)
@@ -76,6 +81,15 @@ struct HtmlBridgeTests {
 
     private func panelRequest(_ json: String, selected: UUID?) -> Result<ControlRequest, HtmlBridgeError> {
         HtmlBridge.request(from: Data(json.utf8), panel: HtmlBridgePanel(window: "W1", session: selected))
+    }
+
+    @Test func pagesAndPanelsCannotRunActions() {
+        let json = #"{"cmd":"action.run","args":{"name":"toggle_sidebar"}}"#
+        let refusal = HtmlBridgeError.unsupported("action.run")
+        #expect(build(json) == .failure(refusal))
+        #expect(panelRequest(json, selected: session) == .failure(refusal))
+        let phone = HtmlBridgePanel(window: "W1", session: nil, showsSelection: false)
+        #expect(HtmlBridge.request(from: Data(json.utf8), panel: phone) == .failure(refusal))
     }
 
     @Test func aPanelPageDefaultsToItsWindowsSelectedSessionAndNeverAnother() throws {

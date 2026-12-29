@@ -450,6 +450,11 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     public let snoozeWake: String?
     /// snoozeShowing is whether the session shows for its episode under `while-blocked`; omitted when not snoozed.
     public let snoozeShowing: Bool?
+    /// reviews are the session's open reviews, oldest first; omitted with none.
+    public let reviews: [ControlReviewNode]?
+    /// reportedStatus and its pane are the status under the `blocked` of an open review, idle included; omitted with none.
+    public let reportedStatus: String?
+    public let reportedStatusPane: String?
 
     public init(id: String, name: String, cwd: String, title: String? = nil, active: Bool, split: Bool,
                 hasSplit: Bool? = nil, backedByZmx: Bool?, splitAxis: String? = nil,
@@ -477,7 +482,11 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
                 tint: String? = nil, tintOn: [String]? = nil, parent: String? = nil, collapsed: Bool? = nil,
                 content: String? = nil, info: SessionInfo? = nil, remoteSessionID: String? = nil, followsCompanions: Bool? = nil,
                 progress: [ControlPaneProgress]? = nil, snoozedUntil: Double? = nil, snoozeEffectiveUntil: Double? = nil,
-                snoozeWake: String? = nil, snoozeShowing: Bool? = nil) {
+                snoozeWake: String? = nil, snoozeShowing: Bool? = nil, reviews: [ControlReviewNode]? = nil,
+                reportedStatus: String? = nil, reportedStatusPane: String? = nil) {
+        self.reviews = reviews
+        self.reportedStatus = reportedStatus
+        self.reportedStatusPane = reportedStatusPane
         self.progress = progress
         self.snoozedUntil = snoozedUntil
         self.snoozeEffectiveUntil = snoozeEffectiveUntil
@@ -566,7 +575,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
 public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     /// pane is the pane role, omitted for the session-wide slot.
     public let pane: String?
-    /// file, url, image, markdown, document, pdf and text name the source; exactly one is set.
+    /// file, url, image, markdown, document, pdf, text and review name the source; exactly one is set, but a review of
+    /// text or a diff has `text` too.
     public let file: String?
     /// cwd is a file page's read grant, omitted when it has none.
     public let cwd: String?
@@ -578,7 +588,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     /// pdf is a PDF file shown by WebKit's PDF view, with no file grant or bridge.
     public let pdf: String?
     public let text: ControlTextOverlayNode?
-    /// markdownView is a markdown page's search and headings, omitted when it has neither.
+    /// markdownView is a markdown page's or review's search and headings, omitted when it has neither.
     public let markdownView: ControlMarkdownViewNode?
     /// state is `loading`, `loaded` or `failed`.
     public let state: String
@@ -609,7 +619,8 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     public let browse: Bool
     /// esc is what Esc does to a URL page that leaves it unhandled, `close` or `hide`; omitted when the page keeps Esc.
     public let esc: String?
-    /// zoom is the page zoom factor, 1 at actual size. One app-wide value, so every page reports the same.
+    /// zoom is the size factor the page takes, the one of text viewers and reviews or the one of every other page; 1 by
+    /// default.
     public let zoom: Double?
     /// id is the page's identity, the one `session.overlay.result --page` reads; an older server omits it.
     public let id: String?
@@ -625,6 +636,12 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     public let clicked: Bool?
     /// pinned is true for a page the pin moved into a split pane, omitted otherwise.
     public let pinned: Bool?
+    /// review is the id of the review the page is, omitted for any other page.
+    public let review: String?
+    /// methods is the sorted `group.method` names `session.overlay.call` can reach now, omitted when there are none.
+    public let methods: [String]?
+    /// fileTree is a folder page's tree, omitted for any other page.
+    public let fileTree: ControlFileTreeNode?
 
     public init(pane: String?, file: String? = nil, cwd: String? = nil, url: String? = nil, image: String? = nil,
                 markdown: String? = nil, document: String? = nil, pdf: String? = nil, text: ControlTextOverlayNode? = nil,
@@ -633,8 +650,12 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
                 canGoForward: Bool? = nil, navigation: Bool? = nil, javascript: Bool = false, acceptFiles: Bool = false,
                 fileDrops: Bool = false, chromeless: Bool = false,
                 zoom: Double? = nil, id: String? = nil, persistent: Bool = false, browse: Bool = false, esc: String? = nil,
-                hidden: Bool? = nil, remote: Bool? = nil, replica: Bool? = nil, clicked: Bool? = nil, pinned: Bool? = nil) {
+                hidden: Bool? = nil, remote: Bool? = nil, replica: Bool? = nil, clicked: Bool? = nil, pinned: Bool? = nil,
+                review: String? = nil, methods: [String]? = nil, fileTree: ControlFileTreeNode? = nil) {
         self.id = id
+        self.fileTree = fileTree
+        self.review = review
+        self.methods = methods
         self.clicked = clicked
         self.pinned = pinned
         self.hidden = hidden
@@ -669,7 +690,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case pane, file, cwd, url, image, markdown, document, pdf, text, markdownView, state, error, page, title, canGoBack, canGoForward, navigation, javascript
-        case acceptFiles, fileDrops, chromeless, persistent, browse, esc, zoom, id, hidden, remote, replica, clicked, pinned
+        case acceptFiles, fileDrops, chromeless, persistent, browse, esc, zoom, id, hidden, remote, replica, clicked, pinned, review, methods, fileTree
     }
 
     public init(from decoder: Decoder) throws {
@@ -705,6 +726,41 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
         replica = try c.decodeIfPresent(Bool.self, forKey: .replica)
         clicked = try c.decodeIfPresent(Bool.self, forKey: .clicked)
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned)
+        review = try c.decodeIfPresent(String.self, forKey: .review)
+        methods = try c.decodeIfPresent([String].self, forKey: .methods)
+        fileTree = try c.decodeIfPresent(ControlFileTreeNode.self, forKey: .fileTree)
+    }
+}
+
+/// ControlFileTreeNode is a folder page's tree as `tree` reports it. The file beside the tree is the page's own `page`.
+public struct ControlFileTreeNode: Codable, Sendable, Equatable {
+    /// root is the folder shown now, another worktree's after a switch.
+    public let root: String
+    /// path is the selected row, relative to the root, and kind `file`, `folder` or `repository`; omitted with none selected.
+    public let path: String?
+    public let kind: String?
+    /// narrowed is the folder whose content is shown alone, omitted for the whole tree.
+    public let narrowed: String?
+    /// ignored is true while files git ignores are shown, omitted otherwise.
+    public let ignored: Bool?
+    /// diff is true while the Diff switch is on, for a file without changes too, omitted otherwise.
+    public let diff: Bool?
+    /// base is what the marks and the diff compare with: the main branch's name, or `HEAD` for the last commit; omitted
+    /// outside git and with no commits.
+    public let base: String?
+    /// error says why the picked file is not shown.
+    public let error: String?
+
+    public init(root: String, path: String? = nil, kind: String? = nil, narrowed: String? = nil, ignored: Bool? = nil,
+                diff: Bool? = nil, base: String? = nil, error: String? = nil) {
+        self.root = root
+        self.path = path
+        self.kind = kind
+        self.narrowed = narrowed
+        self.ignored = ignored
+        self.diff = diff
+        self.base = base
+        self.error = error
     }
 }
 

@@ -26,10 +26,11 @@ public enum PageSplitToggle: Equatable, Sendable {
 
 extension AppStore {
     /// pageSplitToggle is what the strip's pin button does for page `id`, nil where it cannot act: a page row, a page
-    /// another Mac opened or shows, a hidden page, a target pane holding an overlay, or a page whose session slot is
-    /// taken.
+    /// another Mac opened or shows, a hidden page, a target pane holding an overlay, a page whose session slot is
+    /// taken, or a review, which stays where `ReviewPlace` says it opened.
     public func pageSplitToggle(_ id: UUID) -> PageSplitToggle? {
-        guard let slot = htmlOverlaySlot(id), slot.session.content == .terminal else { return nil }
+        guard let slot = htmlOverlaySlot(id), slot.session.content == .terminal,
+              htmlOverlay(withID: id)?.source.reviewID == nil else { return nil }
         let session = slot.session
         guard session.remoteOverlays.candidate(job: id.uuidString) == nil else { return nil }
         if let pane = slot.pane {
@@ -65,6 +66,7 @@ extension AppStore {
         guard session.rendersPane(pane) else { return false }
         vacateSessionPageSlot(session)
         session.setPaneOverlay(PaneOverlay(html: page, backgroundColor: background), pane: pane)
+        placeWaitingReviews(of: session)
         scheduleTreeChanged()
         return true
     }
@@ -82,6 +84,7 @@ extension AppStore {
         session.htmlOverlay = page
         session.overlayActive = true
         undoPinSplit(pin, in: session, pane: pane)
+        placeWaitingReviews(of: session)
         scheduleTreeChanged()
         return true
     }
@@ -98,7 +101,7 @@ extension AppStore {
         }
     }
 
-    /// vacateSessionPageSlot empties the session-wide slot of a page that moves on, unlike `clearSessionOverlay`
+    /// vacateSessionPageSlot empties the session-wide slot of a page that moves on, unlike `releaseOverlay`
     /// releasing nothing: the page itself stays open.
     private func vacateSessionPageSlot(_ session: Session) {
         session.overlayActive = false
@@ -122,7 +125,7 @@ public enum PagePinFailure: Error, Equatable, Sendable {
         switch self {
         case .unknownSession: "unknown session"
         case .noPage: "no page"
-        case .cannotMove: "page cannot move: it is hidden, another Mac opened or shows it, or the other slot is taken"
+        case .cannotMove: "page cannot move: it is hidden or a review, another Mac opened or shows it, or the other slot is taken"
         }
     }
 }

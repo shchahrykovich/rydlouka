@@ -66,6 +66,7 @@ final class MockControlActions: ControlActions {
         case surfaceCursor(target: String?, window: String?, paneID: String? = nil)
         case dashboard(targets: [String], window: String?, close: Bool, fontMode: DashboardFontMode, mru: Bool)
         case font(target: String?, window: String?, pane: StatusPane?, String)
+        case actionRun(Action)
         case keymapReload
         case keymapList
         case keymapRun(name: String, target: String?, window: String?)
@@ -167,6 +168,8 @@ final class MockControlActions: ControlActions {
     }
 
     var calls: [Call] = []
+    var pageCalls: [PageCall] = []
+    var nextPageCall = PageCallOutcome.value(.null)
     var heldQuestions: HeldQuestions?
     var nextTreeResponse = ControlResponse(ok: false, error: "tree not stubbed")
     var nextEventsReadResponse = ControlResponse(ok: false, error: "events.read not stubbed")
@@ -259,6 +262,11 @@ final class MockControlActions: ControlActions {
     var nextSessionRestoreResponse = ControlResponse(ok: true)
     var nextSessionSwapResponse = ControlResponse(ok: true)
     var nextSessionRestartResponse = ControlResponse(ok: true)
+
+    func callPage(_ call: PageCall) async -> PageCallOutcome {
+        pageCalls.append(call)
+        return nextPageCall
+    }
 
     func controlTree(window: String?) -> ControlResponse {
         calls.append(.tree(window: window))
@@ -583,6 +591,11 @@ final class MockControlActions: ControlActions {
     func font(_ target: String?, window: String?, pane: StatusPane?, action: String) -> ControlResponse {
         calls.append(.font(target: target, window: window, pane: pane, action))
         return nextFontResponse
+    }
+
+    func runAction(_ action: Action) -> ControlResponse {
+        calls.append(.actionRun(action))
+        return ControlResponse(ok: true)
     }
 
     func reloadKeymap() -> ControlResponse {

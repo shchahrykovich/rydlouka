@@ -14,14 +14,18 @@ struct HtmlReplicaLink {
     /// ownPageCommandsLocal keeps a page's reload and navigation of itself on this Mac: a page companion's viewers each
     /// show their own copy, so those act on the copy that asked.
     var ownPageCommandsLocal = false
+    /// review is the review the page shows, kept on the other machine.
+    var review: ReviewReplica?
     let fetch: @MainActor @Sendable (_ path: String, _ revision: HtmlReplicaRevision) async throws -> HtmlPageResource
     let bridge: @MainActor @Sendable (_ request: Data) async throws -> String
     let logTail: @MainActor @Sendable (_ since: BoundedFile.FileStamp?) async throws -> BoundedFile.TailRead?
+    /// folder asks about a Files page's folder.
+    var folder: @MainActor @Sendable (_ request: FolderRequest) async throws -> FolderAnswer = { _ in throw PageServeClient.Failure.closed }
 
     /// over carries a page's files, bridge requests and log reads through `channel`.
-    @MainActor static func over(_ channel: PageServeClient, ownPageCommandsLocal: Bool = false) -> HtmlReplicaLink {
+    @MainActor static func over(_ channel: PageServeClient, ownPageCommandsLocal: Bool = false, review: ReviewReplica? = nil) -> HtmlReplicaLink {
         HtmlReplicaLink(
-            ownPageCommandsLocal: ownPageCommandsLocal,
+            ownPageCommandsLocal: ownPageCommandsLocal, review: review,
             fetch: { [weak channel] path, revision in
                 guard let channel else { throw PageServeClient.Failure.closed }
                 let asked = revision.value
@@ -34,6 +38,10 @@ struct HtmlReplicaLink {
             logTail: { [weak channel] stamp in
                 guard let channel else { throw PageServeClient.Failure.closed }
                 return try await channel.logTail(since: stamp)
+            },
+            folder: { [weak channel] request in
+                guard let channel else { throw PageServeClient.Failure.closed }
+                return try await channel.folder(request)
             })
     }
 

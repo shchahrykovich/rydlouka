@@ -20,6 +20,10 @@ public enum ControlEventKind: String, Codable, CaseIterable, Sendable, Equatable
     case router
     case chat
     case automation
+    case reviewOpened = "review.opened"
+    case reviewChanged = "review.changed"
+    case reviewLater = "review.later"
+    case reviewEnded = "review.ended"
 }
 
 /// Kind-specific event data. Optional fields keep the encoded payload compact while preserving one
@@ -73,6 +77,11 @@ public struct ControlEventPayload: Codable, Sendable, Equatable {
     /// The `automation` event's run. Its `name` is the job, its `state` a status of the run, and its `reason` why the run failed
     /// or did not start.
     public var run: String?
+    /// The `review.*` review's id and draft revision, and on `review.ended` how it ended and by which route.
+    public var review: String?
+    public var revision: Int?
+    public var outcome: String?
+    public var by: String?
 
     public init(name: String? = nil, status: String? = nil, pane: String? = nil,
                 blink: Bool? = nil, color: String? = nil, shape: String? = nil,

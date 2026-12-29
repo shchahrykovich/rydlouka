@@ -37,7 +37,7 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
     /// catalogRecent is the server's Recent Closed list as the catalog carries it.
     var catalogRecent: @MainActor () -> [ControlRecentItem]? = { nil }
     var catalogVersions = CatalogVersions(server: "", protocolVersion: PresentationCodec.version, catalog: CatalogCodec.version)
-    /// snapshotBook holds the files offered for viewers' `open` rules.
+    /// snapshotBook holds the files offered for viewers' `open` rules and saves.
     lazy var snapshotBook = SnapshotOfferBook(clock: { [unowned self] in now() })
     var snapshotOffers: SnapshotOfferBook? { snapshotBook }
     /// pageAttachments are the server's page rows handed to the Macs that attach them.
@@ -74,6 +74,9 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
                         workspaces: catalogWorkspaces(activity), recent: catalogRecent())
     }
 
+    /// paneShell is the shell pid behind a pane's or scratch's identity.
+    var paneShell: (UUID) -> Int32? = { _ in nil }
+
     init(store: AppStore, catalogID: UUID, overlayJobs: OverlayJobs) {
         self.store = store
         self.catalogID = catalogID
@@ -88,6 +91,7 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
             self?.receivePresenterFrame(body, forSession: session, from: sender)
         }
         RemotePageEnds.shared.onEnd = { [weak self] page in self?.pageServeStreams[page]?.shutdown() }
+        RemotePageEnds.shared.onDrain = { [weak self] page in self?.pageServeStreams.removeValue(forKey: page)?.drain() }
         RemotePageEnds.shared.onWithdrawn = { [weak self] page in
             self?.pendingPageClaims = self?.pendingPageClaims.filter { $0.value.page != page } ?? [:]
             self?.pageServeStreams.removeValue(forKey: page)?.shutdown()
@@ -172,6 +176,8 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
             store.receiveRemotePageFrame(body, forSession: sessionID, from: sender)
         case .linkClick(let click):
             receiveLinkClick(click, forSession: sessionID, from: sender)
+        case .folderOpen(let open):
+            receiveFolderOpen(open, forSession: sessionID, from: sender)
         case .statusClear(let clear):
             store.applyPresenterClear(clear, forSession: sessionID, reset: ServerActions.macDefaults.effectiveStatusReset)
         case .statusSeen(let seen):
@@ -191,6 +197,8 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
         if result == .opened, overlay.source.kind != .url { schedulePageClaimExpiry(after: AppStore.pageClaimWindow) }
         return result
     }
+
+    func folderStore(_: UUID) -> AppStore? { store }
 
     func claimRemotePage(token: String) -> (page: UUID, served: PageServeClaim)? {
         store.claimRemotePage(token: token, now: now()).map {
@@ -235,15 +243,11 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
 
     func pageCandidateFailed(_ page: UUID, token: String) -> Bool { store.failPageCandidate(page, token: token) }
 
+    func closeReview(_ id: UUID, _ exit: ReviewExit) -> ReviewFailure? { store.closeReview(id, exit) }
+
     func reofferLostPage(_ page: UUID) -> Bool { store.remotePageLost(page) }
 
-    func endRemotePage(_ page: UUID) {
-        for session in store.workspaces.flatMap(\.sessions) {
-            guard let slot = session.remoteOverlays.slot(job: page.uuidString) else { continue }
-            store.closeRemoteOverlay(session.id, pane: slot.pane)
-            return
-        }
-    }
+    func endRemotePage(_ page: UUID) { _ = store.closeLostPage(page) }
 
     func dispatchPageBridge(_ request: ControlRequest) async -> ControlResponse? {
         await dispatch?(request)
@@ -322,8 +326,9 @@ extension ServerStreams {
     /// receiveLinkClick opens the page a path clicked on viewer `sender` names, on that viewer, the way a Mac origin
     /// does: the path resolves against the pane's directory here, and only page routes open. A click asking for a
     /// snapshot whose file one of its selectors takes is answered with a claim on that file instead, and one that
-    /// forbids a page gets nothing else. Every other click is answered with one refusal to that viewer, naming the
-    /// click when it carried an id; a click whose viewer left meanwhile is dropped.
+    /// forbids a page gets nothing else. A click asking to save its file is offered that file and never a page. Every
+    /// other click is answered with one refusal to that viewer, naming the click when it carried an id; a click whose
+    /// viewer left meanwhile is dropped.
     func receiveLinkClick(_ click: PresentationLinkClick, forSession id: UUID, from sender: Int) {
         let clickID = click.click
         guard let target = store.forwardedClickPane(id, pane: click.pane) else {
@@ -334,9 +339,9 @@ extension ServerStreams {
         let check = checkPage
         let liveText = presentationHub.supports(PresentationHub.pageTextKind, owner: sender)
         let selectors = presentationHub.snapshotSelectors(click, from: sender)
-        let pageless = click.snapshotOnly == true
+        let pageless = click.snapshotOnly == true || click.saves
         Task { @MainActor [weak self] in
-            let (route, present, snapshot, opening) = await Task.detached(priority: .userInitiated) {
+            let (route, present, snapshot, saved, opening) = await Task.detached(priority: .userInitiated) {
                 let exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
                 let route = LinkPolicy.resolvedRoute(for: click.raw, candidates: candidates, mode: click.mode, origin: origin,
                                                      exists: exists)
@@ -344,7 +349,7 @@ extension ServerStreams {
                 let snapshot = present ? SnapshotCandidate.find(route, selectors: selectors) : nil
                 let opening = present && snapshot == nil && !pageless
                     ? Self.clickedPage(route, logs: liveText, from: sender).map { ($0.source, check($0.source, $0.options)) } : nil
-                return (route, present, snapshot, opening)
+                return (route, present, snapshot, click.saves ? SnapshotCandidate.save(route) : nil, opening)
             }.value
             guard let self, presentationHub.isConnected(owner: sender) else { return }
             // a location nobody found routes as typed, and a relative one then has nothing to open
@@ -355,6 +360,7 @@ extension ServerStreams {
             default:
                 break
             }
+            if let saved, let clickID { return presentationHub.answerSave(saved, click: clickID, book: snapshotBook, to: sender) }
             if let snapshot, let clickID, store.session(withID: id) != nil {
                 return presentationHub.offerSnapshot(snapshot, click: clickID, book: snapshotBook, to: sender)
             }
@@ -364,6 +370,26 @@ extension ServerStreams {
                   !session.overlayHidden(nil),
                   handOver(ServerActions.pageOverlay(source, options: options), in: session, options: options) == .opened
             else { return refuseLinkClick(.notOpened, to: sender, click: clickID) }
+        }
+    }
+
+    /// receiveFolderOpen shows viewer `sender` the checkout the pane it named works in, as a Mac origin does.
+    private func receiveFolderOpen(_ open: PresentationFolderOpen, forSession id: UUID, from sender: Int) {
+        guard let target = store.forwardedClickPane(id, pane: open.pane) else { return refuseLinkClick(.paneNotAttached, to: sender, click: nil) }
+        let shell = paneShell(open.pane)
+        Task { @MainActor [weak self] in
+            let start = await Task.detached(priority: .userInitiated) {
+                // a running shell whose folder is gone opens nothing, never the folder it was in before
+                let folders = shell.map(ProcCwd.folders) ?? (shell: target.cwd, programs: [])
+                return folders.shell.map { FileTreeReader.start(from: $0, programs: folders.programs) }
+            }.value
+            guard let self, presentationHub.isConnected(owner: sender) else { return }
+            if case .failure(let failure)? = start { return refuseLinkClick(.folder(failure.message), to: sender, click: nil) }
+            guard case .success(let start)? = start, let session = store.session(withID: id), !session.hudActive, !session.overlayHidden(nil)
+            else { return refuseLinkClick(.folderNotOpened, to: sender, click: nil) }
+            let options = ControlSessionOverlayOpenOptions.folder(start, sizePercent: open.sizePercent, forwardedTo: sender)
+            guard handOver(ServerActions.pageOverlay(.files(root: start.root), options: options), in: session, options: options) == .opened
+            else { return refuseLinkClick(.folderNotOpened, to: sender, click: nil) }
         }
     }
 

@@ -52,7 +52,6 @@ extension ControlServer {
     /// A resolved-but-unrealized pane returns `session not realized` rather
     /// than silently no-opping in the layout beat after the pane is shown.
     /// Only the surface currently in the main role persists its size; split-role and scratch changes stay live-only.
-    /// A pane under an HTML page steps the app-wide page zoom instead, as the keys do.
     func font(_ target: String?, window: String?, pane: StatusPane?, action: String) -> ControlResponse {
         return resolver.resolveSession(target, window: window) { store, id in
             // resolveSession already resolved `id` from this store, so `session(withID:)` is non-nil.
@@ -64,10 +63,8 @@ extension ControlServer {
             case nil, .left:
                 chosen = session.addressableSurface
             case .right:
-                guard let split = session.splitSurface else {
-                    return ControlResponse(ok: false, error: Self.missingSplit(session))
-                }
-                chosen = split
+                guard session.hasSplit else { return ControlResponse(ok: false, error: Self.missingSplit(session)) }
+                chosen = session.splitSurface
             case .scratch:
                 guard let scratch = session.scratchSurface else {
                     return ControlResponse(ok: false, error: "session has no scratch terminal")
@@ -76,8 +73,8 @@ extension ControlServer {
             }
             // after the pane checks, so a missing pane keeps its error, and before the realized one, since a
             // page zooms without its terminal
-            if session.htmlHidesTerminal(pane) {
-                self.settingsModel.stepHtmlOverlayZoom(action)
+            if let page = session.htmlOverlay(over: pane) {
+                self.settingsModel.stepZoom(action, of: page)
                 return ControlResponse(ok: true, result: ControlResult(id: id.uuidString))
             }
             guard let surface = chosen as? GhosttySurfaceView else {
@@ -609,7 +606,11 @@ extension ControlServer {
         // its own surface, whose keystrokes the daemon drops
         let session = store.session(withID: id)
         store.noteResourceUse(id)
-        let slot = pane == .right ? session?.splitSurface : (pane == .scratch ? nil : session?.surface)
+        let slot = switch pane {
+        case .right: session?.splitSurface
+        case .scratch: session?.scratchSurface
+        default: session?.surface
+        }
         if let surface = slot as? GhosttySurfaceView, let covered = coveredType(text, into: surface, session: id) {
             return covered
         }
@@ -638,11 +639,7 @@ extension ControlServer {
             guard let scratch = store.session(withID: id)?.scratchSurface else {
                 return ControlResponse(ok: false, error: "session has no scratch terminal")
             }
-            guard let surface = scratch as? GhosttySurfaceView else {
-                return ControlResponse(ok: false, error: "session not realized")
-            }
-            if let refusal = surface.disconnectedRefusal { return ControlResponse(ok: false, error: refusal) }
-            guard surface.injectAsUserInput(text: text) else {
+            guard let surface = scratch as? GhosttySurfaceView, surface.injectAsUserInput(text: text) else {
                 return ControlResponse(ok: false, error: "session not realized")
             }
             return ControlResponse(ok: true, result: ControlResult(id: id.uuidString))

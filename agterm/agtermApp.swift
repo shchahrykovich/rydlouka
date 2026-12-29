@@ -105,6 +105,7 @@ struct agtermApp: App {
         Self.claimStateDirectory(stateDirectory)
         liveResetMarkerStore = LiveResetMarkerStore(directory: stateDirectory)
         HtmlOverlayRegistry.shared.profile = BrowserProfile(directory: stateDirectory)
+        FilePlaces.shared = FilePlaces(directory: stateDirectory)
         // before anything else reads or writes the state directory (the lock adds only `agterm.lock`):
         // `WindowLibrary`'s bootstrap seeds a window and saves it, which would read as an earlier launch.
         let hadPriorState = FirstRunWelcome.hasPriorState(in: stateDirectory)
@@ -116,10 +117,13 @@ struct agtermApp: App {
         // the pacer exists before the library so the model can discard the key of a pane it removes before
         // that pane's window ever mounts; the registry that routes grants comes after
         let pacer = SpawnPacer()
+        // the library puts open reviews back on the sessions it loads
+        ReviewRegistry.shared.load(from: stateDirectory.appendingPathComponent("reviews", isDirectory: true))
         let restored = agtermApp.restoredRuntime(stateDirectory: stateDirectory, pacer: pacer,
                                                  flaggedLayout: launchSettings.effectiveFlaggedViewLayout)
         spawnRegistry = SpawnRegistry(pacer: pacer)
         let library = restored.library
+        library.adoptReviews()
         zmxForegroundResolver = restored.foregroundResolver
         launchContext = restored.spawnContext
         _library = State(initialValue: library)
@@ -143,6 +147,7 @@ struct agtermApp: App {
         actions.remoteAttacher = controlServer
         actions.companionDuplicator = controlServer
         actions.pageReopener = controlServer
+        actions.filesOpener = controlServer
         LinkOpener.shared.mode = { settingsModel.settings.effectiveLinkOpenMode }
         LinkOpener.shared.selectSession = { [weak actions] id, origin, pane in
             actions?.followSessionLink(id, from: origin, pane: pane)
@@ -437,6 +442,8 @@ struct agtermApp: App {
                               sweeper: ProcessSweeper())
         let foregroundResolver = ZmxForegroundResolver(leaderProvider: { client.sessionLeaderPIDs() })
         let context = LaunchSpawnContext()
+        // ahead of a Live sessions reset, whose deadline would otherwise pay for the copy
+        if ghostty.launchRestoreMode == .live { _ = LiveBundle.url }
         let library = WindowLibrary(
             directory: stateDirectory,
             paneFinalizer: {
@@ -813,19 +820,14 @@ struct agtermApp: App {
         return view
     }
 
-    /// Overlay-terminal surface factory: an ephemeral surface running the session's `overlayCommand` in
-    /// `overlayCwd` (default the session's current dir). NOT wired to the session (no `view.session`), so its
-    /// PWD reports don't clobber the session cwd; on exit `onExit` → `closeOverlay` tears it down and hides it.
-    ///
-    /// `pane` picks WHICH slot supplies the command/cwd/wait/color and receives the exit status: nil is the
-    /// session-wide overlay, `left`/`right` the pane-scoped one covering that split pane alone. The temp
-    /// exit-code file is minted per call, so two pane overlays open at once never share one.
-    ///
+    /// A pane runs the opening captured by its host. Only a session-wide overlay reads the session's
+    /// command here. The view stays sessionless so its PWD reports cannot change the session's directory.
     @MainActor
-    static func makeOverlaySurface(for session: Session, store: AppStore, pane: OverlayPane?,
+    static func makeOverlaySurface(for session: Session, store: AppStore, pane mount: PaneOverlayMount?,
                                    env: [String: String], library: WindowLibrary) -> GhosttySurfaceView {
         let sessionID = session.id
-        let spec = Self.overlaySpec(for: session, pane: pane)
+        let spec = mount?.overlay ?? PaneOverlay(command: session.overlayCommand ?? "", cwd: session.overlayCwd,
+                                                backgroundColor: session.overlayBackgroundColor, wait: session.overlayWait)
         let codeFile = (NSTemporaryDirectory() as NSString).appendingPathComponent("agterm-ovl-\(UUID().uuidString).code")
         // an explicit `--cwd` is the caller's local choice; only the inherited default follows the remote rule.
         let context = OverlayLaunchContext(
@@ -850,7 +852,7 @@ struct agtermApp: App {
         // close nothing, record the status where `session.overlay.result --pane left` can't read it, and leave
         // the promoted pane under a dead overlay forever. The captured value is the pre-realization fallback,
         // for the window between the open and the slot holding this surface.
-        if let pane {
+        if let pane = mount?.pane {
             let livePane: @MainActor () -> OverlayPane = { [weak view] in
                 guard let view else { return pane }
                 return store.session(withID: sessionID)?.paneOverlayRole(of: view) ?? pane
@@ -882,19 +884,6 @@ struct agtermApp: App {
         // (vanishing the overlay) mid-typing. destroySurface nils this, breaking the store->surface->closure cycle.
         view.onUserInput = { _ in store.noteUserActivity() }
         return view
-    }
-
-    /// The four fields the overlay factory reads, from the session-wide slot (`pane == nil`) or that pane's
-    /// slot. `PaneOverlay` carries them for both kinds; the session-wide slot has no such value type and its
-    /// extra `overlaySizePercent` is geometry the factory never reads. The empty pane fallback is unreachable
-    /// — every mount site tests the same slot in the pass that reaches this factory — but keeps it total.
-    @MainActor
-    private static func overlaySpec(for session: Session, pane: OverlayPane?) -> PaneOverlay {
-        guard let pane else {
-            return PaneOverlay(command: session.overlayCommand ?? "", cwd: session.overlayCwd,
-                               backgroundColor: session.overlayBackgroundColor, wait: session.overlayWait)
-        }
-        return session.paneOverlay(pane) ?? PaneOverlay(command: "")
     }
 
     /// The environment a tree surface (main / split / overlay / scratch) exposes to its shell: the `AGTERM_*`

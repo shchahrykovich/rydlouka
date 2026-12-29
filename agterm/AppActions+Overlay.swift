@@ -15,8 +15,12 @@ extension AppActions {
         let focused: NSView? = (responder as? NSView).flatMap { view in
             sequence(first: view, next: \.superview).lazy.compactMap { $0 as? any OverlayPageView }.first
         }
-        let page = focused ?? session?.topmostHtmlOverlay.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.view }
-        if (page as? HtmlOverlayWebView)?.stepPicture(action) != true { settingsModel?.stepHtmlOverlayZoom(action) }
+        // a page behind a folder view or a chat keeps its size
+        let covering = store?.windowView == .terminal ? session?.topmostHtmlOverlay : nil
+        let page = focused ?? covering.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.view }
+        if (page as? HtmlOverlayWebView)?.stepPicture(action) == true { return }
+        guard let shown = HtmlOverlayRegistry.shared.overlay(holding: responder) ?? covering else { return }
+        settingsModel?.stepZoom(action, of: shown)
     }
 
     // a page can hold first responder under an open palette

@@ -29,6 +29,9 @@ C-boundary concurrency before changing the bridge.
   booted simulator, aimed at a throwaway hosted harness with temporary logging.
   A real `UIPanGestureRecognizer` reports zero translation at `.began` (iOS 26.5), so a direction decided there
   must read `velocity(in:)`.
+- In SwiftUI an outer `accessibilityHidden(false)` makes VoiceOver read views hidden inside it, by
+  `accessibilityHidden(true)` or by `opacity(0)`.
+  Put a conditional `accessibilityHidden` on each view that hides, never on a container around hidden ones.
 - A web page's text selection handles are pan gestures on views inside the `WKWebView`.
   A gesture added over a page must not make those wait for it, or a slow handle drag triggers it instead of
   extending the selection; test a slow drag, since a fast one passes.
@@ -67,7 +70,8 @@ C-boundary concurrency before changing the bridge.
   What a mouse-capturing program does with a click is that program's, not agterm's.
 - Text viewers (source, log, diff, markdown) are one viewer with several formats: the same bar, keys and Find, with a
   format's own list (a diff's files, a markdown file's headings) behind the same control.
-  They are part of the terminal, so font size, copy-on-select and colors follow its settings.
+  They are part of the terminal, so copy-on-select and colors follow its settings, and text starts at its size.
+  The font keys then change one size all viewers and reviews share, never the terminal's or a web page's.
   A change to one format is made for, and checked on screen in, every format it applies to.
 - A decline of a feature request that a custom command covers explains the extension model with the request
   as the worked example: README's "bind X yourself", `site/docs.html#extend`, the agent skill, the cookbook.
@@ -223,11 +227,11 @@ C-boundary concurrency before changing the bridge.
   `git diff agtermCore/Package.resolved > "$TMPDIR/pkg.diff" && git apply -R "$TMPDIR/pkg.diff"`.
 - An XCUITest or hosted test run that times out at runner init (`Timed out while enabling automation mode`)
   or waits with zero test cases started: see `.claude/rules/ui-tests.md` before retrying or restarting.
-- A TCC-gated tool run from a shell in the live terminal (`screencapture`, XCUITest) can be denied after a
-  deploy replaces the app under a running `agterm-session-host`, even with an existing grant.
-  `codesign -v <pid>` reports the code on disk does not match, and tccd logs
-  `Failed to match existing code requirement`. Check both before calling a permission missing;
-  a Debug instance can capture its own view in-process instead.
+- A TCC-gated tool run from a shell in the live terminal (`screencapture`, XCUITest) can be denied although the grant
+  exists, when the file at its `agterm-session-host`'s path is gone or ad-hoc signed (`windows.md`, Live session host).
+  tccd then logs `proc_pidpath_audittoken() failed` or `Failed to match existing code requirement`; look for them before
+  calling a permission missing. A `codesign -v <pid>` mismatch alone is normal for a host older than the last update.
+  A Debug instance can capture its own view in-process instead.
 - After the helper binary is replaced, nehelper refuses Local Network for about 30 s while it rebuilds its
   UUID cache (`Caching 0 UUID(s)`, then `Caching 1 UUID(s) for com.shchahrykovich.rydlouka`); retry a failed LAN
   probe after that before treating it as a failure.

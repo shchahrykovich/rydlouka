@@ -23,7 +23,8 @@ extension AppStore {
                             liveReset: ControlLiveResetReadback? = nil, indexUnsaved: Bool = false,
                             flaggedLayout: FlaggedViewLayout? = nil, htmlZoom: Double? = nil,
                             linkOpenMode: LinkOpenMode? = nil, sidebarDensity: SidebarDensity? = nil,
-                            sidebarWorkspaceWeight: SidebarWorkspaceWeight? = nil,
+                            sidebarWorkspaceWeight: SidebarWorkspaceWeight? = nil, viewerZoom: Double? = nil,
+                            pageMethods: (UUID) -> [String]? = { _ in nil },
                             routes: [String: [String]] = [:]) -> ControlTree {
         let activeID = selectedSessionID
         // `currentWorkspaceID`, not the selected session's owner: an EMPTY destination selects nothing, so
@@ -47,6 +48,7 @@ extension AppStore {
                 let idle = session.agentIndicator.status == .idle
                 let status = idle ? nil : session.agentIndicator.status.rawValue
                 let statusPane = idle ? nil : session.agentIndicator.statusPane?.rawValue
+                let beneath = session.openReviews.isEmpty ? nil : session.reportedIndicator
                 let attached = AttachedOrigin(session) != nil
                 let surfaces = TerminalZoomSurface.allCases.compactMap { surface -> ControlSurfaceNode? in
                     guard surface.isAvailable(in: session) else { return nil }
@@ -129,7 +131,7 @@ extension AppStore {
                                           liveHostStale: mainStale ? true : nil, splitLiveHostStale: splitStale ? true : nil,
                                           presentation: presentationNode(of: session), presenters: presentersNode(of: session),
                                           remoteOverlays: remoteOverlayNodes(of: session),
-                                          htmlOverlays: htmlOverlayNodes(session, zoom: htmlZoom),
+                                          htmlOverlays: htmlOverlayNodes(session, zoom: htmlZoom, viewerZoom: viewerZoom, methods: pageMethods),
                                           hiddenOverlays: hiddenOverlaysNode(session),
                                           lastSelectedAt: session.lastSelectedAt?.timeIntervalSince1970,
                                           tint: session.tint?.color.rawValue, tintOn: session.tint?.parts.map(\.rawValue),
@@ -141,7 +143,8 @@ extension AppStore {
                                           snoozedUntil: activeSnooze(session)?.until.timeIntervalSince1970,
                                           snoozeEffectiveUntil: snoozeReturn(of: session)?.timeIntervalSince1970,
                                           snoozeWake: snoozeMode(of: session)?.rawValue,
-                                          snoozeShowing: isSnoozed(session) ? session.snoozeShowing : nil)
+                                          snoozeShowing: isSnoozed(session) ? session.snoozeShowing : nil, reviews: reviewNodes(session),
+                                          reportedStatus: beneath?.status.rawValue, reportedStatusPane: beneath?.statusPane?.rawValue)
                 node.icon = session.icon
                 node.resource = ControlResourceNode(session)
                 node.routes = routes[session.id.uuidString]

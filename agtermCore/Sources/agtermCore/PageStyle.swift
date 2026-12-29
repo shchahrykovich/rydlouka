@@ -119,3 +119,23 @@ public struct ControlPageStyle: Codable, Sendable, Equatable {
         self.init(tone: style.tone.rawValue, width: style.width.rawValue, font: style.font.rawValue, size: style.size.rawValue)
     }
 }
+
+extension AppSettings {
+    /// effectivePageStyle resolves each part to its default when it is nil or a value this build does not know.
+    public var effectivePageStyle: PageStyle {
+        get {
+            let fallback = PageStyle()
+            return PageStyle(tone: pageTone.flatMap(PageStyle.Tone.init(rawValue:)) ?? fallback.tone,
+                             width: pageWidth.flatMap(PageStyle.Width.init(rawValue:)) ?? fallback.width,
+                             font: pageFont.flatMap(PageStyle.Font.init(rawValue:)) ?? fallback.font,
+                             size: pageSize.flatMap(PageStyle.Size.init(rawValue:)) ?? fallback.size)
+        }
+        set {
+            let fallback = PageStyle()
+            pageTone = newValue.tone == fallback.tone ? nil : newValue.tone.rawValue
+            pageWidth = newValue.width == fallback.width ? nil : newValue.width.rawValue
+            pageFont = newValue.font == fallback.font ? nil : newValue.font.rawValue
+            pageSize = newValue.size == fallback.size ? nil : newValue.size.rawValue
+        }
+    }
+}

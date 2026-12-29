@@ -70,8 +70,8 @@ public struct PresentationStatus: Codable, Equatable, Sendable {
     public var autoReset: Bool?
     /// activePanes lists the panes still reporting work, empty when none; absent from an older origin.
     public var activePanes: [PresentationPane]?
-    /// restored is true for a completion the origin restored at launch and has not rewritten since, which a viewer
-    /// shows without a status event; absent from an older origin.
+    /// restored is true for a completion the origin restored at launch, or the block of a review put back on its session,
+    /// not rewritten since. A viewer shows it without a status event; absent from an older origin.
     public var restored: Bool?
     /// attentionSince is when this blocked or completed status began asking for its pane, on the origin's clock. A
     /// repeated block of the same pane keeps it, as `changedAt` does not; absent from an older origin.
@@ -715,7 +715,11 @@ public struct PresentationFrame: Equatable, Sendable {
         case linkClick(PresentationLinkClick)
         /// linkRefused: the origin did not open a forwarded click.
         case linkRefused(PresentationLinkRefusal)
-        /// linkSnapshot: the origin offers the file a forwarded click resolved to, for an `open` rule on the viewer.
+        /// folderOpen: the viewer's Files key, for the origin to open the folder the named pane works in on that viewer;
+        /// answered by `linkRefused` when it does not.
+        case folderOpen(PresentationFolderOpen)
+        /// linkSnapshot: the origin offers the file a forwarded click resolved to, for an `open` rule or a save on the
+        /// viewer.
         case linkSnapshot(PresentationLinkSnapshot)
         /// statusClear and statusSeen: the presenter saw what may end the origin's status or unseen badge.
         case statusClear(PresentationStatusClear)
@@ -786,6 +790,7 @@ public struct PresentationFrame: Equatable, Sendable {
             case .statusClear: return "status.clear"
             case .statusSeen: return "status.seen"
             case .linkRefused: return "link.refused"
+            case .folderOpen: return "folder.open"
             case .linkSnapshot: return "link.snapshot"
             case .pendingChunk: return "pending.chunk"
             case .pendingCommit: return "pending.commit"

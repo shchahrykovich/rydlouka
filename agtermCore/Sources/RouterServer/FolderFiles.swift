@@ -3,7 +3,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// What a request path leads to in the folder of a folder route.
-enum FolderAnswer: Equatable {
+enum RouterFolderAnswer: Equatable {
     /// A file inside the folder, by its real path.
     case file(String)
     /// A folder without `index.html`: its entries, folders first.
@@ -26,7 +26,7 @@ enum FolderAnswer: Equatable {
 /// answers like a missing file.
 enum FolderFiles {
     /// Reads the disk. `request` is the request path below the route path, still percent-encoded, without the query.
-    static func answer(folder: String, request: String) -> FolderAnswer {
+    static func answer(folder: String, request: String) -> RouterFolderAnswer {
         let root: String
         switch realPath(folder) {
         case .success(let path): root = path
@@ -49,7 +49,7 @@ enum FolderFiles {
         }
     }
 
-    private static func openFolder(_ path: String, root: String) -> FolderAnswer {
+    private static func openFolder(_ path: String, root: String) -> RouterFolderAnswer {
         switch inside(root, path + "/index.html") {
         case .failure(let error): return .denied(error.text)
         case .success(let index?) where !isFolder(index): return readable(index)
@@ -57,7 +57,7 @@ enum FolderFiles {
         }
         guard let directory = opendir(path) else { return .denied(FileError(errno).text) }
         defer { closedir(directory) }
-        var entries: [FolderAnswer.Entry] = []
+        var entries: [RouterFolderAnswer.Entry] = []
         while let entry = readdir(directory) {
             let name = withUnsafePointer(to: entry.pointee.d_name) { pointer in
                 pointer.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { String(validatingCString: $0) }
@@ -70,7 +70,7 @@ enum FolderFiles {
         return .listing(entries)
     }
 
-    private static func readable(_ path: String) -> FolderAnswer {
+    private static func readable(_ path: String) -> RouterFolderAnswer {
         guard access(path, R_OK) == 0 else { return .denied(FileError(errno).text) }
         return .file(path)
     }

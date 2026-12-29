@@ -19,6 +19,7 @@ struct ColumnDivider<Space: CoordinateSpaceProtocol>: View {
             .overlay {
                 Color.clear
                     .frame(width: 12)
+                    .background(SidebarHandle())
                     .contentShape(Rectangle())
                     // per MOVE, not just on entry: the handle overhangs the terminal, whose surface re-asserts
                     // its own shape on every move, and one set on entry cannot hold against it (issue #324).

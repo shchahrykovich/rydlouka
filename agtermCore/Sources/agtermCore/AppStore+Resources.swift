@@ -106,11 +106,11 @@ extension AppStore {
         if session.content == .page {
             session.resource?.page = session.pageSnapshot
             session.resource?.stopped = reason
-            clearSessionOverlay(session)
+            releaseOverlay(of: session)
         } else {
             if session.hasSplit { closeSplit(session.id) }
             replaceScratch(session.id)
-            if session.overlayActive { clearSessionOverlay(session) }
+            if session.overlayActive { releaseOverlay(of: session) }
             finalizePaneIdentities([session], alreadyFinalized: alreadyFinalized)
             respawnPrimaryPane(session, now: now)
             // the old daemon ends in its own time, and a new terminal must not attach to it

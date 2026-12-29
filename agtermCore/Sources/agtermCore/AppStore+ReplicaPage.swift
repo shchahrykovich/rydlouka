@@ -13,6 +13,7 @@ extension AppStore {
         var pane: OverlayPane?
         if page.pane != nil {
             guard let role = localPane(page.pane, in: session), session.rendersPane(role) else {
+                session.refusedReview = session.refusedReview || source.reviewID != nil
                 return PaneOverlayError.paneNotVisible
             }
             pane = role
@@ -24,6 +25,7 @@ extension AppStore {
                                   page.textSeed, markdown: Self.searchesMarkdown)
         if let failure = openHtmlOverlay(id, pane: pane, overlay: overlay, sizePercent: page.sizePercent, points: page.points,
                                          backgroundColor: page.backgroundColor) {
+            session.refusedReview = session.refusedReview || source.reviewID != nil
             return failure.message(pane: pane)
         }
         if page.follow { followSession(id) }
@@ -31,16 +33,17 @@ extension AppStore {
     }
 
     // a page offered again opens with the following, query, wrap and expand it had; a step is never replayed. A markdown
-    // page takes its query only where `markdown` says this viewer searches it.
+    // page or a review takes its query only where `markdown` says this viewer searches it.
     public static func seeded(_ overlay: HtmlOverlay, _ seed: PresentationTextState?, markdown: Bool = false) -> HtmlOverlay {
         guard let seed else { return overlay }
-        if markdown, overlay.source.kind == .markdown {
+        let kind = markdown ? overlay.shown.viewer : overlay.shown.kind
+        if markdown, kind == .markdown {
             var page = overlay
             page.searchRevision = seed.revision
             page.textSearch = seed.query.flatMap { $0.isEmpty ? nil : TextSearch(query: $0) }
             return page
         }
-        guard overlay.source.kind == .text else { return overlay }
+        guard kind == .text else { return overlay }
         var page = overlay
         if let following = seed.following, page.logState != nil { page.logState?.following = following }
         page.searchRevision = seed.revision
@@ -59,6 +62,8 @@ extension AppStore {
         case .text(let path, let line): return .replica(path: path, content: .text(line: line))
         case .document(let path): return .replica(path: path, content: .document)
         case .pdf(let path): return .replica(path: path, content: .pdf)
+        case .review(let id, let title, let format): return .review(id, title: title, format: format)
+        case .folder(let root): return .files(root: root)
         // the presenter's own forward decides the URL, so a forwarded source is rewritten before it gets here
         case .forwarded: return nil
         }
@@ -208,18 +213,28 @@ extension AppStore {
                                      canGoBack: page.current?.canGoBack ?? false,
                                      canGoForward: page.current?.canGoForward ?? false,
                                      hidden: slot.session.overlayHidden(slot.pane),
-                                     appliedSeq: appliedSeq, text: Self.textState(page, markdown: Self.searchesMarkdown))
+                                     appliedSeq: appliedSeq, text: Self.textState(page, markdown: Self.searchesMarkdown),
+                                     folder: page.folderState?.bounded)
     }
 
-    /// textState is what a page's viewer reports of its text state; a markdown page has one only where `markdown` says
-    /// this viewer searches it and lists its headings.
+    /// takeFolderChange returns what the user changed on Files page `id` since the last call, for the report that tells it.
+    public func takeFolderChange(_ id: UUID) -> FilePlaces.Change? {
+        guard let session = htmlOverlaySlot(id)?.session else { return nil }
+        var change: FilePlaces.Change?
+        _ = session.updateHtmlOverlay(id) { (change, $0.folderChange) = ($0.folderChange, nil) }
+        return change
+    }
+
+    /// textState is what a page's viewer reports of its text state; a markdown page or a review has one only where
+    /// `markdown` says this viewer searches it and lists its places.
     public static func textState(_ page: HtmlOverlay, markdown: Bool = false) -> PresentationTextState? {
-        if markdown, page.source.kind == .markdown {
+        let kind = markdown ? page.shown.viewer : page.shown.kind
+        if markdown, kind == .markdown {
             return PresentationTextState(following: nil, log: nil, query: page.textSearch?.query, revision: page.searchRevision,
                                          matches: page.textSearch?.matches, current: page.textSearch?.current, wrap: false,
                                          changes: nil, files: page.textFiles, expand: nil)
         }
-        guard page.source.kind == .text else { return nil }
+        guard kind == .text else { return nil }
         return PresentationTextState(following: page.logState?.following, log: page.logState?.report,
                                      query: page.textSearch?.query, revision: page.searchRevision,
                                      matches: page.textSearch?.matches, current: page.textSearch?.current,
@@ -243,6 +258,9 @@ extension AppStore {
 }
 
 extension Session {
+    /// shownReplicas are the reviews in this session's slots that another machine keeps.
+    public var shownReplicas: [HtmlOverlay] { replicaPages.map(\.page).filter { $0.source.reviewID != nil } }
+
     /// replicaPages are the pages in this session's slots shown for its origin, session-wide first.
     var replicaPages: [(pane: OverlayPane?, page: HtmlOverlay)] {
         let local: OverlayPane? = nil

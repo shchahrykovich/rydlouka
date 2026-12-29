@@ -19,6 +19,8 @@ final class HtmlOverlayWebView: WKWebView {
             if !showsPicture, magnification != 1 { magnification = 1 }
         }
     }
+    /// onKey takes a Files page's own keys before the page does.
+    var onKey: ((NSEvent) -> Bool)?
     /// refusesFocus keeps a sidebar panel's page off the keyboard: clicks reach the page, keys stay where they were.
     var refusesFocus = false
     /// loadFailed reads the model live: a failed page's keys are agterm's, see `control-api.md`
@@ -88,6 +90,13 @@ final class HtmlOverlayWebView: WKWebView {
     override func addToolTip(_ rect: NSRect, owner: Any, userData: UnsafeMutableRawPointer?) -> NSView.ToolTipTag {
         toolTipRect = rect
         return toolTipsShown ? super.addToolTip(rect, owner: owner, userData: userData) : 0
+    }
+
+    // of the tooltip tracking areas WebKit takes away only the one it added last; any other stays with a pointer to the
+    // freed tooltip, and AppKit follows it at the next pointer move
+    override func removeAllToolTips() {
+        super.removeAllToolTips()
+        for area in trackingAreas where (area.owner as? NSObject)?.className == "NSToolTipManager" { removeTrackingArea(area) }
     }
 
     override func viewDidMoveToWindow() {
@@ -249,7 +258,10 @@ final class HtmlOverlayWebView: WKWebView {
         onUserInput?()
         // a held cancel must not dismiss the page after its first press closed a layer inside it
         if onCancel != nil, event.isARepeat, Self.cancels(event) { return }
-        guard Self.drops(event, hidden: pageHidden, keys: &droppedKeys) else { return super.keyDown(with: event) }
+        guard Self.drops(event, hidden: pageHidden, keys: &droppedKeys) else {
+            if onKey?(event) == true { return }
+            return super.keyDown(with: event)
+        }
         if Self.cancels(event, hidden: true) { onCancel?() }
     }
 

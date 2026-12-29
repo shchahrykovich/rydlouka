@@ -28,7 +28,7 @@ struct RouterFolderTests {
         return String(cString: resolved)
     }
 
-    private func answer(_ request: String) -> FolderAnswer { FolderFiles.answer(folder: site, request: request) }
+    private func answer(_ request: String) -> RouterFolderAnswer { FolderFiles.answer(folder: site, request: request) }
 
     @Test func filesFoldersAndIndex() {
         #expect(answer("/") == .file(real("/index.html")))

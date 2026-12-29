@@ -7,7 +7,7 @@ import NIOPosix
 enum FolderReader {
     enum Opened: Sendable {
         case file(OpenFile, FileResponse)
-        case answer(FolderAnswer)
+        case answer(RouterFolderAnswer)
     }
 
     static func open(folder: String, request: String, headers: HTTPHeaders, on loop: any EventLoop) -> EventLoopFuture<Opened> {

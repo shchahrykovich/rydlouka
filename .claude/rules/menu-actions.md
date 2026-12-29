@@ -69,7 +69,8 @@ paths:
   a partial group attach moves the failure to the new parent row, and a window with no session or a parent
   row already gone falls back to `notifyCommandFailure`. `RemoteAttachHud` opens only into an empty slot, its own
   panel, or an error panel an earlier one left: another operation's progress or a script's HUD stays, and the
-  failure goes to the notification. Paste reuses it for its copy panel.
+  failure goes to the notification. Paste reuses it for its copy panel
+  with a longer time, since a copy may outlast an attach.
 - File ▸ Edit Remotes… (palette row, cannot be bound) follows Reload Config and opens `remotes.conf` in the
   editor overlay through `AppActions.editRemotes`, writing `ConfigPaths.starterRemotesConf` only then: a launch never
   creates the file. It has no Reload twin, since `RemotesWatcher` follows the file, and no control command, by the
@@ -147,6 +148,8 @@ paths:
 - View ▸ Hide/Show Overlays, the palette's Toggle Overlays, the optional title-bar button and `toggle_overlay`
   run `AppActions.toggleOverlays`, the store toggle `session.overlay.toggle` uses. The item's title follows the
   active session's state; it is enabled through `ActionContext.activeSessionHasOverlay`.
+- File ▸ Files (`open_files`, no default key) runs `AppActions.openFiles`, whose control twin is `session overlay open --folder`; the
+  command takes a folder and never looks for one. A refusal shows in a HUD on the session. See [[control-api]].
 - View ▸ Reload Page (`reload_page`, default Command-R) reloads `Session.reloadablePage`, the topmost page unless
   an ask covers the focused pane, through the toolbar's `HtmlOverlayRegistry.reload(.current)`; its control twin is
   `session overlay reload --current`. It is enabled through `ActionContext.activeSessionShowsPage`, which the
@@ -156,7 +159,7 @@ paths:
 - The View menu carries no fullscreen item of agterm's own, and `toggle_fullscreen` rides the key monitor
   rather than a menu shortcut; see [[windows]]. It remains rebindable and control-drivable.
 - Font shortcuts call libghostty binding actions on the key window's first-responder surface, falling back
-  to the active session, unless an HTML page owns the keys, which zooms the pages instead ([[control-api]]).
+  to the active session, unless an HTML page owns the keys, which steps that page's size factor ([[control-api]]).
   Persistence still flows from cell-size callbacks.
 - `shortcutGlyph` delegates to host-free `Keymap.glyphHint`. Use it for palette hints and the ten built-in
   toolbar/sidebar tooltips so rebinds update both. This visual text is keep-in-sync exempt.
@@ -196,8 +199,8 @@ paths:
   command; `closeSplitPane` keeps primary when both exist and otherwise closes the session.
   `focusAfterReparent` restores focus after the surviving view changes host.
 - Pane focus actions, menu/palette, and `session.focus` gate on `hasSplit`, not `isSplit`, so they also swap
-  the maximized hidden pane. KeyboardMonitor reserves physical Ctrl-1 and Ctrl-2 and consumes
-  them even when no split exists.
+  the maximized hidden pane. KeyboardMonitor uses physical Ctrl-1 and Ctrl-2 as fallbacks when
+  no binding matches and consumes the fallback even when no split exists.
 - Swap Panes is a role-and-view exchange, exposed through View, the action palette, and `session.swap` with
   no default shortcut. It gates on `hasSplit`, including a hidden split, and stays available under terminal
   zoom and the dashboard. Focus follows the terminal; axis and ratio stay with the layout.

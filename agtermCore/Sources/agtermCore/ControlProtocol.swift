@@ -1,6 +1,7 @@
 /// A control command name, the `cmd` field of a `ControlRequest`. Raw values are the wire strings the CLI
 /// and the socket server share; an unknown one fails to decode into an "unknown command" error, not a crash.
 public enum Command: String, Codable, Sendable, CaseIterable {
+    case actionRun = "action.run"
     case tree
     case eventsRead = "events.read"
     case workspaceNew = "workspace.new"
@@ -86,6 +87,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionOverlayCopy = "session.overlay.copy"
     case sessionOverlayText = "session.overlay.text"
     case sessionOverlayPage = "session.overlay.page"
+    /// sessionOverlayCall runs a method the page registered; its target is the page's id, never a session.
+    case sessionOverlayCall = "session.overlay.call"
     case sessionOverlayHide = "session.overlay.hide"
     case sessionOverlayShow = "session.overlay.show"
     case sessionOverlayToggle = "session.overlay.toggle"
@@ -93,6 +96,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionOverlaySearch = "session.overlay.search"
     case sessionOverlayChanges = "session.overlay.changes"
     case sessionOverlayFiles = "session.overlay.files"
+    case sessionOverlayOpenFile = "session.overlay.open.file"
+    case sessionOverlayDiff = "session.overlay.diff"
     case sessionOverlayWrap = "session.overlay.wrap"
     case sessionOverlayExpand = "session.overlay.expand", sessionOverlayPin = "session.overlay.pin"
     case sessionHudOpen = "session.hud.open"
@@ -216,9 +221,31 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionOverlayJobRun = "session.overlay.job.run"
     /// sessionOverlayPageServe is a viewer's helper claiming a handed-over page by its single-use token; after an ok reply the connection carries page channel frames.
     case sessionOverlayPageServe = "session.overlay.page.serve"
+    case reviewOpen = "review.open"
+    case reviewShow = "review.show"
+    case reviewNote = "review.note"
+    case reviewAnswer = "review.answer"
+    case reviewSubmit = "review.submit"
+    case reviewCancel = "review.cancel"
+    case reviewResult = "review.result"
+    case reviewMove = "review.move"
+    case reviewLater = "review.later"
     /// UI-TEST-ONLY: reads the appearance side the last config feed applied. Refused outside an XCUITest
     /// launch, and EXEMPT from the four-point keep-in-sync: no CLI subcommand, absent from the catalog/skill.
     case debugAppearance = "debug.appearance"
+}
+
+extension Command {
+    /// These commands read the window ID from target instead of args.window.
+    package var takesWindowTarget: Bool {
+        switch self {
+        case .windowClose, .windowSelect, .windowRename, .windowDelete, .windowResize, .windowMove,
+             .windowZoom, .windowFullscreen, .windowMinimize, .windowRemoteDismiss, .windowRemoteReconnect:
+            true
+        default:
+            false
+        }
+    }
 }
 
 /// A bag of optional command parameters. Each command reads only the fields it needs; the rest stay nil and
@@ -570,6 +597,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var textFile: String?
     /// pdf is the absolute path of the PDF file `session.overlay.open --pdf` shows in WebKit's PDF view.
     public var pdf: String?
+    /// folder is the absolute path of the folder `session.overlay.open --folder` shows as a file tree.
+    public var folder: String?
     /// line is the line, from 1, a `textFile` page opens scrolled to and marks.
     public var line: Int?
     /// tail makes a `textFile` page a log page showing its last N lines; followFile makes it follow the file's
@@ -621,6 +650,12 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var ask: String?
     /// sessions are the session targets `sidebar.projection.set` stores, in any order; empty is a valid set.
     public var sessions: [String]?
+    /// review holds the arguments of the `review.*` commands.
+    public var review: ControlReviewArgs?
+    /// method is the `group.method` a `session.overlay.call` runs.
+    public var method: String?
+    /// params is the JSON object passed to that method, apart from the fields above so none of its keys can route.
+    public var params: ControlJSON?
 
     public init(name: String? = nil, cwd: String? = nil, targets: [String]? = nil,
                 workspace: String? = nil, workspaceName: String? = nil,
@@ -649,7 +684,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
                 close: Bool? = nil, fontSize: Double? = nil, autoSize: Bool? = nil, mru: Bool? = nil,
                 html: String? = nil, current: Bool? = nil, navigation: Bool? = nil, url: String? = nil,
                 javascript: Bool? = nil, acceptFiles: Bool? = nil, fileDrops: Bool? = nil, value: String? = nil, page: String? = nil, chromeless: Bool? = nil,
-                persistent: Bool? = nil, browse: Bool? = nil, esc: String? = nil, image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil,
+                persistent: Bool? = nil, browse: Bool? = nil, esc: String? = nil, image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil, folder: String? = nil,
                 line: Int? = nil,
                 tail: Int? = nil, followFile: Bool? = nil,
                 cancelButton: String? = nil, input: String? = nil,
@@ -754,6 +789,7 @@ public struct ControlArgs: Codable, Sendable, Equatable {
         self.markdownFile = markdownFile
         self.textFile = textFile
         self.pdf = pdf
+        self.folder = folder
         self.line = line
         self.tail = tail
         self.followFile = followFile
@@ -788,212 +824,36 @@ public struct ControlRequest: Codable, Sendable, Equatable {
     public let cmd: Command
     public var target: String?
     public var args: ControlArgs?
+    /// invalidCall is why a decoded `session.overlay.call` is refused. Its target and args are dropped, so no field of
+    /// it can route the request on its way to the dispatcher, which answers it.
+    let invalidCall: PageCallError?
+
+    private enum CodingKeys: String, CodingKey {
+        case cmd, target, args
+    }
 
     public init(cmd: Command, target: String? = nil, args: ControlArgs? = nil) {
         self.cmd = cmd
         self.target = target
         self.args = args
+        invalidCall = nil
     }
-}
 
-/// The successful payload: a new/affected id for mutating commands, a tree for `tree`, the selected text
-/// for `session.copy`. All optional.
-public struct ControlResult: Codable, Sendable, Equatable {
-    public var id: String?
-    public var iconData: String? // `icon.get`'s image, base64
-    /// Applied window frame dimensions in integer points, echoed by `window.resize`.
-    public var width: Int?
-    public var height: Int?
-    public var tree: ControlTree?
-    public var text: String?
-    public var windows: [ControlWindowNode]?
-    /// The overlay program's exit status for `session.overlay.result` (nil until the program exits).
-    public var exitCode: Int?
-    /// A count payload for commands whose result is a number: the keymap-diagnostic count for
-    /// `keymap.reload`; the ghostty config-diagnostic count for `config.reload` (across ALL config sources,
-    /// not just the agterm-scoped `ghostty.conf` — libghostty diagnostics carry no source-file attribution);
-    /// and `session.search`'s total match count (whose "N of M" display string rides in `text`).
-    public var count: Int?
-    /// Number of things actually changed: sessions for a batch mutation (`session.close`/`session.move`),
-    /// daemons killed for `zmx.prune`. Separate from `count`, whose CLI rendering is specific to
-    /// diagnostics/search results.
-    public var affected: Int?
-    /// The current/affected theme name for `theme.set` (echo) and `theme.list` (current); nil =
-    /// ghostty's built-in colors ("default ghostty"), distinct from the seeded `agterm` app default.
-    public var theme: String?
-    /// The available bundled theme names for `theme.list`.
-    public var themes: [String]?
-    /// The applied primary-pane split fraction echoed by `session.resize`, after clamping / a relative nudge.
-    public var ratio: Double?
-    /// The STORED sidebar divider position echoed by `sidebar.width`, after clamping - not a measured
-    /// realized width, which a host laying the divider out under its own rounding and minimum can differ
-    /// from. Without the echo a caller cannot tell an out-of-range request from an honored one, both
-    /// answering ok.
-    public var sidebarWidth: Double?
-    /// pane is the pane session.restore wrote, session.text read or session.type typed into, or the anchor
-    /// ask.open resolved. The first three report it on every success, the default-pane paths included.
-    public var pane: String?
-    /// The light/dark syncing state for `theme.set`/`theme.list`, from the stored theme: `sync` = whether it
-    /// is ghostty's dual `light:,dark:` form (the terminal tracks the macOS appearance), `light`/`dark` its
-    /// sides. While syncing `theme` is absent; otherwise `theme` is the plain single theme, these absent.
-    public var sync: Bool?
-    public var light: String?
-    public var dark: String?
-    /// A page from the app-run event ring, present for `events.read` success and cursor errors.
-    public var events: ControlEventBatch?
-    /// The resolved keymap plus the live menu key equivalents, for `keymap.list`.
-    public var keymap: ControlKeymap?
-    /// The hook definitions and their live state, for `hooks.list`.
-    public var hooks: ControlHooks?
-    /// The current or terminal picker outcome for `pick.result`.
-    public var pick: ControlPickResult?
-    /// ask is the current or terminal dialog outcome for ask.result.
-    public var ask: ControlAskResult?
-    /// token is what a held `ask.agent` returns, which the same call's next `ask.agent` passes back.
-    public var token: String?
-    /// The addressed surface's cursor position for `surface.cursor`.
-    public var cursor: ControlCursor?
-    /// document is what an HTML overlay shows, as `session.overlay.page` read it.
-    public var document: ControlPageDocument?
-    /// The app serving this socket, for `version`. The same value `tree` carries.
-    public var app: AppIdentity?
-    /// The build metadata of the bundle on disk, for `version`. Omitted when it cannot be read, which
-    /// means unknown, never "same as `app`".
-    public var installed: AppIdentity?
-    /// headless is true on `version` from agterm-server, where a pane's own untargeted pick belongs to its
-    /// session rather than to a window; a Mac app omits it.
-    public var headless: Bool?
-    /// versions is what agterm-server advertises on `version`; a Mac app omits it.
-    public var versions: CatalogVersions?
-    /// macCatalog is what a Mac app serving remote windows advertises on `version`, apart from `versions`, so a viewer
-    /// predating Mac origins still reads a Mac as one it cannot open.
-    public var macCatalog: CatalogVersions?
-    /// receipt answers a command sent with an operation id, and `catalog.op`.
-    public var receipt: CatalogReceipt?
-    /// The restore-mode policy for `restore.mode`, and the header `zmx list` repeats so its rows can be
-    /// read without a second call.
-    public var restore: ControlRestoreStatus?
-    /// The daemon inventory for `zmx list`.
-    public var zmx: ControlZmxInventory?
-    /// Another machine's attachable sessions, for `zmx tree`.
-    public var remote: ControlRemoteTree?
-    /// What `zmx.reset` confirmed: the sessions and panes it will reset at the next launch.
-    public var liveReset: ControlLiveResetStatus?
-    /// The page `session.overlay.open --html` opened, which `session.overlay.result --page` reads back.
-    public var pageID: String?
-    /// A page's selector outcome for `session.overlay.result --page`.
-    public var pageOutcome: ControlHtmlPageOutcome?
-    /// restart is what `session.restart` replaced: the pane's stable id and its shell before and after.
-    public var restart: ControlRestartReceipt?
-    /// The Recent Closed entries for `recent.list`, newest first.
-    public var recent: [ControlRecentItem]?
-    /// What `recent.open` reopened and where.
-    public var recentOpen: ControlRecentOpen?
-    /// Whether `session.close --undoable` left the close undoable; absent for a plain close.
-    public var undoable: Bool?
-    /// The new companion's parent id, the receipt a companion creation answers with.
-    public var parent: String?
-    /// Every session id `session.close` closed, a parent's companions included.
-    public var closed: [String]?
-    /// recentID is the Recent Closed entry a single-target `session.close` wrote, which `recent.open` takes.
-    public var recentID: String?
-    /// undoID names an undoable close's pending record, which `session.undo` takes while the grace lasts.
-    public var undoID: String?
-    /// The page a `session.companion.page.attach` handed out, token included.
-    public var companionPage: PresentationPage?
-    /// messageID is the id every copy of a `msg.send` shares.
-    public var messageID: String?
-    /// delivered and rejected are `msg.send`'s per-recipient results.
-    public var delivered: [String]?
-    public var rejected: [MessageRejection]?
-    /// messages are the oldest of the reader's mailbox; remaining counts the pending ones left out.
-    public var messages: [BusMessage]?
-    public var remaining: Int?
-    /// acked names the messages removed, present on every `msg.ack` and `msg.read --ack` reply, empty included.
-    public var acked: [String]?
-    public var remoteGroup: ControlRemoteGroup?
-    /// updates is the Sparkle schedule on `version`, omitted by a build with no update feed.
-    public var updates: ControlUpdateStatus?
-    public var routes: [ControlRouteNode]? // every route for `router.list`, and the one added or removed for the other two
-    public var router: ControlRouterStatus? // the state `router.status`, `router.trust` and `router.list` answer with
-    /// folders answer `folder.*`, chats and chatMessages answer `chat.*`.
-    public var folders: [ControlFolderNode]?, chats: [ControlChatNode]?, chatMessages: [ControlChatMessage]?
-    public var automation: AutomationReply?, rowButtons: ControlRowButtons?, resources: [ControlResourceNode]? // answer `automation.*`, `*.buttons` and `resource.*`
-    public var remotes: ControlRemoteList?
-    /// insert is `unconfirmed` on an `insert` refusal sent after `insertText:` when delivery could not be
-    /// confirmed: the field may have changed. `unsubmitted`: the field holds the text and Return was not pressed.
-    public var insert: String?
-
-    public init(id: String? = nil, tree: ControlTree? = nil, text: String? = nil,
-                windows: [ControlWindowNode]? = nil, exitCode: Int? = nil, count: Int? = nil,
-                affected: Int? = nil,
-                theme: String? = nil, themes: [String]? = nil, ratio: Double? = nil,
-                sidebarWidth: Double? = nil, pane: String? = nil,
-                sync: Bool? = nil, light: String? = nil, dark: String? = nil,
-                events: ControlEventBatch? = nil, keymap: ControlKeymap? = nil, hooks: ControlHooks? = nil,
-                pick: ControlPickResult? = nil, ask: ControlAskResult? = nil, cursor: ControlCursor? = nil,
-                app: AppIdentity? = nil, restore: ControlRestoreStatus? = nil,
-                zmx: ControlZmxInventory? = nil, remote: ControlRemoteTree? = nil,
-                liveReset: ControlLiveResetStatus? = nil,
-                width: Int? = nil, height: Int? = nil,
-                pageID: String? = nil, pageOutcome: ControlHtmlPageOutcome? = nil,
-                restart: ControlRestartReceipt? = nil, installed: AppIdentity? = nil,
-                recent: [ControlRecentItem]? = nil, recentOpen: ControlRecentOpen? = nil, undoable: Bool? = nil,
-                parent: String? = nil, closed: [String]? = nil, recentID: String? = nil, undoID: String? = nil,
-                companionPage: PresentationPage? = nil,
-                messageID: String? = nil, delivered: [String]? = nil, rejected: [MessageRejection]? = nil,
-                messages: [BusMessage]? = nil, remaining: Int? = nil, acked: [String]? = nil,
-                remoteGroup: ControlRemoteGroup? = nil, macCatalog: CatalogVersions? = nil,
-                updates: ControlUpdateStatus? = nil, remotes: ControlRemoteList? = nil) {
-        self.updates = updates
-        self.remotes = remotes
-        self.macCatalog = macCatalog
-        self.messageID = messageID
-        self.delivered = delivered
-        self.rejected = rejected
-        self.messages = messages
-        self.remaining = remaining
-        self.acked = acked
-        self.companionPage = companionPage
-        self.remoteGroup = remoteGroup
-        self.parent = parent
-        self.closed = closed
-        self.recentID = recentID
-        self.undoID = undoID
-        self.undoable = undoable
-        self.recent = recent
-        self.recentOpen = recentOpen
-        self.restart = restart
-        self.installed = installed
-        self.width = width
-        self.height = height
-        self.restore = restore
-        self.zmx = zmx
-        self.remote = remote
-        self.liveReset = liveReset
-        self.pageID = pageID
-        self.pageOutcome = pageOutcome
-        self.id = id
-        self.tree = tree
-        self.text = text
-        self.windows = windows
-        self.exitCode = exitCode
-        self.count = count
-        self.affected = affected
-        self.theme = theme
-        self.themes = themes
-        self.ratio = ratio
-        self.sidebarWidth = sidebarWidth
-        self.pane = pane
-        self.sync = sync
-        self.light = light
-        self.dark = dark
-        self.events = events
-        self.keymap = keymap
-        self.hooks = hooks
-        self.pick = pick
-        self.ask = ask
-        self.cursor = cursor
-        self.app = app
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        cmd = try container.decode(Command.self, forKey: .cmd)
+        guard cmd == .sessionOverlayCall else {
+            target = try container.decodeIfPresent(String.self, forKey: .target)
+            args = try container.decodeIfPresent(ControlArgs.self, forKey: .args)
+            invalidCall = nil
+            return
+        }
+        do {
+            (target, args) = try Self.decodeCall(from: decoder)
+            invalidCall = nil
+        } catch {
+            (target, args) = (nil, nil)
+            invalidCall = error
+        }
     }
 }

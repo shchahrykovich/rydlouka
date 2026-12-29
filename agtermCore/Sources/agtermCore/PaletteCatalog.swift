@@ -62,6 +62,8 @@ public struct ActionContext: Sendable, Equatable {
     public let activeSessionHasOverlay: Bool
     /// activeSessionShowsPage says the active session shows a page that takes the reload chord (`Session.reloadablePage`).
     public let activeSessionShowsPage: Bool
+    /// terminalCovered says a view such as a folder or a chat is on screen in place of the session.
+    public let terminalCovered: Bool
     /// activeSessionIsPage says the active session is a page session, which has no terminal.
     public let activeSessionIsPage: Bool
     /// activeSessionPageHasFind says the active session shows a page with its own Find (`Session.searchablePage`).
@@ -121,7 +123,7 @@ public struct ActionContext: Sendable, Equatable {
                 pickerActive: Bool = false,
                 otherWindowHasKey: Bool = false,
                 activeSessionHasOverlay: Bool = false,
-                activeSessionShowsPage: Bool = false,
+                activeSessionShowsPage: Bool = false, terminalCovered: Bool = false,
                 activeSessionIsPage: Bool = false,
                 activeSessionPageHasFind: Bool = false,
                 activeSessionIsCompanion: Bool = false,
@@ -176,6 +178,7 @@ public struct ActionContext: Sendable, Equatable {
         self.otherWindowHasKey = otherWindowHasKey
         self.activeSessionHasOverlay = activeSessionHasOverlay
         self.activeSessionShowsPage = activeSessionShowsPage
+        self.terminalCovered = terminalCovered
     }
 }
 
@@ -214,6 +217,8 @@ extension Action {
             return context.hasActiveSession || context.hasNavigableSessions || context.attentionNavigationAcrossWindows
         case .newCompanion, .duplicateCompanion:
             return context.hasActiveSession
+        case .openFiles:
+            return context.hasActiveSession && !context.terminalCovered
         case .editKeymap, .editHooks, .editGhosttyConfig, .editRemotes:
             // the editor opens as an overlay over the active session, so a window with none has nowhere to show it
             return context.hasActiveSession
@@ -271,7 +276,7 @@ extension Action {
     // terminal zoom stays: it exits a zoom of another session's terminal, and entering one over a page finds none
     private static let terminalOnly: Set<Action> = [
         .toggleSplit, .toggleHorizontalSplit, .closeSplit, .swapPanes, .toggleScratch,
-        .focusLeftPane, .focusRightPane, .duplicateCompanion,
+        .focusLeftPane, .focusRightPane, .duplicateCompanion, .openFiles,
         .editKeymap, .editHooks, .editGhosttyConfig, .editRemotes,
     ]
 
@@ -389,6 +394,7 @@ extension Action {
         case .toggleScratch: return "Toggle Scratch"
         case .toggleOverlay: return "Toggle Overlays"
         case .reloadPage: return "Reload Page"
+        case .openFiles: return "Files"
         case .toggleTerminalZoom: return "Toggle Terminal Zoom"
         case .toggleSidebar: return "Toggle Sidebar"
         case .toggleFlag: return context.activeSessionFlagged ? "Unflag Session" : "Flag Session"
