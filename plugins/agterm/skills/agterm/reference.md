@@ -1599,7 +1599,7 @@ error keeps those names for compatibility.
   branch left the main one, uncommitted work included. Returns `on` or `off`; refused `the folder is not in a git repository`. It turns Sizes off.
 - `session overlay sizes on|off|toggle [--pane left|right] [--target] [--window W]`
   - show how much space the folder page's folders take on disk, git-ignored ones included, or the files again. Returns `on` or `off` at once
-  while the count goes on; refused `the page cannot show sizes` in a review, on an iPhone and on a Mac too old for it. Read back `fileTree.sizes`.
+  while the count goes on, and `on` turns Diff off; refused `the page cannot show sizes` in a review, on an iPhone and on a Mac too old for it. Read back `fileTree.sizes`.
 - `session overlay changes --next | --prev [--pane left|right] [--target] [--window W]`
   - step the `.diff` or `.patch` page in the addressed slot, or the changes a folder page shows, to its next or previous change, a change being one run of
   removed and added lines inside a hunk; it wraps, and after the user scrolled away it goes on from the view. Returns

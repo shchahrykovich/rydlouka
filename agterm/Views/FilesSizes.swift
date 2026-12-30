@@ -33,6 +33,11 @@ extension FilesPage {
         if on, shown?.holdsFocus == true || filesView.filterFocused { focusTree() }
         model.sizes.isShown = on
         filesView.showsSizes = on
+        if on {
+            // leaving the sizes shows the files, not their changes
+            setDiff(false)
+            model.showsDiff = false
+        }
         reportTree()
         if on, model.sizes.counted == nil { countSizes() }
     }
@@ -88,10 +93,10 @@ extension FilesPage {
         if item.isDirectory {
             // the first click shows the folder, the next ones fold it
             if sizes.folder == item.path || !sizes.open.contains(item.path), sizes.open.remove(item.path) == nil { sizes.open.insert(item.path) }
-            sizes.folder = item.path
-        } else {
-            sizes.folder = item.count > 1 ? item.path : (item.path as NSString).deletingLastPathComponent
+        } else if item.count == 1 {
+            return showSized(item.path)
         }
+        sizes.folder = item.path
         readSizes()
     }
 

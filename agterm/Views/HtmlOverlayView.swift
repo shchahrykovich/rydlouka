@@ -212,7 +212,11 @@ struct HtmlOverlayView: View {
         if let native {
             NativeTextControls(model: native.bar, toolTipsShown: toolTipsShown)
         } else if let filesPage {
-            HStack(spacing: 6) { FilesSwitches(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown) }
+            HStack(spacing: 6) {
+                FilesModes(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
+                if filesPage.hasSizes, filesPage.model.isGit, !filesPage.model.sizes.isShown { NativeBarSeparator(foreground: foreground) }
+                FilesDiffSwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
+            }
                 .foregroundStyle(foreground.opacity(0.7))
         }
     }

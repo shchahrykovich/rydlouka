@@ -241,26 +241,41 @@ struct FilesMessage: View {
     }
 }
 
-/// FilesSwitches are the page's own: Diff between the picked file and what changed in it, absent outside git, and Sizes
-/// between the files and the space they take, absent in a review.
-struct FilesSwitches: View {
+/// FilesModes switches between the files and the space they take, absent in a review. It comes first in the bar, so
+/// neither button moves when the file's own controls go.
+struct FilesModes: View {
     let model: FilesModel
     let foreground: Color
     let toolTipsShown: Bool
 
     var body: some View {
-        if model.isGit {
+        if model.page?.hasSizes == true {
+            let showsSizes = model.sizes.isShown
+            NativeTextToggle(title: "Files", symbol: "folder", isOn: !showsSizes, help: showsSizes ? "Show the files (s)" : "Showing the files",
+                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(false) }
+                .accessibilityIdentifier("files.files")
+            NativeBarSeparator(foreground: foreground)
+            NativeTextToggle(title: "Sizes", symbol: "chart.bar", isOn: showsSizes,
+                             help: showsSizes ? "Show the files (s)" : "Show the space on disk (s)",
+                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(!showsSizes) }
+                .accessibilityIdentifier("files.sizes")
+        }
+    }
+}
+
+/// FilesDiffSwitch is between the picked file and what changed in it, absent outside git.
+struct FilesDiffSwitch: View {
+    let model: FilesModel
+    let foreground: Color
+    let toolTipsShown: Bool
+
+    var body: some View {
+        if model.isGit, !model.sizes.isShown {
             NativeTextToggle(title: "Diff", symbol: "plusminus.circle", isOn: model.showsDiff,
                              help: model.showsDiff ? "Show the file (d)" : "Show changes \(model.base?.text ?? "") (d)",
                              foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setDiff(!model.showsDiff) }
-                .disabled(model.isWriting || model.sizes.isShown)
+                .disabled(model.isWriting)
                 .accessibilityIdentifier("files.diff")
-        }
-        if model.page?.hasSizes == true {
-            NativeTextToggle(title: "Sizes", symbol: "chart.bar", isOn: model.sizes.isShown,
-                             help: model.sizes.isShown ? "Show the files (s)" : "Show the space on disk (s)",
-                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(!model.sizes.isShown) }
-                .accessibilityIdentifier("files.sizes")
         }
     }
 }

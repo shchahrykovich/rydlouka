@@ -97,6 +97,12 @@ struct NativeTextFind: View {
 /// and the walk that tells a page from a terminal.
 final class NativeFindHost: NSHostingView<NativeTextFind>, OverlayPageView {}
 
+struct NativeBarSeparator: View {
+    let foreground: Color
+
+    var body: some View { Rectangle().fill(foreground.opacity(0.25)).frame(width: 1, height: 16) }
+}
+
 /// NativeTextControls are a native text page's toggles, change stepper and file button. The toggles and stepper keep
 /// their width; only the file button's name gives way.
 struct NativeTextControls: View {
@@ -113,35 +119,43 @@ struct NativeTextControls: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Group {
-                if let following = model.following {
-                    toggle(following ? "Follow" : "Paused", symbol: "arrow.down.square", isOn: following,
-                           help: following ? "Pause following (F)" : "Resume following (F)") { model.page?.setFollowing(!following) }
-                }
-                if model.wraps {
-                    toggle("Wrap", symbol: "arrow.uturn.down.square", isOn: model.wrapped,
-                           help: model.wrapped ? "Unwrap long lines (w)" : "Wrap long lines (w)") { model.page?.toggleWrap() }
-                }
+            if let folder = model.folder {
+                FilesModes(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown)
+                if folder.page?.hasSizes == true, !isCovered, hasSwitches { separator }
             }
-            .disabled(!model.ready || isCovered)
-            // a file that cannot be shown keeps the way back from its changes
-            if let folder = model.folder { FilesSwitches(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown) }
-            Group {
-                if let expanded = model.expanded {
-                    toggle(model.columns ? "Columns" : "Expand", symbol: model.columns ? "tablecells" : "curlybraces.square", isOn: expanded,
-                           help: expanded ? "Show records as written (e)" : model.columns ? "Line up columns (e)" : "Lay records out (e)") {
-                        model.page?.toggleExpand()
+            if !isCovered {
+                Group {
+                    if let following = model.following {
+                        toggle(following ? "Follow" : "Paused", symbol: "arrow.down.square", isOn: following,
+                               help: following ? "Pause following (F)" : "Resume following (F)") { model.page?.setFollowing(!following) }
+                    }
+                    if model.wraps {
+                        toggle("Wrap", symbol: "arrow.uturn.down.square", isOn: model.wrapped,
+                               help: model.wrapped ? "Unwrap long lines (w)" : "Wrap long lines (w)") { model.page?.toggleWrap() }
                     }
                 }
-                if let changes = model.changes { stepper(changes) }
-                if let file = model.file {
-                    if model.wraps || model.expanded != nil || model.changes != nil || model.folder != nil { separator }
-                    fileButton(file)
-                    if model.review == nil { separator }
-                }
-                if !model.notes.isEmpty { Text(model.notes).lineLimit(1).padding(.leading, 6) }
+                .disabled(!model.ready)
             }
-            .disabled(!model.ready || isCovered)
+            // a file that cannot be shown keeps the way back from its changes
+            if let folder = model.folder { FilesDiffSwitch(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown) }
+            if !isCovered {
+                Group {
+                    if let expanded = model.expanded {
+                        toggle(model.columns ? "Columns" : "Expand", symbol: model.columns ? "tablecells" : "curlybraces.square", isOn: expanded,
+                               help: expanded ? "Show records as written (e)" : model.columns ? "Line up columns (e)" : "Lay records out (e)") {
+                            model.page?.toggleExpand()
+                        }
+                    }
+                    if let changes = model.changes { stepper(changes) }
+                    if let file = model.file {
+                        if model.wraps || model.expanded != nil || model.changes != nil || model.folder != nil { separator }
+                        fileButton(file)
+                        if model.review == nil { separator }
+                    }
+                    if !model.notes.isEmpty { Text(model.notes).lineLimit(1).padding(.leading, 6) }
+                }
+                .disabled(!model.ready)
+            }
         }
         .font(.system(size: 12))
         .foregroundStyle(model.foreground.opacity(0.7))
@@ -150,9 +164,12 @@ struct NativeTextControls: View {
     /// isCovered is true while a Files page shows sizes in the place of the text.
     private var isCovered: Bool { model.folder?.sizes.isShown == true }
 
-    private var separator: some View {
-        Rectangle().fill(model.foreground.opacity(0.25)).frame(width: 1, height: 16)
+    // the file button brings a line of its own
+    private var hasSwitches: Bool {
+        model.following != nil || model.wraps || model.folder?.isGit == true || model.expanded != nil || model.changes != nil
     }
+
+    private var separator: some View { NativeBarSeparator(foreground: model.foreground) }
 
     private func toggle(_ title: String, symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
         NativeTextToggle(title: title, symbol: symbol, isOn: isOn, help: help, foreground: model.foreground, toolTipsShown: toolTipsShown, action: action)
