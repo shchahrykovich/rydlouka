@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.19.0 - 2026-12-30
+
+### New Features
+
+- **Dev servers close with the program that started them.** When Claude Code or another program starts a dev server with `rydloukactl router run` in a companion, the companion closes when that program ends. **Undo Close** brings it back. A server you start yourself stays. To keep all servers running, turn off **Settings ▸ General ▸ Close dev servers with the program that started them**
+- **Sizes on the Files page.** **Sizes** in the bar, or the `s` key, shows how much disk space each folder takes and the largest files. It also works for a folder on another Mac or a Linux server. Scripts can use `rydloukactl session overlay sizes on`
+
+### Changed
+
+- **A folder in the sidebar opens on the Files page.** It fills the window beside the sidebar, and **Diff** shows what changed since the main branch. The old folder view is removed. With it went editing files, **New File** and **New Folder**, **Move to Trash**, the video and sound player, and the list of git worktrees to review
+- in a folder in the sidebar, `rydloukactl folder show --list changes` now turns on **Diff**
+
+### Bug Fixes
+
+- the usage card lost the reset time and the week graph when a Claude limit resets in the next year
+
 ## v1.18.0 - 2026-12-29
 
 ### New Features
