@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.22.0 - 2026-12-30
+
+### New Features
+
+- **All files of a commit on one page.** In **History**, **All files** shows the changed files one under another, each with its own header. **One file** shows one file beside the list, as before. Switch in the bar or with the `a` key. All files is the default, and your last choice is kept
+- With **All files** only the changes show, with three lines around them. Click *⋯ unchanged lines* to open the rest, a header to fold a file, and *6 files* to go to one of them. The arrows and Find go through all the files
+- `rydloukactl session overlay history on --view all` shows the files of a commit one under another, `--view one` shows one file
+
+### Fixed
+
+- a click on **# general** or another chat puts the cursor in the text field every time
+- `]` and `[` go to the next and previous change also when the keyboard is in the list of commits
+
 ## v1.21.0 - 2026-12-30
 
 ### New Features
