@@ -519,6 +519,23 @@ private struct ChatField: View {
     /// Esc closes the list for the name being typed.
     @State private var listIsClosed = false
     @FocusState private var focused: Bool
+    @State private var place = Place()
+
+    private final class Place {
+        weak var view: NSView?
+    }
+
+    private struct PlaceView: NSViewRepresentable {
+        let place: Place
+
+        func makeNSView(context _: Context) -> NSView {
+            let view = NSView()
+            place.view = view
+            return view
+        }
+
+        func updateNSView(_ view: NSView, context _: Context) { place.view = view }
+    }
 
     private struct FocusTrigger: Equatable {
         let keyboardFree: Bool
@@ -605,18 +622,24 @@ private struct ChatField: View {
         }
         // after the page itself, which takes the keyboard when it appears
         .task(id: FocusTrigger(keyboardFree: keyboardFree, request: request)) {
-            guard keyboardFree else { return }
-            if focused {
-                if (NSApp.keyWindow?.firstResponder as? NSTextView)?.isFieldEditor == true { return }
-                // a click on the text of a message takes the keyboard and leaves `focused` true, and setting it to true again does nothing
-                focused = false
-                await Task.yield()
+            guard keyboardFree, !hasKeyboard else { return }
+            // `focused` alone does not say it: it stays true after a click on a message's text, SwiftUI can join false and true into
+            // no change, and it drops the request while the window is still putting in a field just shown
+            for _ in 0..<50 where !hasKeyboard {
+                if focused {
+                    focused = false
+                    guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return }
+                }
+                focused = true
+                guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return }
             }
-            focused = true
-            guard !isEmpty else { return }
+            guard hasKeyboard, !isEmpty else { return }
             await moveToEnd()
         }
+        .background(PlaceView(place: place))
     }
+
+    private var hasKeyboard: Bool { focused && (place.view?.window?.firstResponder as? NSTextView)?.isFieldEditor == true }
 
     /// The field selects its text when it gets the keyboard; the next key would replace a draft.
     private func moveToEnd() async {
