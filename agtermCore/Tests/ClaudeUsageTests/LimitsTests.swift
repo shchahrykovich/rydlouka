@@ -39,7 +39,7 @@ struct LimitsTests {
     }
 
     @Test(arguments: [("Jan 2 at 9am (UTC)", "2027-01-02T09:00:00Z"), ("11pm (UTC)", "2026-12-30T23:00:00Z"), ("Dec 31 (UTC)", "2026-12-31T00:00:00Z"),
-                      ("14:30 (UTC)", "2026-12-30T14:30:00Z")])
+                      ("14:30 (UTC)", "2026-12-30T14:30:00Z"), ("Jan 5, 2027 at 7:59pm (UTC)", "2027-01-05T20:00:00Z")])
     func resetDates(_ text: String, _ expected: String) {
         #expect(UsageLimits.resetDate(text, now: date("2026-12-30T12:00:00Z")) == date(expected))
         #expect(UsageLimits.resetDate("soon", now: Date()) == nil)

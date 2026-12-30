@@ -59,7 +59,7 @@ public struct UsageLimits: Codable, Equatable, Sendable {
         return Limit(label: label, scope: scope, usedPercent: percent, resetsAt: reset.flatMap { resetDate($0, now: now) })
     }
 
-    /// `Nov 6 at 5:59pm (Europe/London)`, `Nov 6`, `3pm`.
+    /// `Nov 6 at 5:59pm (Europe/London)`, `Jan 5, 2027 at 8pm`, `Nov 6`, `3pm`.
     static func resetDate(_ text: String, now: Date) -> Date? {
         var text = text
         var calendar = Calendar(identifier: .gregorian)
@@ -83,10 +83,12 @@ public struct UsageLimits: Codable, Equatable, Sendable {
             return calendar.nextDate(after: now, matching: DateComponents(hour: hour, minute: minute, second: 0), matchingPolicy: .nextTime)?.addingTimeInterval(rounding)
         }
         let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-        let words = day.split(separator: " ")
-        guard words.count == 2, let month = months.firstIndex(of: words[0].lowercased().prefix(3).description), let date = Int(words[1]) else { return nil }
+        let words = day.split { $0 == " " || $0 == "," }
+        guard words.count == 2 || words.count == 3, let month = months.firstIndex(of: words[0].lowercased().prefix(3).description), let date = Int(words[1]) else { return nil }
+        func moment(_ year: Int) -> Date? { calendar.date(from: DateComponents(year: year, month: month + 1, day: date, hour: hour, minute: minute)) }
+        if words.count == 3 { return Int(words[2]).flatMap(moment)?.addingTimeInterval(rounding) }
         let year = calendar.component(.year, from: now)
-        return (year - 1 ... year + 1).compactMap { calendar.date(from: DateComponents(year: $0, month: month + 1, day: date, hour: hour, minute: minute)) }
+        return (year - 1 ... year + 1).compactMap(moment)
             .filter { $0 > now.addingTimeInterval(-86400) }.min()?.addingTimeInterval(rounding)
     }
 
