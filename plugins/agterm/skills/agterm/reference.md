@@ -1709,7 +1709,8 @@ error keeps those names for compatibility.
   The browser applies its own JavaScript settings, not `--js`. Errors `no page to go back to` /
   `no page to go forward to`, `html overlay not realized` for a page never shown yet, `no default web
   browser to open the page in`, `show in Finder requires a file page`, `open in the default app requires a file
-  page`, `no default app opens the page's file`, `open in the chosen app requires a file page`, `no app is chosen in Settings ▸
+  page`, `no default app opens the page's file`, `open in the chosen app requires a file page`,
+  `the file is a link out of its folder or to a file of another type`, `no app is chosen in Settings ▸
   Interface ▸ Open folders in`, `the page's file is on another Mac`, and the two `reload` errors.
 - `session overlay close [--pane left|right] [--target] [--window W]` — close (destroy) the overlay.
   `--pane` closes that split pane's overlay; omit it for the session-wide one. It also takes a HUD down,

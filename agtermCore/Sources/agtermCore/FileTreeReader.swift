@@ -247,6 +247,13 @@ public struct FileTreeReader: Sendable {
     /// once links are followed, or git's own.
     func locate(_ path: String) -> String? { Self.locate(path, in: root) }
 
+    /// opensElsewhere is whether another app may be handed `path`: never through a link out of the folder or to a file of
+    /// another type, which would run a script under a document's name.
+    public static func opensElsewhere(_ path: String, in root: String) -> Bool {
+        guard let file = locate(path, in: root) else { return false }
+        return (resolved(file) as NSString).pathExtension.lowercased() == (path as NSString).pathExtension.lowercased()
+    }
+
     /// picture is the file a picture reference in `document` names, under the rule of `locate`.
     static func picture(_ reference: String, in document: String, root: String) -> String? {
         FileTree.picture(reference, in: document, root: root).flatMap { locate($0, in: root) }.map(resolved)

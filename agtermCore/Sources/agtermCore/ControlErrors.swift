@@ -124,6 +124,7 @@ public enum OverlayHtmlError {
     public static let finderRequiresFile = "show in Finder requires a file page"
     public static let openRequiresFile = "open in the default app requires a file page"
     public static let noOpener = "no default app opens the page's file"
+    public static let linkElsewhere = "the file is a link out of its folder or to a file of another type"
     public static let appRequiresFile = "open in the chosen app requires a file page"
     public static let noChosenApp = "no app is chosen in Settings ▸ Interface ▸ Open folders in"
     /// markdownInOverlay: a markdown page is rendered by the app, so a browser would get the raw file instead.

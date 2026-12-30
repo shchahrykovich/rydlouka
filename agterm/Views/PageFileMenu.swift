@@ -6,13 +6,15 @@ import SwiftUI
 struct PageFileItems: View {
     let url: URL
     let isFolder: Bool
+    /// opens is false for a link another app must not be handed.
+    var opens = true
     let act: (HtmlNavigation) -> Void
 
     var body: some View {
         let sharing = HtmlOverlayRegistry.shared.sharing
-        if let app = sharing.chosenApp { Button("Open in \(app)") { act(.app) } }
+        if let app = sharing.chosenApp { Button("Open in \(app)") { act(.app) }.disabled(!opens) }
         if !isFolder {
-            Button("Open in Default App") { act(.open) }.disabled(sharing.opener(of: url) == nil)
+            Button("Open in Default App") { act(.open) }.disabled(!opens || sharing.opener(of: url) == nil)
         }
         Button("Show in Finder") { act(.finder) }
     }
@@ -27,8 +29,7 @@ struct FilesRowItems: View {
 
     var body: some View {
         if let page = model.page, !page.isRemote {
-            let url = page.file(path)
-            PageFileItems(url: url, isFolder: isFolder) { _ = HtmlOverlayRegistry.shared.sharing.handOff($0, file: url) }
+            PageFileItems(url: page.file(path), isFolder: isFolder, opens: page.opensElsewhere(path)) { _ = page.handOff($0, path: path) }
                 .disabled(isDeleted)
         }
     }
@@ -57,7 +58,7 @@ struct PageNameMenu<Name: View>: View {
         .buttonStyle(HtmlToolbarButtonStyle(tint: foreground, width: nil))
         .menuIndicator(.hidden)
         // a menu shown once keeps its width, which cuts the longer items another file or app brings
-        .id([filesPage?.named.url.path ?? "", FolderOpener.chosenID ?? ""])
+        .id([filesPage?.named ?? "", FolderOpener.chosenID ?? ""])
         .accessibilityIdentifier("htmlOverlay.menu")
     }
 
@@ -70,8 +71,9 @@ struct PageNameMenu<Name: View>: View {
             PageFileItems(url: URL(fileURLWithPath: path), isFolder: false, act: act).disabled(true)
         case .files:
             if let filesPage {
-                let named = filesPage.named
-                PageFileItems(url: named.url, isFolder: named.isFolder, act: act).disabled(filesPage.isRemote || named.isDeleted)
+                let path = filesPage.named, isDeleted = path.flatMap(filesPage.model.tree.entry)?.mark == .deleted
+                PageFileItems(url: filesPage.file(path), isFolder: path == nil, opens: filesPage.isRemote || filesPage.opensElsewhere(path), act: act)
+                    .disabled(filesPage.isRemote || isDeleted)
             }
         case .file(let path, _), .image(let path), .markdown(let path), .text(let path, _), .document(let path), .pdf(let path):
             PageFileItems(url: URL(fileURLWithPath: overlay.current?.page ?? path), isFolder: false, act: act)

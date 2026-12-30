@@ -1568,7 +1568,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   App is `FolderOpener.chosenApp`, absent from the menu while that is Finder.
   The name in the strip is their menu (`PageNameMenu`) on every page but a review and an unreadable one, `--navigation`
   or not; `PageFileItems` is shared with the rows of the Files page and its Sizes. A Files page acts on the file it shows,
-  else on its folder.
+  else on its folder, and opens nothing `FileTreeReader.opensElsewhere` refuses: a repository could link a script under a
+  document's name.
   A URL page, a replica (`remoteFile`) and a page shown on the presenting Mac (`remotePage`) refuse all three, the last
   two by the owner's approval: the file is on the other Mac.
   Copy Link is a URL-page menu action only: it copies `browserURL` to the pasteboard.
