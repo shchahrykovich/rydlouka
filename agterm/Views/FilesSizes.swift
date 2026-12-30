@@ -158,8 +158,16 @@ struct FilesSizesList: View {
                              isShown: model.toolTipsShown)
             }
             Spacer(minLength: 4)
-            Button(sizes.isCounting ? "Counting…" : "Count Again") { model.page?.countSizes() }
+            Button { model.page?.countSizes() } label: {
+                Image(systemName: "arrow.clockwise")
+                    .opacity(sizes.isCounting ? 0 : 1)
+                    .overlay { if sizes.isCounting { ProgressView().controlSize(.mini) } }
+                    .frame(width: 18, height: 16)
+                    .contentShape(Rectangle())
+            }
                 .buttonStyle(.plain)
+                .accessibilityLabel(sizes.isCounting ? "Counting" : "Count again")
+                .toolTip(sizes.isCounting ? "Counting the space on disk" : "Count again", isShown: model.toolTipsShown)
                 .focusable(false)
                 .pointer(.pointingHand)
                 .disabled(sizes.isCounting)
