@@ -126,6 +126,14 @@ final class HtmlOverlayRegistryTests: HtmlPageTestCase {
         profiles = []
     }
 
+    func testAFolderOfAnotherMacNeverOpensThisMacsFileOfTheSamePath() {
+        let overlay = HtmlOverlay(source: .files(root: directory.path), replicaOf: UUID())
+        let page = registry.viewPage(for: overlay, store: store, backgroundColor: nil)
+        defer { page.close() }
+        XCTAssertEqual([HtmlNavigation.open, .app, .finder].map(page.navigate), Array(repeating: OverlayHtmlError.remoteFile, count: 3))
+        XCTAssertEqual(sharing.opened + sharing.revealed, [])
+    }
+
     func testAPageIsCreatedOncePerIdentityAndReleasedByTheModel() throws {
         let page = try open()
         let first = try registry.webPage(for: page, store: store)

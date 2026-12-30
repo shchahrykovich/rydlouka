@@ -914,8 +914,25 @@ final class FilesPage: OverlayPage {
     func setZoom(_ zoom: Double) { preview?.page?.setZoom(zoom) }
 
     func navigate(_ navigation: HtmlNavigation) -> String? {
-        shown?.navigate(navigation) ?? (shown == nil ? OverlayHtmlError.notRealized : nil)
+        guard [.finder, .open, .app].contains(navigation) else {
+            return shown?.navigate(navigation) ?? (shown == nil ? OverlayHtmlError.notRealized : nil)
+        }
+        guard !isRemote else { return OverlayHtmlError.remoteFile }
+        let named = named
+        if named.isFolder, navigation == .open { return OverlayHtmlError.openRequiresFile }
+        return HtmlOverlayRegistry.shared.sharing.handOff(navigation, file: named.url)
     }
+
+    /// isRemote is a folder on another machine, which has nothing here to open or reveal.
+    var isRemote: Bool { replica != nil || overlay.replicaOf != nil }
+
+    /// named is the file or folder the bar names.
+    var named: (url: URL, isFolder: Bool, isDeleted: Bool) {
+        guard !model.sizes.isShown, let path = model.shownPath else { return (URL(fileURLWithPath: root), true, false) }
+        return (file(path), false, model.tree.entry(path)?.mark == .deleted)
+    }
+
+    func file(_ path: String) -> URL { URL(fileURLWithPath: root + "/" + path) }
 
     func copyLink() {
         HtmlOverlayRegistry.shared.sharing.copy(URL(fileURLWithPath: overlay.current?.page ?? root).absoluteString)

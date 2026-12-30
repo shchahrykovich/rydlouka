@@ -222,7 +222,7 @@ struct FilesSizesList: View {
         .buttonStyle(.plain)
         .focusable(false)
         .pointer(.pointingHand)
-        .contextMenu { FilesFinderItem(model: model, path: item.path) }
+        .contextMenu { FilesRowItems(model: model, path: item.path, isFolder: item.isDirectory || item.count > 1) }
         .onHover { hovered = $0 ? line.id : hovered == line.id ? nil : hovered }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -285,20 +285,8 @@ struct FilesLargest: View {
         .buttonStyle(.plain)
         .focusable(false)
         .pointer(.pointingHand)
-        .contextMenu { FilesFinderItem(model: model, path: file.path) }
+        .contextMenu { FilesRowItems(model: model, path: file.path, isFolder: false) }
         .onHover { hovered = $0 ? file.id : hovered == file.id ? nil : hovered }
         .toolTip(inside, isShown: model.toolTipsShown)
-    }
-}
-
-/// FilesFinderItem is absent for a folder on another machine.
-private struct FilesFinderItem: View {
-    let model: FilesModel
-    let path: String
-
-    var body: some View {
-        if let page = model.page, page.replica == nil, page.overlay.replicaOf == nil {
-            Button("Show in Finder") { HtmlOverlayRegistry.shared.sharing.reveal(URL(fileURLWithPath: page.root + "/" + path)) }
-        }
     }
 }

@@ -204,6 +204,8 @@ struct FilesTreeView: View {
     }
 
     @ViewBuilder private func menu(_ row: FileTree.Row) -> some View {
+        FilesRowItems(model: model, path: row.path, isFolder: row.kind != .file, isDeleted: row.mark == .deleted)
+        if model.page?.isRemote == false, isFolder(row) || !model.tree.base.isEmpty || model.isGit { Divider() }
         if isFolder(row) { Button("Show Only This Folder") { model.page?.narrow(to: row.path) } }
         if !model.tree.base.isEmpty { Button("Show the Whole Folder") { model.page?.narrow(to: "") } }
         if model.isGit { Button(model.showsIgnored ? "Hide Ignored Files" : "Show Ignored Files") { model.page?.toggleIgnored() } }

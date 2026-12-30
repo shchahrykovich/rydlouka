@@ -89,8 +89,12 @@ extension Session.Overlay {
 
     struct Navigate: RequestCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Step a page's history, open it in the browser, or hand its file to Finder or its default app.")
-        @Argument(help: "back, forward, browser, finder or open (the last two: pages of a file on this Mac).") var step: String
+            abstract: "Step a page's history, open it in the browser, or hand its file to Finder or another app.")
+        @Argument(help: """
+            back, forward, browser, finder, open (the file's default app) or app (the one chosen in Settings ▸ Interface ▸ \
+            Open folders in); the last three need a page of a file on this Mac.
+            """)
+        var step: String
         @Option(name: .long, help: "Navigate that split pane's page (primary/left/top or split/right/bottom); omit for the session-wide overlay.")
         var pane: String?
         @OptionGroup var target: TargetOptions
@@ -98,7 +102,7 @@ extension Session.Overlay {
 
         func validate() throws {
             guard HtmlNavigation(rawValue: step) != nil else {
-                throw ValidationError("step must be back, forward, browser, finder or open")
+                throw ValidationError("step must be back, forward, browser, finder, open or app")
             }
             try Session.Overlay.validatePane(pane)
         }

@@ -624,9 +624,9 @@ public enum HtmlReloadTarget: Sendable {
 }
 
 /// HtmlNavigation is a history step or hand-off `session.overlay.navigate` and the toolbar perform. `open` hands the
-/// page's file to the app its type maps to, which `browser` never does.
+/// page's file to the app its type maps to, which `browser` never does; `app` hands it to the one folders open in.
 public enum HtmlNavigation: String, CaseIterable, Sendable {
-    case back, forward, browser, finder, open
+    case back, forward, browser, finder, open, app
 }
 
 /// HtmlOverlayTheme is the terminal theme as a page sees it. Every page gets it as custom properties

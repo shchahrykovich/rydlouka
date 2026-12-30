@@ -589,7 +589,7 @@ omitted when expanded; a workspace opened to reveal a session still reports its 
   `session overlay close [--pane left|right]` ·
   `session overlay hide|show|toggle [--pane left|right]` ·
   `session overlay reload [--current] [--pane left|right]` ·
-  `session overlay navigate back|forward|browser|finder|open [--pane left|right]` ·
+  `session overlay navigate back|forward|browser|finder|open|app [--pane left|right]` ·
   `session overlay result [--pane left|right] | --page ID` ·
   `session overlay submit --value TEXT [--pane left|right]` ·
   `session overlay copy [--pane left|right]` ·
@@ -1215,11 +1215,10 @@ agtermctl session overlay reload --target "$AGTERM_SESSION_ID"   # after rewriti
   still resolve beside FILE. `/` and the home directory are refused as grants.
 - The panel shows a strip with the page title, then the file or origin dimmed (left out for a titled page on
   localhost or the local network), and a close button.
-  `--navigation` adds back, forward, reload, open in browser, and Show in Finder for a file or Copy Link
-  for a URL; use it when the page links to other pages.
-  A page of a file agterm draws itself (text, markdown, image, PDF, a clicked HTML file) always has Open in its
-  default app and Show in Finder.
-  `session overlay navigate finder` reveals the page's file and `navigate open` hands it to its default app;
+  `--navigation` adds back, forward and reload; use it when the page links to other pages.
+  The user clicks the page's name for a menu that opens or reveals its file, or opens or copies a URL.
+  `session overlay navigate finder` reveals the page's file and `navigate open` hands it to its default app, `navigate app` to the
+  app chosen in Settings ▸ Interface ▸ Open folders in;
   scripts read a URL from `tree`'s `htmlOverlays[].page`.
 - `session overlay page [--text]` prints the document an `--html` or `--url` page shows now: its HTML, or its
   rendered text; `--json` adds `page` and `title`. It reads after the page's scripts and the user's login, so a

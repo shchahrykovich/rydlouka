@@ -639,7 +639,7 @@ struct Session: ParsableCommand {
                 """)
             var followFile = false
             @Flag(name: .long, help: """
-                With --html or --url, add back, forward, reload, open in browser, and Show in Finder or Copy Link buttons. \
+                With --html or --url, add back, forward and reload buttons. \
                 With --markdown, follow links to markdown files in its folder, with back and forward.
                 """)
             var navigation = false

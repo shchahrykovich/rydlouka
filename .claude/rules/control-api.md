@@ -1533,7 +1533,7 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   flags), so every hand-off the page starts goes through `HtmlBrowser.confirm`, a nonblocking sheet with
   Cancel as default; nothing in control dispatch waits on it. One pending prompt per page, a decline silences the
   page until a native key or mouse event reaches its view, and closing, hiding or detaching the view ends
-  the prompt without opening. Open in Browser (toolbar or `navigate browser`) is an explicit request and
+  the prompt without opening. Open in Browser (name menu or `navigate browser`) is an explicit request and
   skips the prompt; it opens with the default browser app, never the file type's app, which could run it.
 - The panel has an app-drawn identity strip (`HtmlOverlay.identity`: the file shown or the origin)
   that the page cannot cover or retitle, with the close button; `--navigation` adds the buttons. The page
@@ -1559,17 +1559,19 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   WKWebView's paste commands exist only at runtime, so they are overridden by selector, and its context-menu
   Paste, which bypasses them, is retargeted in `willOpenMenu` to the same decision.
 - Reload is `overlay.reload --current` (bare `overlay.reload` loads the original source).
-  Back/forward/browser/finder/open share `overlay.navigate` with the toolbar, even without `--navigation`.
+  Back/forward/browser/finder/open/app share `overlay.navigate` with the strip, even without `--navigation`.
   Browser opens the original file or current HTTP(S) URL.
-  Finder and open act on the same file through `HtmlSharing.handOff`, the one place their refusals live:
+  Finder, open and app act on the same file through `HtmlSharing.handOff`, the one place their refusals live:
   the one the strip names, so a followed link's file, else `HtmlSource.localFile`.
-  Open may run the file, the opposite of Open in Browser's rule, so it is a deliberate pick like a Finder double-click:
-  the strip button names the app (`HtmlSharing.opener`) and stays disabled with none.
-  The strip shows both on every page agterm draws from a file (image, markdown, text, document, pdf), `--navigation`
-  or not; an `--html` page keeps Browser and Finder under `--navigation`.
-  A URL page, a replica (`remoteFile`) and a page shown on the presenting Mac (`remotePage`) refuse both, the last
+  Open may run the file, the opposite of Open in Browser's rule, so it is a deliberate pick like a Finder double-click,
+  disabled when `HtmlSharing.opener` finds no app.
+  App is `FolderOpener.chosenApp`, absent from the menu while that is Finder.
+  The name in the strip is their menu (`PageNameMenu`) on every page but a review and an unreadable one, `--navigation`
+  or not; `PageFileItems` is shared with the rows of the Files page and its Sizes. A Files page acts on the file it shows,
+  else on its folder.
+  A URL page, a replica (`remoteFile`) and a page shown on the presenting Mac (`remotePage`) refuse all three, the last
   two by the owner's approval: the file is on the other Mac.
-  Copy Link is a URL-page toolbar action only: it copies `browserURL` to the pasteboard.
+  Copy Link is a URL-page menu action only: it copies `browserURL` to the pasteboard.
   Scripts read the current address from `tree`'s `htmlOverlays[].page`.
   `HtmlSharing` isolates Finder and clipboard effects for hosted tests.
   A page the placement rule hands to the presenting Mac is shown there (Remote sessions); one already open stays local.

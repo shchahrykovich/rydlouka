@@ -422,6 +422,14 @@ struct SystemHtmlSharing: HtmlSharing {
     func open(_ url: URL) -> Bool {
         NSWorkspace.shared.open(url)
     }
+
+    var chosenApp: String? { FolderOpener.chosenApp?.name }
+
+    func openInChosenApp(_ url: URL) -> Bool {
+        guard let app = FolderOpener.chosenApp else { return false }
+        NSWorkspace.shared.open([url], withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
 }
 
 /// SystemBrowser opens with the default web browser whatever the URL's type, so a file shows as a page rather

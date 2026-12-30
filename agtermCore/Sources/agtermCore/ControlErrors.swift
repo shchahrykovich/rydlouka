@@ -120,10 +120,12 @@ public enum OverlayHtmlError {
     public static let presenter = "a viewer presents this session: an html overlay would open where nobody sees it"
     public static let noOverlay = "no overlay"
     public static let notHtml = "the overlay is not an html page"
-    public static let navigation = "session.overlay.navigate requires back, forward, browser, finder or open"
+    public static let navigation = "session.overlay.navigate requires back, forward, browser, finder, open or app"
     public static let finderRequiresFile = "show in Finder requires a file page"
     public static let openRequiresFile = "open in the default app requires a file page"
     public static let noOpener = "no default app opens the page's file"
+    public static let appRequiresFile = "open in the chosen app requires a file page"
+    public static let noChosenApp = "no app is chosen in Settings ▸ Interface ▸ Open folders in"
     /// markdownInOverlay: a markdown page is rendered by the app, so a browser would get the raw file instead.
     public static let markdownInOverlay = "a markdown page opens only in its overlay"
     /// textInOverlay: a text page is built by the app, so a browser would get the raw file instead.

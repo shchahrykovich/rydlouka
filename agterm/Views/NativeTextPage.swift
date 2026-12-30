@@ -635,7 +635,7 @@ final class NativeTextPage: OverlayPage {
             } else {
                 markdown ? OverlayHtmlError.markdownInOverlay : OverlayHtmlError.textInOverlay
             }
-        case .finder, .open:
+        case .finder, .open, .app:
             HtmlOverlayRegistry.shared.sharing.handOff(navigation, of: overlay.source, shown: history.current.map { URL(fileURLWithPath: $0.path) })
         }
     }

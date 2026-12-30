@@ -1364,7 +1364,7 @@ error keeps those names for compatibility.
   instead of in the overlay slot; see the entry after `--url`. The panel carries a strip
   with the page title, then the file shown or the page's origin dimmed (left out for a titled page on localhost or
   the local network), and a close button; `--navigation` adds
-  back, forward, reload, open in browser, and Show in Finder for a file or Copy Link for a URL, worth it
+  back, forward and reload, worth it
   when the page links to others. `--chromeless` drops the strip so the page fills its panel (the session or
   pane without `--size-percent`; the sidebar and title bar stay); it closes with ⌘W (`close_session`,
   rebindable), a `data-agterm="session.overlay.close"` button of its own, or `session overlay close`.
@@ -1699,17 +1699,18 @@ error keeps those names for compatibility.
   overlay: the file or URL it was opened with (after you rewrote the artifact), or with `--current` the
   page it shows now. Errors `no overlay`, and `the overlay is not an html page` for a program. The user's
   ⌘R (`reload_page`) is the `--current` reload of the page in front.
-- `session overlay navigate back|forward|browser|finder|open [--pane left|right] [--target] [--window W]` — step the
+- `session overlay navigate back|forward|browser|finder|open|app [--pane left|right] [--target] [--window W]` — step the
   page's history, or open it in the default browser with no prompt: a file page's original file, a URL
   page's current address (within its origin). `finder` reveals the file of any page showing a file on this Mac:
   the current file, including a sibling reached through navigation; a text-loaded file uses its original path.
   `open` hands the same file to its default app, as a Finder double-click does, so an app that runs the file
-  runs it. These actions work without `--navigation`.
-  Copy Link is a toolbar button only; scripts read `tree`'s `htmlOverlays[].page` for the current address.
+  runs it. `app` hands it to the app the user chose in Settings ▸ Interface ▸ Open folders in. These actions work without `--navigation`.
+  Copy Link is a menu item at the page's name only; scripts read `tree`'s `htmlOverlays[].page` for the current address.
   The browser applies its own JavaScript settings, not `--js`. Errors `no page to go back to` /
   `no page to go forward to`, `html overlay not realized` for a page never shown yet, `no default web
   browser to open the page in`, `show in Finder requires a file page`, `open in the default app requires a file
-  page`, `no default app opens the page's file`, `the page's file is on another Mac`, and the two `reload` errors.
+  page`, `no default app opens the page's file`, `open in the chosen app requires a file page`, `no app is chosen in Settings ▸
+  Interface ▸ Open folders in`, `the page's file is on another Mac`, and the two `reload` errors.
 - `session overlay close [--pane left|right] [--target] [--window W]` — close (destroy) the overlay.
   `--pane` closes that split pane's overlay; omit it for the session-wide one. It also takes a HUD down,
   as a courtesy — the slot is the same one. For a program overlay shown on another Mac (see Remote sessions)

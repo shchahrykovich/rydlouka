@@ -28,8 +28,6 @@ struct HtmlOverlayView: View {
     var onClose: (() -> Void)?
     let foreground: Color
     let background: Color
-    /// opener is the app Open hands the page's file to, looked up once per file: nil inside is a file no app opens.
-    @State private var opener: String??
     @State private var controlsBelow = false
     @State private var controlsWidth: CGFloat = 0
     @State private var leftWidth: CGFloat = 0
@@ -144,24 +142,6 @@ struct HtmlOverlayView: View {
                 FilesComparison(model: filesPage.model, foreground: foreground, showsBase: hasRoom, toolTipsShown: toolTipsShown)
                 FilesBranch(model: filesPage.model, foreground: foreground, showsName: hasRoom, toolTipsShown: toolTipsShown)
             }
-            switch overlay.source {
-            case .file where overlay.navigation:
-                browserButton
-                finderButton
-            case .url where overlay.navigation:
-                browserButton
-                button("link", "Copy Link", "htmlOverlay.copy", enabled: true) {
-                    HtmlOverlayRegistry.shared.copyLink(overlay.id)
-                }
-            case .markdown(let path):
-                openButton(overlay.current?.page ?? path)
-                finderButton
-            case .image(let path), .text(let path, _), .document(let path), .pdf(let path):
-                openButton(path)
-                finderButton
-            case .file, .url, .replica, .files, .unreadable, .review:
-                EmptyView()
-            }
             // a review keeps the place it was opened in
             if session != nil {
                 if overlay.source.reviewID == nil { pinButton }
@@ -258,9 +238,17 @@ struct HtmlOverlayView: View {
         fitControls()
     }
 
+    @ViewBuilder private var label: some View {
+        if PageNameMenu.shows(overlay.source) {
+            PageNameMenu(overlay: overlay, filesPage: filesPage, foreground: foreground) { name }
+        } else {
+            name
+        }
+    }
+
     // the page writes its own title, so a source outside the local network always shows beside it, and a long title
     // gives up width first
-    private var label: some View {
+    private var name: some View {
         HStack(spacing: 6) {
             if let model = filesPage?.model, !model.sizes.isShown, let path = model.shownPath {
                 fileName(path)
@@ -384,27 +372,6 @@ struct HtmlOverlayView: View {
         return button(pinned ? "pin.slash" : "pin", pinned ? "Unpin from Split" : "Pin to Split", "htmlOverlay.pin",
                       enabled: store.pageSplitToggle(overlay.id) != nil) {
             store.togglePageSplit(overlay.id)
-        }
-    }
-
-    // disabled for a file no app opens; the tooltip names the app, since a terminal set as a script's app runs it
-    private func openButton(_ path: String) -> some View {
-        button("arrow.up.forward.app", (opener ?? nil).map { "Open in \($0)" } ?? "Open in Default App", "htmlOverlay.open",
-               enabled: opener != .some(nil)) {
-            _ = HtmlOverlayRegistry.shared.navigate(overlay.id, .open)
-        }
-        .task(id: path) { opener = HtmlOverlayRegistry.shared.sharing.opener(of: URL(fileURLWithPath: path)) }
-    }
-
-    private var finderButton: some View {
-        button("folder", "Show in Finder", "htmlOverlay.finder", enabled: true) {
-            _ = HtmlOverlayRegistry.shared.navigate(overlay.id, .finder)
-        }
-    }
-
-    private var browserButton: some View {
-        button("safari", "Open in Browser", "htmlOverlay.browser", enabled: true) {
-            _ = HtmlOverlayRegistry.shared.navigate(overlay.id, .browser)
         }
     }
 

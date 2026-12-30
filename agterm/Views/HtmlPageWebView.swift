@@ -358,7 +358,7 @@ final class HtmlOverlayPage: NSObject, WKNavigationDelegate, WKUIDelegate {
             if case .pdf = overlay.source { return OverlayHtmlError.pdfInOverlay }
             guard let url = browserURL else { return OverlayHtmlError.unreadablePage }
             guard browser.open(url) else { return OverlayHtmlError.noBrowser }
-        case .finder, .open:
+        case .finder, .open, .app:
             return sharing.handOff(navigation, of: overlay.source, shown: overlay.source.kind == .file ? pageURL : nil)
         }
         return nil
@@ -788,20 +788,37 @@ protocol HtmlSharing {
     func opener(of url: URL) -> String?
     /// open hands a file to the app its type maps to, which may run it, as a Finder double-click does.
     func open(_ url: URL) -> Bool
+    /// chosenApp names the app the user has folders opened in, nil while that is Finder.
+    var chosenApp: String? { get }
+    func openInChosenApp(_ url: URL) -> Bool
 }
 
 extension HtmlSharing {
+    var chosenApp: String? { nil }
+    func openInChosenApp(_: URL) -> Bool { false }
+
     /// handOff reveals or opens the page's file on this Mac and answers the refusal for a page without one. `shown` is
     /// the file a followed link went on to, the one the strip names.
     func handOff(_ navigation: HtmlNavigation, of source: HtmlSource, shown: URL? = nil) -> String? {
         if case .replica = source { return OverlayHtmlError.remoteFile }
         guard let path = source.localFile else {
-            return navigation == .open ? OverlayHtmlError.openRequiresFile : OverlayHtmlError.finderRequiresFile
+            return switch navigation {
+            case .open: OverlayHtmlError.openRequiresFile
+            case .app: OverlayHtmlError.appRequiresFile
+            default: OverlayHtmlError.finderRequiresFile
+            }
         }
-        let file = shown ?? URL(fileURLWithPath: path)
-        if navigation == .open { return open(file) ? nil : OverlayHtmlError.noOpener }
-        reveal(file)
-        return nil
+        return handOff(navigation, file: shown ?? URL(fileURLWithPath: path))
+    }
+
+    func handOff(_ navigation: HtmlNavigation, file: URL) -> String? {
+        switch navigation {
+        case .open: return open(file) ? nil : OverlayHtmlError.noOpener
+        case .app: return openInChosenApp(file) ? nil : OverlayHtmlError.noChosenApp
+        default:
+            reveal(file)
+            return nil
+        }
     }
 }
 

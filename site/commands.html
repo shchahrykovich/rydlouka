@@ -2334,8 +2334,8 @@ done</code></pre>
               <code>window.close()</code> when the web view accepts the call; it may refuse, for example after
               <code>history.pushState</code>. The panel carries a strip with the page title, followed by the file or
               origin dimmed (left out for a titled page on localhost or the local network), a hide button while the title-bar hide-overlays button is enabled (Settings ▸ Interface),
-              and a close button; <code>--navigation</code> adds back, forward, reload, open in browser, and Show in
-              Finder for a file or Copy Link for a URL. <code>--chromeless</code> drops the strip so the page fills its
+              and a close button; <code>--navigation</code> adds back, forward and reload. The page's name is a menu
+              that opens or reveals its file, or opens or copies a URL. <code>--chromeless</code> drops the strip so the page fills its
               panel, the session or pane when <code>--size-percent</code> is omitted, without hiding the sidebar or
               title bar; it closes with ⌘W (the <code>close_session</code> binding, rebindable in the keymap), the
               page's own <code>data-agterm=&quot;session.overlay.close&quot;</code> button, or
@@ -2840,7 +2840,7 @@ done</code></pre>
 
           <div class="cmd">
             <div class="sig">
-              agtermctl session overlay navigate back|forward|browser|finder|open [--pane left|right] [--target T]
+              agtermctl session overlay navigate back|forward|browser|finder|open|app [--pane left|right] [--target T]
               [--window W]
             </div>
             <div class="wire">session.overlay.navigate</div>
@@ -2850,9 +2850,10 @@ done</code></pre>
               <code>finder</code> reveals the file of any page that shows a file on this Mac: the current file,
               including a sibling reached through navigation; a text-loaded file uses its original path.
               <code>open</code> hands the same file to its default app, as a double-click in Finder does, so an app that
-              runs the file runs it. These actions work without
+              runs the file runs it. <code>app</code> hands it to the app chosen in Settings ▸ Interface ▸ Open folders
+              in. These actions work without
               <code>--navigation</code>. Copy Link
-              is a toolbar button only; scripts read the current address from <code>tree</code>'s
+              is a menu item only; scripts read the current address from <code>tree</code>'s
               <code>htmlOverlays[].page</code>.
             </p>
             <p>
@@ -2862,7 +2863,9 @@ done</code></pre>
               <code>no default web browser to open the page in</code>,
               <code class="nowrap">show in Finder requires a file page</code>,
               <code class="nowrap">open in the default app requires a file page</code>,
-              <code class="nowrap">no default app opens the page's file</code>, and
+              <code class="nowrap">no default app opens the page's file</code>,
+              <code class="nowrap">open in the chosen app requires a file page</code>,
+              <code>no app is chosen in Settings ▸ Interface ▸ Open folders in</code>, and
               <code class="nowrap">the page's file is on another Mac</code>.
             </p>
           </div>

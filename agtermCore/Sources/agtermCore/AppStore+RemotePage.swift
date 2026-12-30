@@ -307,6 +307,7 @@ extension AppStore {
             return file ? .refused(OverlayHtmlError.remotePage) : deliverRemotePageCommand(sessionID, pane: pane, action: .browser)
         case .finder: return .refused(file ? OverlayHtmlError.remotePage : OverlayHtmlError.finderRequiresFile)
         case .open: return .refused(file ? OverlayHtmlError.remotePage : OverlayHtmlError.openRequiresFile)
+        case .app: return .refused(file ? OverlayHtmlError.remotePage : OverlayHtmlError.appRequiresFile)
         }
     }
 

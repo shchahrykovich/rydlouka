@@ -22,6 +22,9 @@ enum FolderOpener {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map(App.init(url:))
     }
 
+    /// The chosen app, nil while it is Finder or not installed.
+    static var chosenApp: App? { chosenID.flatMap { $0 == finderID ? nil : app(bundleID: $0) } }
+
     /// The chosen app's name, or its bundle id while it is not installed, so the button never names an app it will not open.
     static var chosenName: String {
         let id = chosenID ?? finderID
