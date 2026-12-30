@@ -25,6 +25,7 @@ final class FilesPage: OverlayPage {
     var wanted: Wanted?
     /// opened is what the root is, nil until its owner said.
     private var opened: FolderAnswer.Opened?
+    var isOpened: Bool { opened != nil }
     /// started is set once the page has the place it opens at; until then it reports none.
     private var started = false
     /// openedFolder is shown open in the tree when the page opens, and selected when nothing else is.
@@ -111,7 +112,7 @@ final class FilesPage: OverlayPage {
     /// focusView is the side that had the keys last, so a page shown again goes on where the user was.
     var focusView: NSView {
         if let review, review.model.editor != nil, let editor = reviewText?.review?.editorBox?.focusTarget { return editor }
-        return textHadKeys ? shown?.focusView ?? filesView : filesView
+        return textHadKeys && !model.sizes.isShown ? shown?.focusView ?? filesView : filesView
     }
     var nativeText: NativeTextPage? { model.text }
     var textSteps: (any TextPageSteps)? { shown?.textSteps }
@@ -161,6 +162,7 @@ final class FilesPage: OverlayPage {
             }
             if !started { start(opened) }
             self.opened = opened
+            if model.sizes.isShown, model.sizes.counted == nil { countSizes() }
             model.worktrees = opened.worktrees
             if model.branch == nil { model.branch = opened.worktrees.first { $0.path == root }?.branch }
             list()
@@ -187,6 +189,7 @@ final class FilesPage: OverlayPage {
         (place.open, place.selected) = (state.open, state.selected)
         model.tree.restore(place, narrowed: state.narrowed)
         (model.showsIgnored, model.showsDiff) = (state.ignored, state.diff)
+        if state.sizes == true { setSizes(true) }
         left = state.shown.map { ($0, state.showsChanges, start.text) }
     }
 
@@ -233,7 +236,7 @@ final class FilesPage: OverlayPage {
     }
 
     // a listing started meanwhile replaces the one waited for
-    private func finishReading() async {
+    func finishReading() async {
         var waited = -1
         while waited != listing {
             waited = listing
@@ -301,6 +304,7 @@ final class FilesPage: OverlayPage {
         var place = FilePlaces.Place()
         (place.open, place.selected) = (model.tree.open, model.tree.selected)
         clearFile()
+        forgetSizes()
         root = worktree.path
         (opened, version, listed, openedFolder, left) = (nil, nil, false, nil, nil)
         model.tree = FileTree()
@@ -429,7 +433,7 @@ final class FilesPage: OverlayPage {
         reportTree()
     }
 
-    private func reportTree() {
+    func reportTree() {
         if started { store?.setFolderState(id, state()) }
     }
 
@@ -440,6 +444,7 @@ final class FilesPage: OverlayPage {
         state.narrowed = model.tree.base.isEmpty ? nil : model.tree.base
         (state.ignored, state.diff) = (model.isGit && model.showsIgnored, model.isGit && model.showsDiff)
         (state.shown, state.showsChanges) = (model.shownPath ?? left?.path, model.shownPath == nil ? left?.showsChanges == true : overlay.showsChanges)
+        state.sizes = model.sizes.isShown ? true : nil
         state.base = model.base.flatMap { $0.main ?? $0.commit.map { _ in "HEAD" } }
         state.error = shownFile == nil ? nil : model.message
         return state
@@ -593,6 +598,7 @@ final class FilesPage: OverlayPage {
             guard await review.versions.settle() else { return .failure(.init(message: TextChangesFailure.unsaved.message)) }
         }
         guard before == (picks, target), !closed else { return .failure(.init(message: OverlayHtmlError.folderMoved)) }
+        setSizes(false)
         setDiff(on)
         // a refresh can move the selection too, when the file goes
         let shown = (picks, target)
@@ -720,8 +726,16 @@ final class FilesPage: OverlayPage {
     private func pageKey(_ event: NSEvent) -> Bool {
         if FilesView.switches(event) { focusTree(); return true }
         disarm(event)
-        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]), Self.letter(of: event) == "d", model.isGit else { return false }
-        if !event.isARepeat { setDiff(!model.showsDiff) }
+        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]) else { return false }
+        return switchKey(event)
+    }
+
+    private func switchKey(_ event: NSEvent) -> Bool {
+        switch Self.letter(of: event) {
+        case "d" where model.isGit && !model.sizes.isShown: if !event.isARepeat { setDiff(!model.showsDiff) }
+        case "s" where hasSizes: if !event.isARepeat { setSizes(!model.sizes.isShown) }
+        default: return false
+        }
         return true
     }
 
@@ -749,7 +763,7 @@ final class FilesPage: OverlayPage {
         reportTree()
         showHeading()
         if isFirst, preview.state == .loaded, page.overlay.showsChanges { page.nativeText?.moveChange(forward: true) }
-        if entersText, model.focused { focusText() }
+        if entersText, model.focused, !model.sizes.isShown { focusText() }
     }
 
     private func retire() {
@@ -763,6 +777,11 @@ final class FilesPage: OverlayPage {
 
     private func key(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
+        // the hidden tree and file take no keys
+        if model.sizes.isShown {
+            if event.characters == "/" { focusFilter() } else if event.modifierFlags.contains(.shift) || !switchKey(event) { return false }
+            return true
+        }
         if FilesView.switches(event) { focusText(); return true }
         disarm(event)
         let repeated = event.isARepeat
@@ -783,8 +802,7 @@ final class FilesPage: OverlayPage {
             case "h": setOpen { $0.stepOut() }
             case "l": setOpen { $0.stepIn() }
             case "/": focusFilter()
-            case "d" where model.isGit: if !repeated { setDiff(!model.showsDiff) }
-            default: return reviewKey(event)
+            default: return switchKey(event) || reviewKey(event)
             }
         }
         return true
@@ -793,7 +811,7 @@ final class FilesPage: OverlayPage {
     // one layer a press: the filter first, then the page
     private func cancel() {
         guard !GhosttySurfaceView.paletteOwnsFocus(in: filesView.window) else { return }
-        guard model.tree.filter.isEmpty || filesView.pageHidden?() == true else { return closeFilter() }
+        guard model.tree.filter.isEmpty || model.sizes.isShown || filesView.pageHidden?() == true else { return closeFilter() }
         if overlay.source.reviewID == nil { store?.escapeHtmlOverlay(id) } else { cancelReview() }
     }
 
@@ -823,7 +841,10 @@ final class FilesPage: OverlayPage {
         }
     }
 
-    private func focusFilter() { model.filterRequest += 1 }
+    private func focusFilter() {
+        setSizes(false)
+        model.filterRequest += 1
+    }
 
     /// closeFilter shows the whole tree again and gives it the keys.
     func closeFilter() {
@@ -845,7 +866,7 @@ final class FilesPage: OverlayPage {
     }
 
     // a picture or a PDF with the keys has no Find, and the filter is not what the user is looking at
-    private var searchesTree: Bool { model.focused || model.text == nil && shown?.holdsFocus != true }
+    private var searchesTree: Bool { model.focused || model.sizes.isShown || model.text == nil && shown?.holdsFocus != true }
 
     func toggleSearch() {
         if filesView.filterFocused { return closeFilter() }
@@ -906,6 +927,7 @@ final class FilesPage: OverlayPage {
         guard !closed else { return }
         closed = true
         next?.cancel()
+        model.sizes.stop()
         FilePlaces.shared?.save()
         endOpening()
         review?.close()
@@ -921,7 +943,10 @@ final class FilesPage: OverlayPage {
 }
 
 extension FilesPage: FolderPageSteps {
-    func openFile(_ path: String) async -> String? { await go(to: path) }
+    func openFile(_ path: String) async -> String? {
+        setSizes(false)
+        return await go(to: path)
+    }
 }
 
 extension FilesPage: PageFields {

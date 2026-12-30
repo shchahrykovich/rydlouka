@@ -97,8 +97,8 @@ public final class AppStore {
     public internal(set) var windowView: WindowView = .terminal
     /// The folder `.folder` shows and the chat `.chat` shows; see `showFolder` and `showChat`.
     public internal(set) var shownFolderID: UUID?
-    /// What the list beside a folder's file shows; see `setFolderList`.
-    var folderLists: [UUID: FolderList] = [:]
+    /// The Files pages of workspace folders by folder (`AppStore+FolderPages`).
+    var folderPages: [UUID: HtmlOverlay] = [:]
     /// The row of the job `.automation` shows; see `showAutomation`.
     public internal(set) var shownAutomationID: UUID?
     public internal(set) var shownChat: ShownChat?
@@ -170,10 +170,6 @@ public final class AppStore {
 
     /// Sidebar width in points, persisted per window; drag and `sidebar.width` write it.
     public var sidebarWidth: Double = AppStore.sidebarWidthDefault
-
-    /// The width of the folder view's file list, persisted per window. Only its divider writes it, within the sidebar's bounds.
-    public var folderListWidth: Double = AppStore.folderListWidthDefault
-    public static let folderListWidthDefault: Double = 248
 
     /// Bounds shared by drag, `sidebar.width`, and `restore()` through `clampSidebarWidth`.
     public static let sidebarWidthDefault: Double = 220

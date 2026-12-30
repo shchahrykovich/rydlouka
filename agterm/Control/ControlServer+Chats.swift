@@ -26,8 +26,23 @@ extension ControlServer {
 
     // MARK: - Folders
 
-    private static func unsaved(_ folder: WorkspaceFolder) -> ChatStoreError {
-        ChatStoreError(message: "the file being edited in \(folder.name) cannot be saved: answer the message above its text first")
+    private func show(_ file: String?, _ list: FolderList?, of folder: WorkspaceFolder, in store: AppStore) async throws {
+        guard file != nil || list != nil else { return }
+        guard let page = HtmlOverlayRegistry.shared.viewPage(for: store.folderPage(of: folder), store: store, backgroundColor: nil) as? FilesPage else { return }
+        if let file {
+            // a shell names the folder by its real path, the sidebar as it was added
+            func plain(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+            let path = file.hasPrefix("/") ? FileTree.relative(file, to: page.root) ?? FileTree.relative(plain(file), to: plain(page.root)) : file
+            if let refusal = await page.openFile(path ?? file) { throw ChatStoreError(message: refusal) }
+        }
+        guard let list else { return }
+        if list == .sizes {
+            _ = try await page.sizes(.on).get()
+        } else {
+            page.setSizes(false)
+            // files outside git have no changes to turn off
+            if case .failure(let failure) = await page.diff(list == .changes ? .on : .off), list == .changes { throw ChatStoreError(message: failure.message) }
+        }
     }
 
     func perform(_ command: FolderCommand, in scope: ChatScope) async -> ControlResponse {
@@ -45,17 +60,8 @@ extension ControlServer {
                 return ControlResponse(ok: true, result: list(try listed(in: scope)))
             case .show(let name, let file, let list):
                 let (store, folder) = try folder(name, in: scope)
-                if let file {
-                    guard let path = FolderListing.path(of: file, in: folder.path) else { throw ChatStoreError(message: "no such file in \(folder.name): \(file)") }
-                    let browser = FolderBrowser.of(folder)
-                    guard path == browser.selected || browser.leaveEditor() else { throw Self.unsaved(folder) }
-                    browser.show(path)
-                }
-                if let list = list ?? (file == nil ? nil : .files), list != store.folderList(of: folder.id) {
-                    guard FolderBrowser.of(folder).leaveEditor() else { throw Self.unsaved(folder) }
-                    store.setFolderList(list, of: folder.id)
-                }
-                store.showFolder(folder.id)
+                try await show(file, list ?? (file == nil ? nil : .files), of: folder, in: store)
+                guard store.showFolder(folder.id) else { throw ChatStoreError(message: "the folder was removed meanwhile") }
                 return try answer(folder.id, in: store)
             case .task(let name, let text, let chat):
                 let center = try center()

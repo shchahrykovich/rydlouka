@@ -568,7 +568,8 @@ struct Session: ParsableCommand {
     struct Overlay: ParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: "Open, read, resize, or close an ephemeral overlay terminal on a session.",
-            subcommands: [Open.self, Close.self, Hide.self, Show.self, Toggle.self, Follow.self, Search.self, Changes.self, Files.self, OpenFile.self, Diff.self, Wrap.self, Expand.self, Pin.self,
+            subcommands: [Open.self, Close.self, Hide.self, Show.self, Toggle.self, Follow.self, Search.self, Changes.self, Files.self, OpenFile.self,
+                          Diff.self, Sizes.self, Wrap.self, Expand.self, Pin.self,
                           Resize.self,
                           Reload.self, Navigate.self,
                           Result.self, Submit.self, Copy.self, Text.self, Page.self, RunJob.self, PageServe.self, PageAttach.self]

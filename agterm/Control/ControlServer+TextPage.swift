@@ -101,6 +101,10 @@ extension ControlServer {
         await textPageAction(target, window: window, pane: pane, .diff(mode))
     }
 
+    func setSessionOverlaySizes(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode) async -> ControlResponse {
+        await textPageAction(target, window: window, pane: pane, .sizes(mode))
+    }
+
     /// textPageAction runs `action` on the text page in the addressed slot: on the presenting Mac when it shows the
     /// page there, here otherwise. Both answer with the same local command, so replies and refusals match.
     private func textPageAction(_ target: String?, window: String?, pane: OverlayPane?,

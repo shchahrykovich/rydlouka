@@ -745,6 +745,8 @@ public struct ControlFileTreeNode: Codable, Sendable, Equatable {
     public let ignored: Bool?
     /// diff is true while the Diff switch is on, for a file without changes too, omitted otherwise.
     public let diff: Bool?
+    /// sizes is true while the space on disk shows in place of the tree and the file, omitted otherwise.
+    public let sizes: Bool?
     /// base is what the marks and the diff compare with: the main branch's name, or `HEAD` for the last commit; omitted
     /// outside git and with no commits.
     public let base: String?
@@ -752,13 +754,14 @@ public struct ControlFileTreeNode: Codable, Sendable, Equatable {
     public let error: String?
 
     public init(root: String, path: String? = nil, kind: String? = nil, narrowed: String? = nil, ignored: Bool? = nil,
-                diff: Bool? = nil, base: String? = nil, error: String? = nil) {
+                diff: Bool? = nil, sizes: Bool? = nil, base: String? = nil, error: String? = nil) {
         self.root = root
         self.path = path
         self.kind = kind
         self.narrowed = narrowed
         self.ignored = ignored
         self.diff = diff
+        self.sizes = sizes
         self.base = base
         self.error = error
     }

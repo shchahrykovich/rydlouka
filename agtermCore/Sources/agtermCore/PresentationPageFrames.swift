@@ -133,16 +133,16 @@ public struct PresentationPageChange: Codable, Equatable, Sendable {
 }
 
 /// PresentationPageAction is what the origin asks of a handed-over page. The text actions go only to a presenter
-/// listing `page.text`, `files` only to one listing `page.files`, and `openFile` and `diff` only on a folder page: an
-/// older one cannot decode them and would end the stream.
+/// listing `page.text`, `files` only to one listing `page.files`, `sizes` only to one listing `page.sizes`, and
+/// `openFile` and `diff` only on a folder page: an older one cannot decode them and would end the stream.
 public enum PresentationPageAction: String, Codable, Sendable {
     case hide, show, reloadOriginal, reloadCurrent, back, forward, browser, resize
-    case follow, search, wrap, expand, changes, files, openFile, diff
+    case follow, search, wrap, expand, changes, files, openFile, diff, sizes
 
     /// answersWithResult says the presenter answers this action with a `pageResult` rather than only `appliedSeq`.
     public var answersWithResult: Bool {
         switch self {
-        case .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff: return true
+        case .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff, .sizes: return true
         case .hide, .show, .reloadOriginal, .reloadCurrent, .back, .forward, .browser, .resize: return false
         }
     }

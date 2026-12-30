@@ -276,7 +276,7 @@ final class HtmlOverlayRegistry {
     }
 
     @discardableResult func reload(_ id: UUID, target: HtmlReloadTarget, store: AppStore) -> HtmlOverlayCommandFailure? {
-        guard let slot = store.htmlOverlaySlot(id) else { return .noOverlay }
+        guard let slot = store.htmlOverlaySlot(id) else { return store.reloadFolderPage(id) ? nil : .noOverlay }
         return reload(sessionID: slot.session.id, pane: slot.pane, target: target, store: store)
     }
 
@@ -389,12 +389,13 @@ extension HtmlOverlayPage {
 }
 
 extension AppStore: HtmlPageSink {
-    func pageShown(_ id: UUID) -> Bool { htmlOverlaySlot(id) != nil || sidebarPanel?.overlay.id == id }
+    func pageShown(_ id: UUID) -> Bool { htmlOverlay(withID: id) != nil || sidebarPanel?.overlay.id == id }
 
     // a page row closes through its session close, which its window's picker can refuse; any other page closes only its
     // overlay. A page with no slot sits in an undoable close and closes at its next mount.
     func closePageOnRequest(_ id: UUID) -> Bool {
         if sidebarPanel?.overlay.id == id { return closeSidebarPanel() }
+        if shownFolderPage?.id == id { return closeHtmlOverlay(id) }
         guard let slot = htmlOverlaySlot(id) else { return false }
         if slot.pane == nil, slot.session.content == .page, let close = HtmlOverlayRegistry.shared.closePageSession {
             return close(self, slot.session.id)

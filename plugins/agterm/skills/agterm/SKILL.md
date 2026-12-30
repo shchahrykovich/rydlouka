@@ -1015,12 +1015,13 @@ Formats: [reference.md](reference.md#review).
 ## Showing a folder's files
 
 When the user asks to see the files, the tree, the project or what you changed across it, open the Files page: a tree with
-the picked file beside it, read-only, with git marks and a Diff switch.
+the picked file beside it, read-only, with git marks, a Diff switch and a Sizes switch for the space on disk.
 
 ```bash
 agtermctl session overlay open --folder "$(git rev-parse --show-toplevel)" --target "$AGTERM_SESSION_ID"
 agtermctl session overlay open-file src/main.go --target "$AGTERM_SESSION_ID"   # a file or folder in it
 agtermctl session overlay diff on --target "$AGTERM_SESSION_ID"                 # what changed in it since the main branch
+agtermctl session overlay sizes on --target "$AGTERM_SESSION_ID"                # the largest folders and files instead
 ```
 
 The page shows exactly the folder you name and never guesses, so name the right one:

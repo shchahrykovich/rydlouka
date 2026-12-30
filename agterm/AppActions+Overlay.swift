@@ -15,8 +15,8 @@ extension AppActions {
         let focused: NSView? = (responder as? NSView).flatMap { view in
             sequence(first: view, next: \.superview).lazy.compactMap { $0 as? any OverlayPageView }.first
         }
-        // a page behind a folder view or a chat keeps its size
-        let covering = store?.windowView == .terminal ? session?.topmostHtmlOverlay : nil
+        // a page behind a folder or a chat keeps its size
+        let covering = store?.windowView == .terminal ? session?.topmostHtmlOverlay : store?.shownFolderPage
         let page = focused ?? covering.flatMap { HtmlOverlayRegistry.shared.existing($0.id)?.view }
         if (page as? HtmlOverlayWebView)?.stepPicture(action) == true { return }
         guard let shown = HtmlOverlayRegistry.shared.overlay(holding: responder) ?? covering else { return }
@@ -30,7 +30,7 @@ extension AppActions {
 
     func reloadPage() {
         guard Action.reloadPage.isEnabled(in: actionContext), let store,
-              let page = store.activeSession?.reloadablePage else { return }
+              let page = store.shownFolderPage ?? store.activeSession?.reloadablePage else { return }
         HtmlOverlayRegistry.shared.reload(page.id, target: .current, store: store)
     }
 

@@ -23,6 +23,8 @@ protocol FolderPageSteps: AnyObject {
     func openFile(_ path: String) async -> String?
     /// diff shows the picked file's changes or the file itself, and answers which.
     func diff(_ mode: ControlToggleMode) async -> Result<Bool, FolderPageFailure>
+    /// sizes shows the space on disk or the files, and answers which.
+    func sizes(_ mode: ControlToggleMode) async -> Result<Bool, FolderPageFailure>
 }
 
 struct FolderPageFailure: Error {
@@ -99,6 +101,8 @@ struct TextPageActions {
             return await onFolder { page in await page.openFile(path).map { .failure(FolderPageFailure(message: $0)) } ?? .success(path) }
         case .diff(let mode):
             return await onFolder { page in await page.diff(mode).map { $0 ? "on" : "off" } }
+        case .sizes(let mode):
+            return await onFolder { page in await page.sizes(mode).map { $0 ? "on" : "off" } }
         }
     }
 

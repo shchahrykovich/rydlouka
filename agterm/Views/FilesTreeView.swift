@@ -42,6 +42,7 @@ final class FilesModel {
     var scrollRequest = 0
     var takesPointer = true
     var toolTipsShown = false
+    var sizes = FilesSizes()
     var theme: NativeTextTheme
 
     init(theme: NativeTextTheme) { self.theme = theme }
@@ -59,6 +60,21 @@ struct FilesTreeView: View {
     @State private var hovered: String?
 
     var body: some View {
+        let isHidden = model.sizes.isShown
+        ZStack {
+            // hidden and not removed, so it keeps its place
+            tree.opacity(isHidden ? 0 : 1).allowsHitTesting(!isHidden).accessibilityHidden(isHidden)
+            if isHidden { FilesSizesList(model: model) }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(model.foreground)
+        .background(model.foreground.opacity(0.04))
+        .background(model.background)
+        .overlay(alignment: .trailing) { Rectangle().fill(model.rule).frame(width: 1) }
+        .environment(\.showsPointer, model.takesPointer)
+    }
+
+    private var tree: some View {
         VStack(spacing: 0) {
             filter.padding(6)
             if !model.tree.base.isEmpty { narrowed }
@@ -83,12 +99,6 @@ struct FilesTreeView: View {
                     .accessibilityIdentifier("files.note")
             }
         }
-        .font(.system(size: 12))
-        .foregroundStyle(model.foreground)
-        .background(model.foreground.opacity(0.04))
-        .background(model.background)
-        .overlay(alignment: .trailing) { Rectangle().fill(model.rule).frame(width: 1) }
-        .environment(\.showsPointer, model.takesPointer)
         .accessibilityIdentifier("files.tree")
     }
 
@@ -216,6 +226,10 @@ struct FilesMessage: View {
     let model: FilesModel
 
     var body: some View {
+        if model.sizes.isShown { FilesLargest(model: model) } else { message }
+    }
+
+    private var message: some View {
         Text(model.message ?? "")
             .font(.system(size: 13))
             .multilineTextAlignment(.center)
@@ -227,8 +241,9 @@ struct FilesMessage: View {
     }
 }
 
-/// FilesDiffToggle switches between the picked file and what changed in it, absent outside git.
-struct FilesDiffToggle: View {
+/// FilesSwitches are the page's own: Diff between the picked file and what changed in it, absent outside git, and Sizes
+/// between the files and the space they take, absent in a review.
+struct FilesSwitches: View {
     let model: FilesModel
     let foreground: Color
     let toolTipsShown: Bool
@@ -238,8 +253,14 @@ struct FilesDiffToggle: View {
             NativeTextToggle(title: "Diff", symbol: "plusminus.circle", isOn: model.showsDiff,
                              help: model.showsDiff ? "Show the file (d)" : "Show changes \(model.base?.text ?? "") (d)",
                              foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setDiff(!model.showsDiff) }
-                .disabled(model.isWriting)
+                .disabled(model.isWriting || model.sizes.isShown)
                 .accessibilityIdentifier("files.diff")
+        }
+        if model.page?.hasSizes == true {
+            NativeTextToggle(title: "Sizes", symbol: "chart.bar", isOn: model.sizes.isShown,
+                             help: model.sizes.isShown ? "Show the files (s)" : "Show the space on disk (s)",
+                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(!model.sizes.isShown) }
+                .accessibilityIdentifier("files.sizes")
         }
     }
 }
@@ -254,7 +275,7 @@ struct FilesComparison: View {
 
     var body: some View {
         let parts = [model.changeNote, showsBase || model.changeNote == nil ? model.base?.text : nil].compactMap { $0 }
-        if model.isGit, model.showsDiff, !parts.isEmpty {
+        if model.isGit, model.showsDiff, !model.sizes.isShown, !parts.isEmpty {
             CappedTextLayout { Text(parts.joined(separator: " · ")).lineLimit(1).truncationMode(.middle) }
                 .foregroundStyle(foreground.opacity(0.55))
                 .toolTip(help, isShown: toolTipsShown)

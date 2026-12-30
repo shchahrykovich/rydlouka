@@ -75,10 +75,10 @@ struct FolderCommands: ParsableCommand {
     }
 
     struct Show: RequestCommand {
-        static let configuration = CommandConfiguration(abstract: "Show the contents of a folder in its window.")
+        static let configuration = CommandConfiguration(abstract: "Show a folder in its window: its files, their changes or their sizes.")
         @Argument(help: "The folder.") var folder: String
         @Option(name: .long, help: "A file inside the folder to show.") var file: String?
-        @Option(name: .long, help: "The list beside it: files, changes or sizes.") var list: String?
+        @Option(name: .long, help: "What to show: files, changes since the main branch, or sizes on disk.") var list: String?
         @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
         @OptionGroup var options: ClientOptions
 

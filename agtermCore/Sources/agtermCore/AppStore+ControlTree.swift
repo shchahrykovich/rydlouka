@@ -192,6 +192,7 @@ extension AppStore {
         tree.shownChat = shownChat?.number
         tree.shownFolder = shownFolderID?.uuidString
         tree.shownFolderList = shownFolderID.map { folderList(of: $0).rawValue }
+        tree.shownFolderTree = shownFolderPage?.folderState?.node
         tree.shownAutomation = shownAutomationID?.uuidString
         return tree
     }

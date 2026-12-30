@@ -53,7 +53,8 @@ extension AppActions {
             pickerActive: pickActive(for: library.activeWindowID),
             otherWindowHasKey: WindowRegistry.shared.otherWindowHasKey,
             activeSessionHasOverlay: activeStore?.activeSession?.hideableOverlaySlots(nil).isEmpty == false,
-            activeSessionShowsPage: !quickTerminal.holdsKey && activeStore?.windowView == .terminal && activeStore?.activeSession?.reloadablePage != nil,
+            activeSessionShowsPage: !quickTerminal.holdsKey && (activeStore?.shownFolderPage != nil
+                || activeStore?.windowView == .terminal && activeStore?.activeSession?.reloadablePage != nil),
             terminalCovered: activeStore.map { $0.windowView != .terminal } == true,
             activeSessionIsPage: activeStore?.activeSession?.content == .page,
             activeSessionPageHasFind: activeStore?.activeSession?.searchablePage != nil,

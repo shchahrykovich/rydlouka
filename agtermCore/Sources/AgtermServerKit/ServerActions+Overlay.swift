@@ -192,6 +192,10 @@ extension ServerActions {
         await textPageAction(target, window: window, pane: pane, .diff(mode))
     }
 
+    public func setSessionOverlaySizes(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode) async -> ControlResponse {
+        await textPageAction(target, window: window, pane: pane, .sizes(mode))
+    }
+
     // a server shows no page itself, so an action the presenting Mac cannot run gets the store's refusal for the slot
     private func textPageAction(_ target: String?, window: String?, pane: OverlayPane?,
                                 _ action: TextPageAction) async -> ControlResponse {
@@ -210,7 +214,7 @@ extension ServerActions {
         case .search: if case .failure(let refused) = store.textSearchPage(session.id, pane: pane) { failure = refused.message }
         case .changes: if case .failure(let refused) = store.textChangesPage(session.id, pane: pane) { failure = refused.message }
         case .files: if case .failure(let refused) = store.textFilesPage(session.id, pane: pane) { failure = refused.message }
-        case .openFile, .diff: failure = store.htmlOverlayCommandFailure(session.id, pane: pane)?.message ?? OverlayHtmlError.notFolder
+        case .openFile, .diff, .sizes: failure = store.htmlOverlayCommandFailure(session.id, pane: pane)?.message ?? OverlayHtmlError.notFolder
         }
         return ControlResponse(ok: false, error: failure)
     }

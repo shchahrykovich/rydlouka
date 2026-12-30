@@ -30,9 +30,10 @@ public enum TextPageAction: Equatable, Sendable {
     case search(TextSearchRequest)
     case changes(forward: Bool)
     case files(String)
-    /// openFile and diff act on a Files page.
+    /// openFile, diff and sizes act on a Files page.
     case openFile(String)
     case diff(ControlToggleMode)
+    case sizes(ControlToggleMode)
 
     /// init reads the action a page command carries; nil for one that is not a whole text action.
     public init?(_ command: PresentationPageCommand) {
@@ -51,6 +52,7 @@ public enum TextPageAction: Equatable, Sendable {
         case (.wrap, let mode?, nil, nil): self = .wrap(mode)
         case (.expand, let mode?, nil, nil): self = .expand(mode)
         case (.diff, let mode?, nil, nil): self = .diff(mode)
+        case (.sizes, let mode?, nil, nil): self = .sizes(mode)
         case (.search, nil, let query?, nil): self = .search(.query(query))
         case (.search, nil, nil, .next?): self = .search(.next)
         case (.search, nil, nil, .prev?): self = .search(.previous)
@@ -77,6 +79,7 @@ public enum TextPageAction: Equatable, Sendable {
         case .files(let file): PresentationPageCommand(page: page, seq: seq, action: .files, file: String(file.prefix(TextFiles.maxPath)))
         case .openFile(let file): PresentationPageCommand(page: page, seq: seq, action: .openFile, file: file)
         case .diff(let mode): PresentationPageCommand(page: page, seq: seq, action: .diff, toggle: mode)
+        case .sizes(let mode): PresentationPageCommand(page: page, seq: seq, action: .sizes, toggle: mode)
         }
     }
 }
@@ -103,9 +106,10 @@ extension AppStore {
         guard hub.supports(PresentationHub.pageTextKind, owner: owner) else { return .local }
         let isFolder = slot.page?.overlay.source.folderRoot != nil
         switch action {
-        case .openFile, .diff: if !isFolder { return .local }
+        case .openFile, .diff, .sizes: if !isFolder { return .local }
         default: break
         }
+        if case .sizes = action, !hub.supports(PresentationHub.pageSizesKind, owner: owner) { return .failed(OverlayHtmlError.noSizes) }
         if case .files = action, !hub.supports(PresentationHub.pageFilesKind, owner: owner) { return .local }
         if case .expand = action, !hub.supports(PresentationHub.pageExpandKind, owner: owner) { return .local }
         if case .expand = action, slot.page?.overlay.isTable == true, !hub.supports(PresentationHub.pageTableKind, owner: owner) {

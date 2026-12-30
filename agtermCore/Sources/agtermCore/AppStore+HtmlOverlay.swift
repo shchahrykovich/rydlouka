@@ -414,13 +414,17 @@ extension AppStore {
     /// htmlOverlay(withID:) is page `id` as its slot holds it now, nil once the page left it.
     public func htmlOverlay(withID id: UUID) -> HtmlOverlay? {
         if let panel = sidebarPanel?.overlay, panel.id == id { return panel }
-        guard let slot = htmlOverlaySlot(id) else { return nil }
+        guard let slot = htmlOverlaySlot(id) else { return folderPages.values.first { $0.id == id } }
         return slot.pane.map { slot.session.paneOverlay($0)?.html } ?? slot.session.htmlOverlay
     }
 
     /// closeHtmlOverlay closes page `id` wherever its slot now is: the toolbar's close button, whose view
     /// cannot trust the pane it was built for after a swap.
     @discardableResult public func closeHtmlOverlay(_ id: UUID) -> Bool {
+        if shownFolderPage?.id == id {
+            setWindowView(.terminal)
+            return true
+        }
         guard let slot = htmlOverlaySlot(id) else { return false }
         return slot.pane.map { closePaneOverlay(slot.session.id, pane: $0) } ?? closeOverlay(slot.session.id)
     }
@@ -454,7 +458,8 @@ extension AppStore {
     /// escapeHtmlOverlay runs page `id`'s `escapeAction` for an Esc it left unhandled, only while it is the page on top
     /// of a terminal session; hiding has the scope of the strip's hide button.
     @discardableResult public func escapeHtmlOverlay(_ id: UUID) -> Bool {
-        switch pageTakingEscape(id)?.escapeAction {
+        if shownFolderPage?.id == id { return closeHtmlOverlay(id) }
+        return switch pageTakingEscape(id)?.escapeAction {
         case .close: closeHtmlOverlay(id)
         case .hide: hideHtmlOverlay(id)
         case nil: false
@@ -557,6 +562,7 @@ extension AppStore {
             sidebarPanel = panel
             return
         }
+        if updateFolderPage(id, change) { return }
         let sessions = workspaces.flatMap(\.sessions) + pendingCloseMembers().map(\.session)
         var replica = false
         for session in sessions where session.updateHtmlOverlay(id, { change(&$0); replica = $0.replicaOf != nil }) {

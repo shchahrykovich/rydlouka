@@ -1,18 +1,18 @@
-#if canImport(Darwin)
-import Darwin
+#if !os(iOS)
+#if canImport(Musl)
+import Musl
+#endif
 import Foundation
 
 /// The space a folder takes on disk, folder by folder. It counts blocks, not lengths; a file with two names once; it follows
 /// no link and stays on one disk.
 public struct FolderSizes: Equatable, Sendable {
-    public struct Item: Identifiable, Equatable, Sendable {
+    public struct Item: Equatable, Sendable {
         public let path: String
         public let bytes: Int
         public let isDirectory: Bool
         /// How many files a line for the smaller files stands for.
         public var count = 1
-        public var id: String { count > 1 ? path + "/" : path }
-        public var name: String { (path as NSString).lastPathComponent }
     }
 
     struct Folder: Equatable, Sendable {
@@ -47,7 +47,7 @@ public struct FolderSizes: Equatable, Sendable {
             case .enters:
                 open.append((path, Folder(bytes: bytes)))
             case .leaves:
-                guard var (path, folder) = open.popLast() else { return true }
+                guard var (path, folder) = open.popLast() else { return }
                 folder.trim()
                 sizes.folders[path] = folder
                 if !open.isEmpty {
@@ -57,10 +57,9 @@ public struct FolderSizes: Equatable, Sendable {
             case .refused:
                 sizes.isPartial = true
             case .file:
-                guard !open.isEmpty, info.st_nlink < 2 || seen.insert(info.st_ino).inserted else { return true }
+                guard !open.isEmpty, info.st_nlink < 2 || seen.insert(UInt64(info.st_ino)).inserted else { return }
                 open[open.count - 1].folder.add(Item(path: path, bytes: bytes, isDirectory: false))
             }
-            return true
         }
         return finished ? sizes : nil
     }
@@ -84,30 +83,11 @@ public struct FolderSizes: Equatable, Sendable {
         return Array(found.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }.prefix(Self.filesKept))
     }
 
-    /// Takes out what was moved away, without counting again.
-    public mutating func remove(_ path: String) {
-        var parent = (path as NSString).deletingLastPathComponent
-        let bytes: Int
-        if let folder = folders[path] {
-            bytes = folder.bytes
-            folders = folders.filter { !FolderRows.holds(path, $0.key) }
-            folders[parent]?.folders.removeAll { $0 == path }
-        } else if let file = folders[parent]?.files.first(where: { $0.path == path }) {
-            bytes = file.bytes
-            folders[parent]?.files.removeAll { $0.path == path }
-        } else {
-            return
-        }
-        while FolderRows.holds(root, parent) {
-            folders[parent]?.bytes -= bytes
-            parent = (parent as NSString).deletingLastPathComponent
-        }
-    }
-
     enum Step { case enters, leaves, file, refused }
 
-    /// Visits everything under `root` until `body` returns false; false when it stopped early.
-    static func walk(_ root: String, _ body: (Step, String, stat) -> Bool) -> Bool {
+    /// Visits everything under `root` without following a link or leaving its disk; false when the task was cancelled.
+    #if canImport(Darwin)
+    static func walk(_ root: String, _ body: (Step, String, stat) -> Void) -> Bool {
         guard let start = strdup(root) else { return false }
         defer { free(start) }
         var paths: [UnsafeMutablePointer<CChar>?] = [start, nil]
@@ -117,21 +97,50 @@ public struct FolderSizes: Equatable, Sendable {
             if Task.isCancelled { return false }
             let path = String(cString: entry.pointee.fts_path)
             let info = entry.pointee.fts_statp?.pointee ?? stat()
-            let step: Step
             switch Int32(entry.pointee.fts_info) {
-            case FTS_D: step = .enters
-            case FTS_DP: step = .leaves
+            case FTS_D: body(.enters, path, info)
+            case FTS_DP: body(.leaves, path, info)
             case FTS_DNR:
                 // it was entered already and is not left
-                guard body(.refused, path, info), body(.leaves, path, info) else { return false }
-                continue
-            case FTS_ERR, FTS_NS: step = .refused
-            default: step = .file
+                body(.refused, path, info)
+                body(.leaves, path, info)
+            case FTS_ERR, FTS_NS: body(.refused, path, info)
+            default: body(.file, path, info)
             }
-            if !body(step, path, info) { fts_set(tree, entry, FTS_SKIP) }
         }
         return true
     }
+    #else
+    // musl has no fts
+    static func walk(_ root: String, _ body: (Step, String, stat) -> Void) -> Bool {
+        var open: [(path: String, info: stat, names: [String])] = []
+        var top = stat()
+        guard lstat(root, &top) == 0 else { return false }
+        func enter(_ path: String, _ info: stat) {
+            body(.enters, path, info)
+            let names = info.st_dev == top.st_dev ? try? FileManager.default.contentsOfDirectory(atPath: path) : []
+            if names == nil { body(.refused, path, info) }
+            open.append((path, info, names ?? []))
+        }
+        enter(root, top)
+        while let last = open.indices.last {
+            if Task.isCancelled { return false }
+            guard let name = open[last].names.popLast() else {
+                let left = open.removeLast()
+                body(.leaves, left.path, left.info)
+                continue
+            }
+            let path = open[last].path + "/" + name
+            var info = stat()
+            guard lstat(path, &info) == 0 else {
+                body(.refused, path, info)
+                continue
+            }
+            if info.st_mode & S_IFMT == S_IFDIR { enter(path, info) } else { body(.file, path, info) }
+        }
+        return true
+    }
+    #endif
 }
 
 extension FolderSizes.Folder {
@@ -147,25 +156,6 @@ extension FolderSizes.Folder {
         others += files.count - FolderSizes.filesKept
         otherBytes += files[FolderSizes.filesKept...].reduce(0) { $0 + $1.bytes }
         files.removeLast(files.count - FolderSizes.filesKept)
-    }
-}
-
-extension FolderFind {
-    static let skipped: Set<String> = [".git", "node_modules"]
-    static let filesLimit = 200_000
-
-    /// Every file under the folder by its path below it, less what programs put there for themselves; nil when the task was cancelled.
-    public static func files(in root: String) -> [String]? {
-        var found: [String] = []
-        let finished = FolderSizes.walk(root) { step, path, _ in
-            switch step {
-            case .enters: return path == root || (!skipped.contains((path as NSString).lastPathComponent) && found.count < filesLimit)
-            case .file: if found.count < filesLimit, !path.hasSuffix("/.DS_Store") { found.append(String(path.dropFirst(root.count + 1))) }
-            case .leaves, .refused: break
-            }
-            return true
-        }
-        return finished ? found : nil
     }
 }
 #endif

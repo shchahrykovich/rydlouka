@@ -7,7 +7,9 @@ extension ControlDispatcher {
         case .sessionOverlayOpenFile:
             return await dispatchSessionOverlayOpenFile(request)
         case .sessionOverlayDiff:
-            return await dispatchSessionOverlayDiff(request)
+            return await dispatchFolderPageSwitch(request, "diff", actions.setSessionOverlayDiff)
+        case .sessionOverlaySizes:
+            return await dispatchFolderPageSwitch(request, "sizes", actions.setSessionOverlaySizes)
         case .sessionOverlayOpen:
             let command = request.args?.command ?? ""
             let page: HtmlSource?
@@ -483,15 +485,16 @@ extension ControlDispatcher {
         }
     }
 
-    /// dispatchSessionOverlayDiff takes an optional mode, toggle when absent.
-    func dispatchSessionOverlayDiff(_ request: ControlRequest) async -> ControlResponse {
+    /// dispatchFolderPageSwitch takes an optional mode, toggle when absent.
+    func dispatchFolderPageSwitch(_ request: ControlRequest, _ name: String,
+                                  _ set: (String?, String?, OverlayPane?, ControlToggleMode) async -> ControlResponse) async -> ControlResponse {
         guard let mode = ControlToggleMode.parse(request.args?.mode) else {
-            return ControlResponse(ok: false, error: "invalid overlay diff mode: \(request.args?.mode ?? "toggle")")
+            return ControlResponse(ok: false, error: "invalid overlay \(name) mode: \(request.args?.mode ?? "toggle")")
         }
         switch parseOverlayPane(request.args?.pane) {
         case .rejected(let response): return response
         case .pane(let pane):
-            return await actions.setSessionOverlayDiff(request.target, window: request.args?.window, pane: pane, mode: mode)
+            return await set(request.target, request.args?.window, pane, mode)
         }
     }
 }

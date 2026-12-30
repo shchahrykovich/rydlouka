@@ -30,8 +30,7 @@ extension AppStore {
                                 focusedWorkspaceIDs: focusIDs.isEmpty ? nil : focusIDs,
                                 focusEnabled: focusEnabled ? true : nil,
                                 sessionRecency: recency,
-                                flaggedOrder: flaggedIDs.isEmpty ? nil : flaggedIDs,
-                                folderListWidth: folderListWidth == AppStore.folderListWidthDefault ? nil : folderListWidth)
+                                flaggedOrder: flaggedIDs.isEmpty ? nil : flaggedIDs)
         snapshot.catalogOperations = catalogOperations
         snapshot.sidebarPanel = sidebarPanelSnapshot
         return snapshot
@@ -276,7 +275,6 @@ extension AppStore {
         // clamp on restore (not just nil-default) so a corrupt or hand-edited snapshot can't drive an
         // out-of-range frame width; the drag and `sidebar.width` clamp to the same bounds.
         sidebarWidth = AppStore.clampSidebarWidth(snapshot.sidebarWidth ?? AppStore.sidebarWidthDefault)
-        folderListWidth = AppStore.clampSidebarWidth(snapshot.folderListWidth ?? AppStore.folderListWidthDefault)
         sidebarVisible = snapshot.sidebarVisible ?? true
         sidebarMode = snapshot.sidebarMode ?? .tree
         sidebarPanel = snapshot.sidebarPanel?.makePanel()

@@ -193,6 +193,7 @@ extension AppStore {
     /// releaseSidebarPanel frees the panel's page as its window goes away, keeping `sidebarPanel` and saving nothing:
     /// the window saved before its teardown, and clearing the field there would erase the panel it restores with.
     func releaseSidebarPanel() {
+        releaseFolderPages()
         guard let panel = sidebarPanel, !sidebarPanelReleased else { return }
         sidebarPanelReleased = true
         HtmlOverlayReleases.shared.release(panel.overlay)

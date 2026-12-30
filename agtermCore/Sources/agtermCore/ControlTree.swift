@@ -130,8 +130,10 @@ public struct ControlTree: Codable, Sendable, Equatable {
     public var shownChat: Int?
     /// The id of the folder on screen while `windowView` is `folder`.
     public var shownFolder: String?
-    /// The list beside its file, `FolderList.rawValue` (`files` | `changes` | `sizes`).
+    /// What its page shows, `FolderList.rawValue` (`files` | `changes` | `sizes`).
     public var shownFolderList: String?
+    /// Its page, as `fileTree` of an overlay reports one.
+    public var shownFolderTree: ControlFileTreeNode?
     /// The row of the job shown with its runs (`resource.show`).
     public var shownAutomation: String?
     /// snoozeWakeMode is the wake mode a snooze naming none takes here (`never`, `while-blocked`, `on-blocked`), the read

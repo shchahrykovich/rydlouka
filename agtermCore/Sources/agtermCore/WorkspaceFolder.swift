@@ -139,6 +139,7 @@ extension AppStore {
         workspaces[index].folders.removeAll { $0.id == id }
         for session in workspaces[index].sessions where session.folderID == id { session.folderID = nil }
         if shownFolderID == id { setWindowView(.terminal) }
+        releaseFolderPages { $0 == id }
         save()
         scheduleTreeChanged()
         return true

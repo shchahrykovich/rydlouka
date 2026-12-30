@@ -12,7 +12,9 @@ extension AppStore {
     /// Shows the contents of a folder; false for an unknown one.
     @discardableResult
     public func showFolder(_ id: UUID) -> Bool {
-        guard let workspace = folder(withID: id)?.workspace.id else { return false }
+        guard let (folder, home) = folder(withID: id) else { return false }
+        let workspace = home.id
+        folderPage(of: folder)
         show(.folder, folder: id)
         freshWorkspaceID = workspace
         noteWorkspaceUse(workspace)
@@ -20,13 +22,6 @@ extension AppStore {
     }
 
     /// Shows the runs of a job by its row in a workspace; false for an unknown one.
-    public func folderList(of id: UUID) -> FolderList { folderLists[id] ?? .files }
-
-    public func setFolderList(_ list: FolderList, of id: UUID) {
-        guard folder(withID: id) != nil, folderList(of: id) != list else { return }
-        folderLists[id] = list
-    }
-
     @discardableResult
     public func showAutomation(_ id: UUID) -> Bool {
         guard let workspace = automation(withID: id)?.workspace.id else { return false }
@@ -48,6 +43,7 @@ extension AppStore {
     func leaveView(of workspaceID: UUID) {
         let folderIsGone = shownFolderID.map { folder(withID: $0) == nil } ?? false
         let automationIsGone = shownAutomationID.map { automation(withID: $0) == nil } ?? false
+        releaseFolderPages { folder(withID: $0) == nil }
         if folderIsGone || automationIsGone || shownChat?.workspace == workspaceID { setWindowView(.terminal) }
     }
 

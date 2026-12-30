@@ -699,6 +699,7 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <tr><td>Tab, Return</td><td>to the file; Tab comes back to the tree</td></tr>
 <tr><td><code>/</code>, ⌘F</td><td>filter by name; Esc clears the filter</td></tr>
 <tr><td><code>d</code></td><td>the changes of the shown file, or the file again; it works in the file too</td></tr>
+<tr><td><code>s</code></td><td>the space on disk, or the files again; it works in the file too</td></tr>
 <tr><td><code>.</code></td><td>show or hide the files git ignores</td></tr>
 <tr><td>Esc</td><td>close what is open inside the page first, then the page</td></tr>
 </tbody>
@@ -710,6 +711,9 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <a href="/assets/docs-files-diff.webp" title="Enlarge"><img src="/assets/docs-files-diff.webp" alt="The same page with Diff on: removed lines in red and added lines in green, the second of four changes" width="1187" height="696" loading="lazy"></a>
 <figcaption>The changes of the shown file, compared with master. The tree stays as it was.</figcaption>
 </figure>
+<h3 id="files-sizes">How much space it takes</h3>
+<p><strong>Sizes</strong> in the bar shows the space on disk in place of the tree and the file: the folders on the left, largest first, and the largest files of the chosen folder on the right. Files git ignores are counted too and marked <em>not in git</em>. Click a file on the right to see it in the tree. Right-click a file or folder for <strong>Show in Finder</strong>, when the folder is on this Mac.</p>
+<p>The space is counted when you turn the switch on. Click <strong>Count Again</strong> for new numbers. A review of a folder and the iPhone have no Sizes.</p>
 <h3 id="files-limits">What it cannot show</h3>
 <ul>
 <li>A binary file, a file over the viewer's size limit and one you may not read show a line saying so.</li>
@@ -720,7 +724,8 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <p>A script can pick a file and switch to its changes, and read back what is shown (<a href="/commands#overlay">command reference</a>):</p>
 <pre class="bash"><code>agtermctl session overlay open-file site/docs.html
 agtermctl session overlay diff on
-agtermctl session overlay changes --next</code></pre>
+agtermctl session overlay changes --next
+agtermctl session overlay sizes on</code></pre>
           </section>
 
           <!-- REVIEWS -->
@@ -3253,17 +3258,10 @@ timeout = 5</code></pre>
 </ul>
 <p><strong># general</strong> at the top of the <a href="#sidebar-menu">sidebar menu</a> is the common chat. It belongs to no workspace, and Rydlouka sees all of them there.</p>
 <h3 id="chats-folders">Folders</h3>
-<p>Point at a workspace and click the folder button beside <strong>#</strong>, or right-click it and choose <strong>Add Folder…</strong>. A message tells you when the folder is already in the workspace. A folder with the same name as its workspace can <a href="#workspaces-sidebar">share its row</a>. Click a folder to see what it holds: the files on the left, the chosen file on the right. Markdown, HTML, pictures and PDF files are shown as documents, a video or a sound in a player that waits for you to start it, and other text files as text. A file that is none of these, or too large for a text page, is shown as Quick Look shows it; web archives, mail and links are not, because Quick Look could load something from the network for them. The view follows changes on disk, runs no code of a page and loads nothing from the network.</p>
-<p>Above the list, choose what it shows. An agent chooses it with <a href="/commands#folder">folder show --list</a>.</p>
-<ul>
-<li><strong>Files</strong>: the files and folders. A folder with a single file shares its line. Items whose name starts with a dot are behind <strong>Show hidden items</strong> under the list. <code>⌘F</code> goes to the search field, which finds files by name in the whole folder except <code>node_modules</code>.</li>
-<li><strong>Changes</strong>: files changed since the last commit, with their lines. When the git repository has other worktrees, <strong>To review</strong> lists those with work that is not in the main branch: open one to see its files, then start a session there or open it in your folder app. <strong>Already in main</strong> lists the rest and the space they take. A branch merged as one squashed commit stays under <strong>To review</strong>, because its own commits are not in the main branch. agterm only reads the repository.</li>
-<li><strong>Sizes</strong>: the space each folder takes on disk, largest first, with the largest files of the chosen folder on the right. It is counted once; click <strong>Count Again</strong> for new numbers.</li>
-</ul>
-<p>Click <strong>Edit</strong> in the title bar, or press <code>⌘E</code>, to change a text file, and <code>⌘S</code> to save it. The text is also saved when you open another file, press <code>Esc</code>, leave the folder or quit; <strong>Cancel</strong> drops what is not saved. When the file changes on disk while you edit it, nothing is overwritten: a message above the text lets you compare the two, load the one on disk or keep yours.</p>
-<p>Drag the line between the list and the file to make the list wider; each window remembers its width. Right-click a file for <strong>Open in Default App</strong>, <strong>Reveal in Finder</strong> and <strong>Move to Trash</strong>. A folder in the list has the same three; its first item is named after the app that opens folders, <strong>Open in Finder</strong> unless you chose another app in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>. Finder is never asked to open a package, such as an app, because it would run it; a message says so, and <strong>Reveal in Finder</strong> still shows where it is.</p>
-<p>In the <strong>Files</strong> list the same menu starts with <strong>New File…</strong> and <strong>New Folder…</strong>. Type a name, and the empty file or folder is made in the folder you clicked, or beside the file you clicked; right-click the empty space under the list to make it in the workspace folder itself, or to open that folder or show it in Finder. A new file is shown at once. A name that is already taken is refused, so nothing is replaced.</p>
-<p>A named pipe is shown as a file too, such as the <code>.env</code> that 1Password puts in a project. The program behind it can ask you first; the view waits until you allow it. A pipe is read when you choose it, not when it changes: click it again to read it again.</p>
+<p>Point at a workspace and click the folder button beside <strong>#</strong>, or right-click it and choose <strong>Add Folder…</strong>. A message tells you when the folder is already in the workspace. A folder with the same name as its workspace can <a href="#workspaces-sidebar">share its row</a>. Click a folder to see its files on the <a href="#files">Files page</a>, which fills the window beside the sidebar: the tree on the left, the chosen file on the right. Esc or × goes back to the terminal. The folder opens again at the place where you left it.</p>
+<p>A script or an agent shows a folder, a file in it, its changes or its sizes:</p>
+<pre class="bash"><code>agtermctl folder show site --file index.html
+agtermctl folder show site --list sizes</code></pre>
 <p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
 <p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
 <p>To list an open session under a folder, drag it onto the folder or between its sessions, or right-click it and choose the folder in <strong>Move to</strong>. Only its place in the sidebar changes: it goes on in its own directory, and the folder's agent stays the one that got its tasks there. To take it out, drag it to the workspace or choose the workspace in <strong>Move to</strong>.</p>

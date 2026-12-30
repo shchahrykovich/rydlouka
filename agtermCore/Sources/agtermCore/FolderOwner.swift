@@ -12,6 +12,7 @@ public final class FolderOwner: Sendable {
         /// version is the reading `listing` last changed in, newest the latest one that ended.
         var version = 0
         var newest = 0
+        var sizes: (counted: FolderSizes, ignored: Set<String>)?
     }
 
     private struct State {
@@ -47,7 +48,17 @@ public final class FolderOwner: Sendable {
         case .file(let root, let path, let showsDiff): file(root, path, showsDiff)
         case .copy(let path, let reading): copy(path, reading)
         case .keeps(let reading): keeps(reading)
+        case .sizes(let root, let scope): sizes(root, scope)
         }
+    }
+
+    private func sizes(_ root: String, _ scope: FolderSized.Scope) -> FolderAnswer {
+        guard let known = state.withLock({ $0.roots[root] }) else { return .failed(OverlayHtmlError.folderMissing(root)) }
+        if !scope.again, let sizes = known.sizes { return .sized(FolderSized(sizes.counted, ignored: sizes.ignored, scope)) }
+        guard let counted = FolderSizes.count(root) else { return .failed(OverlayHtmlError.folderMoved) }
+        let sizes = (counted: counted, ignored: known.place.isGit ? known.reader.ignored() : [])
+        state.withLock { $0.roots[root]?.sizes = sizes }
+        return .sized(FolderSized(sizes.counted, ignored: sizes.ignored, scope))
     }
 
     /// content is the file at an absolute `path`, nil outside the folders the page has opened.

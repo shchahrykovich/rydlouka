@@ -426,9 +426,8 @@ paths:
   No Settings control.
 - `pageTone`, `pageWidth`, `pageFont` and `pageSize` are raw `PageStyle` parts, nil for each default (terminal
   theme, narrow, sans, medium), read and written only through `effectivePageStyle`. `HtmlOverlayRegistry.pageStyle`
-  reads the model live and the appearance broadcast rebuilds the pages; `FolderPage` takes the style as an input so
-  the folder view re-renders. The iPhone renders the default. The control catalog carries it as `page.style`.
-  The Mac's native markdown and text pages take it through `NativeTextTheme` (tone, measure, font, size), the folder view through
-  `page.css`: a change to the look is made in both, while the page's controls keep the terminal's colors (`chromeText`).
+  reads the model live and the appearance broadcast rebuilds the pages. The iPhone renders the default. The control catalog carries it as `page.style`.
+  The Mac's native markdown and text pages take it through `NativeTextTheme` (tone, measure, font, size), and `page.css` has the same
+  for the pages drawn by WebKit: a change to the look is made in both, while the page's controls keep the terminal's colors (`chromeText`).
 - These settings are GUI-only unless the control catalog explicitly says otherwise. Do not add settings
   commands merely to mirror chrome; user actions already have control coverage.

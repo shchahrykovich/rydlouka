@@ -37,9 +37,9 @@ final class ControlServerChatsTests: ChatTestCase {
         let shown = await send(.folderShow, "app") { $0.path = "a.txt" }
         XCTAssertTrue(shown.ok, shown.error ?? "")
         XCTAssertEqual(store.shownFolderID, app.id)
-        XCTAssertEqual(FolderBrowser.of(app).selected, app.path + "/a.txt")
+        XCTAssertEqual(store.shownFolderPage?.folderState?.selected, "a.txt")
         let outside = await send(.folderShow, "app") { $0.path = "../docs" }
-        XCTAssertEqual(outside.error, "no such file in app: ../docs")
+        XCTAssertEqual(outside.error, "no such file in the folder shown: ../docs")
 
         let removed = await send(.folderRemove, "app")
         XCTAssertTrue(removed.ok, removed.error ?? "")
@@ -47,6 +47,30 @@ final class ControlServerChatsTests: ChatTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: app.path))
         let again = await send(.folderRemove, "app")
         XCTAssertFalse(again.ok)
+    }
+
+    func testKeysOnSizesReachNothingHiddenAndEscapeLeavesTheFolder() async throws {
+        for name in ["a.txt", "b.txt"] { try "x".write(toFile: app.path + "/" + name, atomically: true, encoding: .utf8) }
+        let shown = await send(.folderShow, "app") { $0.path = "a.txt" }
+        XCTAssertTrue(shown.ok, shown.error ?? "")
+        let overlay = try XCTUnwrap(store.shownFolderPage)
+        let page = try XCTUnwrap(HtmlOverlayRegistry.shared.existing(overlay.id) as? FilesPage)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = page.filesView
+        page.focusTree()
+        func press(_ characters: String, _ code: UInt16) throws {
+            page.filesView.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                                       windowNumber: window.windowNumber, context: nil, characters: characters,
+                                                                       charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+        }
+        page.model.tree.setFilter("txt")
+        try press("s", 1)
+        XCTAssertEqual(store.shownFolderPage?.folderState?.sizes, true)
+        try press("j", 38)
+        XCTAssertEqual(store.shownFolderPage?.folderState?.selected, "a.txt")
+        try press("\u{1b}", 53)
+        XCTAssertEqual(store.windowView, .terminal)
     }
 
     func testAFolderIsMovedAndATerminalOpensInIt() async throws {

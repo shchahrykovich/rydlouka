@@ -15,7 +15,7 @@ public final class ServerControlSocket: @unchecked Sendable {
                                                    .sessionOverlayPageServe]
     /// waitingCommands read files or wait for a viewer, so each is answered from a thread of its own.
     static let waitingCommands: Set<Command> = [.reviewOpen, .reviewShow, .reviewNote, .reviewSubmit, .reviewMove, .reviewLater, .sessionOverlayClose,
-                                                .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlayFollow, .sessionOverlaySearch,
+                                                .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlaySizes, .sessionOverlayFollow, .sessionOverlaySearch,
                                                 .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand]
 
     static let readTimeoutSeconds = 5

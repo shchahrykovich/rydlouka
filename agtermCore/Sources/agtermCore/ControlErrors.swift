@@ -101,6 +101,7 @@ public enum OverlayHtmlError {
     public static let folderMoved = "the page was changed meanwhile"
     public static let noFolderReview = "the page is not a review of a folder"
     public static let folderWithoutGit = "the folder is not in a git repository"
+    public static let noSizes = "the page cannot show sizes"
     public static let folderRemote = "the Mac or phone showing this session cannot show a folder (update agterm there)"
     public static let lineWithoutText = "session.overlay.open: --line requires --text"
     public static let lineNotPositive = "session.overlay.open: --line must be 1 or more"

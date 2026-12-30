@@ -466,7 +466,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isSystemQuit = QuitReason.isSystemQuit(NSAppleEventManager.shared().currentAppleEvent)
         if reviewSave == .done { return .terminateNow }
         guard reviewSave == .idle else { return isSystemQuit ? .terminateNow : .terminateCancel }
-        if !confirmUnsavedEdits() { return .terminateCancel }
         if isSystemQuit { return .terminateNow }
         let reply = quitReply(library: library)
         let reviews = ReviewClosing(library.openIDs().compactMap(library.store(for:)))
@@ -506,19 +505,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Cancel ignores the box: it was not a quit, so nothing was confirmed to stop asking about.
         if alert.suppressionButton?.state == .on { settingsModel?.setConfirmQuit(false) }
         return .terminateNow
-    }
-
-    /// Saves the files being edited in a folder view; asks only about those that could not be saved.
-    private func confirmUnsavedEdits() -> Bool {
-        let unsaved = FolderBrowser.saveAll()
-        guard !unsaved.isEmpty else { return true }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Your text in \(unsaved.formatted()) is not saved"
-        alert.informativeText = "The file changed on disk while you were editing it, or it cannot be written. If you quit now, your text is lost."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Quit Without Saving")
-        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private func confirmRestart(library: WindowLibrary) -> NSApplication.TerminateReply {

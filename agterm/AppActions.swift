@@ -863,9 +863,11 @@ final class AppActions {
     // a page owning the keys takes the step instead: `focusedSurface()` would fall back to the terminal the
     // page hides. An open dashboard hides every page, so it keeps the terminal behavior.
     private func resizeFont(_ action: String) {
-        let session = frontmostDashboard?.isOpen == true ? nil : store?.activeSession
+        let dashboardIsOpen = frontmostDashboard?.isOpen == true
+        let session = dashboardIsOpen ? nil : store?.activeSession
         let responder = NSApp.keyWindow?.firstResponder
-        if Self.htmlPageOwnsKeys(responder: responder, session: session) {
+        let folderOwnsKeys = !dashboardIsOpen && !(responder is GhosttySurfaceView) && store?.shownFolderPage != nil
+        if folderOwnsKeys || Self.htmlPageOwnsKeys(responder: responder, session: session) {
             return zoomPage(action, responder: responder, session: session)
         }
         focusedSurface()?.performBindingAction(action)

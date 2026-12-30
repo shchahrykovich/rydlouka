@@ -31,7 +31,7 @@ final class NativeTextBarModel {
 
     /// parts names what the file button lists: a patch's files or a markdown page's headings.
     var parts = "Files"
-    /// folder is the Files page the file is picked on, whose Diff switch stands among the controls.
+    /// folder is the Files page the file is picked on, whose switches stand among the controls.
     var folder: FilesModel?
     /// expanded is the Expand button's state, nil on a page that cannot lay records out.
     var expanded: Bool?
@@ -123,9 +123,9 @@ struct NativeTextControls: View {
                            help: model.wrapped ? "Unwrap long lines (w)" : "Wrap long lines (w)") { model.page?.toggleWrap() }
                 }
             }
-            .disabled(!model.ready)
+            .disabled(!model.ready || isCovered)
             // a file that cannot be shown keeps the way back from its changes
-            if let folder = model.folder { FilesDiffToggle(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown) }
+            if let folder = model.folder { FilesSwitches(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown) }
             Group {
                 if let expanded = model.expanded {
                     toggle(model.columns ? "Columns" : "Expand", symbol: model.columns ? "tablecells" : "curlybraces.square", isOn: expanded,
@@ -141,11 +141,14 @@ struct NativeTextControls: View {
                 }
                 if !model.notes.isEmpty { Text(model.notes).lineLimit(1).padding(.leading, 6) }
             }
-            .disabled(!model.ready)
+            .disabled(!model.ready || isCovered)
         }
         .font(.system(size: 12))
         .foregroundStyle(model.foreground.opacity(0.7))
     }
+
+    /// isCovered is true while a Files page shows sizes in the place of the text.
+    private var isCovered: Bool { model.folder?.sizes.isShown == true }
 
     private var separator: some View {
         Rectangle().fill(model.foreground.opacity(0.25)).frame(width: 1, height: 16)

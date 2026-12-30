@@ -5,7 +5,8 @@ import agtermCore
 /// which the page cannot cover, with navigation buttons for `--navigation`; a chromeless page has no strip.
 struct HtmlOverlayView: View {
     let store: AppStore
-    let session: Session
+    /// session is the one the page lies over, nil for a workspace folder's page, which has no panel to size, pin or hide.
+    let session: Session?
     let overlay: HtmlOverlay
     /// backgroundColor is the overlay's `--background-color`; nil keeps the theme background.
     let backgroundColor: String?
@@ -162,8 +163,10 @@ struct HtmlOverlayView: View {
                 EmptyView()
             }
             // a review keeps the place it was opened in
-            if overlay.source.reviewID == nil { pinButton }
-            sizeButton
+            if session != nil {
+                if overlay.source.reviewID == nil { pinButton }
+                sizeButton
+            }
             if hideShown {
                 button("minus", "Hide", "htmlOverlay.hide", enabled: true) {
                     store.hideHtmlOverlay(overlay.id)
@@ -201,15 +204,15 @@ struct HtmlOverlayView: View {
     }
 
     private func hasControls(_ native: NativeTextPage?) -> Bool {
-        native.map { NativeTextControls.shown($0.bar) } ?? (filesPage?.model.isGit == true)
+        native.map { NativeTextControls.shown($0.bar) } ?? filesPage.map { $0.model.isGit || $0.hasSizes } ?? false
     }
 
-    // beside a file with no text, a folder's Diff switch is the only one
+    // beside a file with no text, a folder's switches are the only ones
     @ViewBuilder private func controls(_ native: NativeTextPage?) -> some View {
         if let native {
             NativeTextControls(model: native.bar, toolTipsShown: toolTipsShown)
         } else if let filesPage {
-            FilesDiffToggle(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
+            HStack(spacing: 6) { FilesSwitches(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown) }
                 .foregroundStyle(foreground.opacity(0.7))
         }
     }
@@ -255,7 +258,7 @@ struct HtmlOverlayView: View {
     // gives up width first
     private var label: some View {
         HStack(spacing: 6) {
-            if let path = filesPage?.model.shownPath {
+            if let model = filesPage?.model, !model.sizes.isShown, let path = model.shownPath {
                 fileName(path)
             } else if let title = overlay.current?.title, !title.isEmpty {
                 Text(title)
@@ -338,7 +341,7 @@ struct HtmlOverlayView: View {
     private var loading: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(session.remoteHost.map { "Loading \(overlay.identity) from \($0)" } ?? "Loading \(overlay.identity)")
+            Text(session?.remoteHost.map { "Loading \(overlay.identity) from \($0)" } ?? "Loading \(overlay.identity)")
                 .font(.system(size: 12))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -451,7 +454,7 @@ private struct HtmlToolbarButton: View {
 /// dismantling is a no-op, so the page survives remounts and only `HtmlOverlayRegistry.release` ends it.
 struct HtmlWebViewHost: NSViewRepresentable {
     let store: AppStore
-    let session: Session
+    let session: Session?
     let overlay: HtmlOverlay
     let backgroundColor: String?
     let isActive: Bool
@@ -481,7 +484,7 @@ struct HtmlWebViewHost: NSViewRepresentable {
         // focus once per activation, never over a text field editor or an open palette
         guard let window = view.window, !context.coordinator.didFocus, !page.holdsFocus,
               !KeyboardMonitor.editsText(window.firstResponder), !GhosttySurfaceView.paletteOwnsFocus(in: window),
-              !page.deferFocusToAsk(in: session) else { return }
+              session.map(page.deferFocusToAsk) != true else { return }
         context.coordinator.didFocus = true
         window.makeFirstResponder(page.focusView)
     }

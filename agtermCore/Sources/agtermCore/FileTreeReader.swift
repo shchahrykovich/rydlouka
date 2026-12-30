@@ -157,6 +157,12 @@ public struct FileTreeReader: Sendable {
         return (entries, isCut)
     }
 
+    /// ignored is every file and folder git ignores, as absolute paths.
+    func ignored() -> Set<String> {
+        guard let listed = git(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"]), listed.status == 0 else { return [] }
+        return Set(Self.fields(listed.stdout).map { root + "/" + ($0.hasSuffix("/") ? String($0.dropLast()) : $0) })
+    }
+
     /// worktrees are the repository's checkouts that exist, the main one first; the one shown has the root as its path.
     func worktrees() -> [FileTreeListing.Worktree] {
         guard Self.hasGit, let listed = git(["worktree", "list", "--porcelain"]), listed.status == 0 else { return [] }

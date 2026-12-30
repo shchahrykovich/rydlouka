@@ -13,6 +13,8 @@ public enum FolderRequest: Codable, Sendable {
     /// a review page sends either.
     case copy(path: String, ReviewReading)
     case keeps(ReviewReading)
+    /// sizes asks for the space on disk below `root`, counted on the first request and when asked to count `again`.
+    case sizes(root: String, FolderSized.Scope)
 }
 
 /// FolderAnswer answers a `FolderRequest`.
@@ -26,6 +28,7 @@ public enum FolderAnswer: Codable, Sendable {
     case copied(Copied)
     /// kept says why the version with the open editor cannot get a note, nil when it can.
     case kept(refusal: String?)
+    case sized(FolderSized)
     case failed(String)
 
     /// unread is why the folder could not be read, nil for any answer made from it. A review's copies listed alone count as
@@ -103,6 +106,8 @@ public struct FolderState: Codable, Equatable, Sendable {
     public var ignored = false
     /// diff is the Diff switch, showsChanges whether the shown file's lines are its changes: a file without any shows itself.
     public var diff = false
+    /// sizes is the Sizes switch, nil for off, as an older peer leaves it.
+    public var sizes: Bool?
     public var shown: String?
     public var showsChanges = false
     public var base: String?
@@ -138,7 +143,7 @@ public struct FolderState: Codable, Equatable, Sendable {
 
     var node: ControlFileTreeNode {
         ControlFileTreeNode(root: root, path: selected, kind: kind?.rawValue, narrowed: narrowed, ignored: ignored ? true : nil,
-                            diff: diff ? true : nil, base: base, error: error)
+                            diff: diff ? true : nil, sizes: sizes, base: base, error: error)
     }
 }
 

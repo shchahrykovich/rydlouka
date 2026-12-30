@@ -439,16 +439,12 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - A Claude Code it starts gets one extra hook, `chat waits --hook` on `PermissionRequest`, through `--settings`, so the user's own files are
   not changed. The card in the chat shows the command and the answer is given in the terminal, never in the chat.
 - An automation named with `@` answers in the chat that names it, in every chat. A folder of the workspace wins over a job of the same name.
-- `folder.show --list` sets `AppStore.folderLists`, per folder and not saved; read back as `shownFolderList`. Leaving a file, a list or the
-  view goes through `FolderBrowser.leaveEditor()`, which saves; false means a conflict, and the caller must stay where it is.
-- `FolderGit` only reads: no index lock, no fsmonitor, external diff or textconv. `/usr/bin/git` is skipped, since it opens an install
-  window without Apple's tools.
-- The folder view reads a named pipe (`PipeFile`) only when the user chooses it: each read can make 1Password ask, and a write changes
-  the pipe's mtime, so `FolderBrowser` gives it a constant stamp. `BoundedFile`, behind clicked links, still refuses pipes.
-- `FolderPreviewView` shows what no page can: `AVPlayerView` for a playable video or sound, `QLPreviewView` for the rest.
-  Never call `QLPreviewView.close()`: it aborts the whole app on a view Quick Look has not activated. Quick Look also drew an mp4 as
-  an empty view there, which is why media has its own player. It runs outside `DocumentRules`, so a type it could load from the
-  network for (`canReachTheNetwork`) keeps its message instead.
+- A folder's row shows the Files page of `AppStore.folderPages`, which no session holds: `htmlOverlaySlot` is nil for it, so it has no
+  size, pin or hide, and close and Esc lead to the terminal. The page is made on first use and lives until its folder or window goes.
+- `folder.show --file` and `--list` drive that page as `session.overlay.open.file`, `diff` and `sizes` do, before the view changes, so a
+  refusal leaves the screen alone. Read back as `shownFolderList` and `shownFolderTree`.
+- `FolderSizes` is counted by the page's `FolderOwner`, so on the machine with the folder: `fts` on macOS, which took half the time of
+  listing, and listing on Linux, where musl has no `fts`. A phone does not list `page.sizes` and is never sent the command.
 - `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
   its read-back is the reply's `text`, naming the app that opened it. `ChatClaude.tools` leaves it out: Rydlouka does not open
   apps on the user's screen.
@@ -461,8 +457,6 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   Local windows only, approved by the user. A page or app is a session, so its target resolves as one; an automation resolves by the id of
   its row or the name of its job. `ControlSessionNode.resource` and the workspace node's `automations` read it back, and
   `shownAutomation` reads `resource.show`.
-- The file list's width (`AppStore.folderListWidth`) is per window and has no control form, and neither has its file menu:
-  a script has `open` and the shell.
 - What Claude Code is called with and how its output is read live in `ClaudeUsage` (`ChatClaude`, `ChatAgent`); `agtermCore` knows
   messages, folders and waits only.
 

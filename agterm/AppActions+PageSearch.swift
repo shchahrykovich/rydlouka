@@ -9,10 +9,7 @@ extension AppActions {
     func coverTakesSearch() -> Bool {
         if quickTerminal.holdsKey { return true }
         if !terminalZoomActive, let store, store.windowView != .terminal {
-            if let folder = store.shownFolderID, let browser = store.shownBrowser {
-                if store.folderList(of: folder) == .sizes { store.setFolderList(.files, of: folder) }
-                browser.searchRequests += 1
-            }
+            if let page = store.shownFolderPage { HtmlOverlayRegistry.shared.existing(page.id)?.toggleSearch() }
             return true
         }
         guard let session = store?.activeSession, session.visibleCover != nil else { return false }

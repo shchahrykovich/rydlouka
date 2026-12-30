@@ -24,7 +24,8 @@ final class FilesView: NSView, OverlayPageView, ListDividerHost {
     var pageHidden: (() -> Bool)?
     var filterFocused = false { didSet { markFocus() } }
     private var treeFocused = false { didSet { markFocus() } }
-    var showsFile = false { didSet { file?.isHidden = !showsFile } }
+    var showsFile = false { didSet { hideFile() } }
+    var showsSizes = false { didSet { hideFile() } }
     var takesPointer: Bool { model.takesPointer }
 
     init(model: FilesModel) {
@@ -65,6 +66,8 @@ final class FilesView: NSView, OverlayPageView, ListDividerHost {
         if let cards { addSubview(cards, positioned: .above, relativeTo: nil) }
         needsLayout = true
     }
+
+    private func hideFile() { file?.isHidden = !showsFile || showsSizes }
 
     func paint() { appearance = NSAppearance(named: model.theme.syntax.isDark ? .darkAqua : .aqua) }
 

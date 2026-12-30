@@ -418,8 +418,8 @@ agterm-server host. A script acting on several checks the length first, since on
 `javascript` and `collapsed` (each present only when true), the requested `height`, the page's untrusted `title`, `state` — `loading`, `loaded` or
 `failed` — and `error`; omitted when the window has none), `windowView` (`terminal`, `automations`, `usage`, `router`, `folder`, `automation` or `chat` — what the
 window's terminal area shows, the read side of `window view`, `folder show`, `resource show` and `chat show`), `shownFolder`, `shownFolderList`
-(`files`, `changes` or `sizes`), `shownAutomation`
-and `shownChat` (the id of the folder, the id of the row of the job, or the number of the chat shown; omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
+(`files`, `changes` or `sizes`), `shownFolderTree` (its page, with the fields of `htmlOverlays[].fileTree`), `shownAutomation`
+and `shownChat` (the id of the folder, the id of the row of the job, or the number of the chat shown; each omitted otherwise), `workspaceFilter` (whether the window's workspace focus filter is currently APPLIED —
 the flag half of the focus set, whose member half is each workspace node's `focused`; the read side of
 `workspace filter`, so a script can record the filter state, restore it, or make the toggle idempotent),
 `quickVisible` (whether the quick terminal is currently shown — the read
@@ -1586,7 +1586,7 @@ error keeps those names for compatibility.
   - show a folder as a tree with the picked file beside it, read-only. DIR is shown exactly as named, a worktree or the main
   checkout. Refused: `/`, the home folder, a missing or unreadable one, the page flags, `--block`, `--page`, `--companion`.
   The folder is read where the command runs. A Mac or iPhone too old for the page is never sent it: a Mac then refuses the open or shows it itself, and agterm-server keeps it for another screen. Wire `folder`. Read back `htmlOverlays[].fileTree`: `{root, path?, kind?, narrowed?,
-  ignored?, diff?, base?, error?}`, `path` and `kind` (`file`, `folder`, `repository`) the selected row, `base` the branch the marks
+  ignored?, diff?, sizes?, base?, error?}`, `path` and `kind` (`file`, `folder`, `repository`) the selected row, `base` the branch the marks
   compare with or `HEAD`, `error` why the picked file is not shown; the shown file is the page's `page`, with `text` or `markdownView`.
   `diff` is the switch, on for a file without changes too.
   `search`, `wrap`, `files`, `changes` and `expand` act on that file. The user opens the same page with File ▸ Files (`open_files`, no default key).
@@ -1596,7 +1596,10 @@ error keeps those names for compatibility.
   `the page was changed meanwhile` when the user picked something else first.
 - `session overlay diff on|off|toggle [--pane left|right] [--target] [--window W]`
   - show what changed in the folder page's file, or the file again; it stays on for the next files. Compared with where the
-  branch left the main one, uncommitted work included. Returns `on` or `off`; refused `the folder is not in a git repository`.
+  branch left the main one, uncommitted work included. Returns `on` or `off`; refused `the folder is not in a git repository`. It turns Sizes off.
+- `session overlay sizes on|off|toggle [--pane left|right] [--target] [--window W]`
+  - show how much space the folder page's folders take on disk, git-ignored ones included, or the files again. Returns `on` or `off` at once
+  while the count goes on; refused `the page cannot show sizes` in a review, on an iPhone and on a Mac too old for it. Read back `fileTree.sizes`.
 - `session overlay changes --next | --prev [--pane left|right] [--target] [--window W]`
   - step the `.diff` or `.patch` page in the addressed slot, or the changes a folder page shows, to its next or previous change, a change being one run of
   removed and added lines inside a hunk; it wraps, and after the user scrolled away it goes on from the view. Returns
@@ -3150,10 +3153,9 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
 - `agtermctl folder add PATH [--workspace W]` - add a folder that exists on this Mac. One that is already in the
   workspace is returned as it is. The same folder can be in several workspaces.
 - `agtermctl folder list [--workspace W]` - the folders of every open window, or of one workspace.
-- `agtermctl folder show FOLDER [--file F] [--list files|changes|sizes] [--workspace W]` - show what the folder holds in its window, `changes` for
-  uncommitted files and git worktrees, `sizes` for space on disk, and one file
-  of it. F is a path inside the folder. A named pipe, such as a `.env` of 1Password, is read each time it is shown, and the program
-  behind it may ask the user first.
+- `agtermctl folder show FOLDER [--file F] [--list files|changes|sizes] [--workspace W]` - show the folder in its window on the Files page, with
+  `--file` one file of it. F is a path inside the folder. `changes` turns its Diff switch on, `sizes` shows space on disk, and `--file` alone means
+  `files`. Refused `no such file in the folder shown: F`, and `the folder is not in a git repository` for `changes` outside git.
 - `agtermctl folder task FOLDER TEXT [--chat N] [--workspace W]` - give the agent of the folder a task and print the id of
   its session. `-` reads the task from the standard input. Claude Code that an earlier task started gets it as the next
   message, once it is idle; otherwise a new session opens in the folder, without selecting it, and starts

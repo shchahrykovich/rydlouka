@@ -582,7 +582,8 @@ done</code></pre>
               <code>terminal</code>, <code>automations</code>, <code>usage</code>, <code>router</code>,
               <code>folder</code>, <code>automation</code> or <code>chat</code>, the read side of
               <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown), <code>shownFolderList</code> (<code>files</code>,
-              <code>changes</code> or <code>sizes</code>, the list beside its file),
+              <code>changes</code> or <code>sizes</code>, what its page shows), <code>shownFolderTree</code> (its page, with the
+              fields of <code>fileTree</code> in <code>htmlOverlays</code>),
               <code>shownAutomation</code> (the id of the row whose job is shown) and <code>shownChat</code> (the number of the chat
               shown), each only while it is on screen, <code>workspaceFilter</code> (whether the workspace focus filter
               is applied — the flag half of the focus set, the read side of
@@ -2613,7 +2614,7 @@ done</code></pre>
               <code>repository</code>) of the selected row; <code>narrowed</code>, the folder shown alone;
               <code>ignored</code> while ignored files show; <code>diff</code> while the Diff switch is on, for a file
               without changes too; <code>base</code>, the branch the marks and changes are compared with, or
-              <code>HEAD</code>; and <code>error</code>, why the picked file is not shown. The shown file is the page's
+              <code>HEAD</code>; <code>sizes</code> while the Sizes switch is on; and <code>error</code>, why the picked file is not shown. The shown file is the page's
               <code>page</code>, with <code>text</code> or <code>markdownView</code> beside it. <code>search</code>,
               <code>wrap</code>, <code>files</code>, <code>changes</code> and <code>expand</code> act on that file.
             </p>
@@ -2642,7 +2643,21 @@ done</code></pre>
               Changes are counted from where the branch left the main one, uncommitted work included, or from the last
               commit when <code>origin</code>'s main branch is not known. It is refused outside git with
               <code>the folder is not in a git repository</code>. <strong>Returns</strong> <code>on</code> or
-              <code>off</code> in <code>result.text</code>; read back <code>htmlOverlays[].fileTree.diff</code>.
+              <code>off</code> in <code>result.text</code>; read back <code>htmlOverlays[].fileTree.diff</code>. It turns
+              Sizes off.
+            </p>
+          </div>
+          <div class="cmd">
+            <div class="sig">
+              agtermctl session overlay sizes on|off|toggle [--pane left|right] [--target T] [--window W]
+            </div>
+            <div class="wire">session.overlay.sizes</div>
+            <p>
+              Show how much space the folder page's folders take on disk, or the files again. The command returns at once
+              and the count goes on. Refused: <code>the overlay is not a folder page</code>, and
+              <code>the page cannot show sizes</code> in a review and on an iPhone or a Mac too old for it.
+              <strong>Returns</strong> <code>on</code> or <code>off</code> in <code>result.text</code>; read back
+              <code>htmlOverlays[].fileTree.sizes</code>.
             </p>
           </div>
           <div class="cmd">
@@ -5072,11 +5087,12 @@ done</code></pre>
             <div class="sig">agtermctl folder show FOLDER [--file F] [--list L] [--workspace W] [--window W]</div>
             <div class="wire">folder.show</div>
             <p>
-              Show what the folder holds in its window, and with <code>--file</code> one file of it. F is a path inside
-              the folder. L is <code>files</code>, <code>changes</code> (what is not committed, and the git worktrees) or
-              <code>sizes</code> (space on disk). An edit open in the window is saved first; the command is refused when it
-              cannot be. Read back from the tree's top-level <code>windowView</code>, <code>shownFolder</code> and
-              <code>shownFolderList</code>.
+              Show the folder in its window on the <a href="/docs#files">Files page</a>, and with <code>--file</code> one
+              file of it. F is a path inside the folder. L is <code>files</code>, <code>changes</code> (the Diff switch) or
+              <code>sizes</code> (space on disk); <code>--file</code> alone means <code>files</code>. Refused:
+              <code>no such file in the folder shown: F</code>, and <code>the folder is not in a git repository</code> for
+              <code>changes</code> outside git. Read back from the tree's top-level <code>windowView</code>,
+              <code>shownFolder</code>, <code>shownFolderList</code> and <code>shownFolderTree</code>.
             </p>
           </div>
 

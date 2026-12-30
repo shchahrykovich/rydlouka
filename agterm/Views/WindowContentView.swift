@@ -415,7 +415,17 @@ struct WindowContentView: View {
     }
 
     @ViewBuilder private var windowViewLayer: some View {
-        if terminalZoom.target == nil, store.windowView != .terminal {
+        if terminalZoom.target == nil, let page = store.shownFolderPage {
+            HtmlOverlayView(store: store, session: nil, overlay: page, backgroundColor: nil,
+                            isActive: palette.mode == nil && !pick.modalPending, visible: true, uncovered: !chromeCovered, asked: false,
+                            hideShown: false, foreground: chromeText, background: terminalColor)
+                .background(terminalColor, ignoresSafeAreaEdges: [])
+                .terminalColorScheme()
+                .onDisappear { HtmlOverlayRegistry.shared.existing(page.id)?.setOnScreen(false) }
+                .id(page.id)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("window-view-folder")
+        } else if terminalZoom.target == nil, store.windowView != .terminal {
             WindowViewPage(view: store.windowView, chromeText: chromeText, terminalColor: terminalColor,
                            keyboardFree: palette.mode == nil && !pick.modalPending,
                            onClose: closeWindowView) {
@@ -427,10 +437,6 @@ struct WindowContentView: View {
                     AutomationsPage(center: center, place: automationsPlace, store: store, actions: actions)
                 } else if let link = store.shownAutomationID.flatMap({ store.automation(withID: $0)?.link }), let center = actions.automations {
                     AutomationRunsPage(job: link.job, center: center, place: automationsPlace, store: store, actions: actions).id(link.id)
-                } else if let folder = store.shownFolderID.flatMap({ store.folder(withID: $0)?.folder }) {
-                    FolderPage(folder: folder, store: store, chromeText: chromeText,
-                               pageStyle: actions.settingsModel?.settings.effectivePageStyle ?? PageStyle(), onClose: closeWindowView)
-                        .id(folder.id)
                 } else if let center = actions.chatCenter, let channel = store.shownChat.flatMap({ center.chats.channel($0.number) }) {
                     ChatPage(center: center, channel: channel, chromeText: chromeText, actions: actions,
                              keyboardFree: palette.mode == nil && !pick.modalPending, request: store.chatRequests, onClose: closeWindowView)
@@ -446,10 +452,6 @@ struct WindowContentView: View {
     private func closeWindowView() {
         if store.windowView == .usage, usageNavigation.goBack() { return }
         if store.windowView == .automations, automationsPlace.goBack() { return }
-        if let folder = store.shownBrowser, folder.editor != nil {
-            folder.leaveEditor()
-            return
-        }
         store.setWindowView(.terminal)
     }
 
