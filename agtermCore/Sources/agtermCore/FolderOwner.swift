@@ -54,6 +54,7 @@ public final class FolderOwner: Sendable {
         case .change(let root, let commit): repository(root) { $0.reader.change(commit).answer(FolderAnswer.change) }
         case .committed(let root, let commit, let path):
             repository(root) { .file(.init(path: $0.reader.root + "/" + path, stamp: nil, changes: $0.reader.changes(in: commit, of: path), entry: nil, base: nil)) }
+        case .committedAll(let root, let commit, let paths): repository(root) { .changes($0.reader.changes(in: commit, ofAll: Set(paths))) }
         }
     }
 

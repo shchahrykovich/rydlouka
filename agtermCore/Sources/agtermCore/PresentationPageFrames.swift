@@ -173,14 +173,17 @@ public struct PresentationPageCommand: Codable, Equatable, Sendable {
     public var step: PresentationTextStep?
     /// file is a diff page file jump's target, a number from 1 or a path as the page shows it, or a folder page's new path or history.
     public var file: String?
-    /// commit is the one a history request picks.
+    /// commit is the one a history request picks, view how it shows that one's files.
     public var commit: String?
+    public var view: FolderHistoryView?
 
     public init(page: String, seq: Int, action: PresentationPageAction, sizePercent: Int? = nil,
                 points: OverlayPointSize = OverlayPointSize(), merge: Bool? = nil, toggle: ControlToggleMode? = nil,
-                query: String? = nil, step: PresentationTextStep? = nil, file: String? = nil, commit: String? = nil) {
+                query: String? = nil, step: PresentationTextStep? = nil, file: String? = nil, commit: String? = nil,
+                view: FolderHistoryView? = nil) {
         self.file = file
         self.commit = commit
+        self.view = view
         self.page = page
         self.seq = seq
         self.action = action

@@ -195,7 +195,7 @@ struct HtmlOverlayView: View {
 
     private func hasControls(_ native: NativeTextPage?) -> Bool {
         if modes?.sizes.isShown == true { return false }
-        return native.map { NativeTextControls.shown($0.bar) } ?? filesPage.map { $0.model.isGit && !$0.model.history.isShown } ?? false
+        return native.map { NativeTextControls.shown($0.bar) } ?? filesPage?.model.isGit ?? false
     }
 
     // beside a file with no text, a folder's switches are the only ones
@@ -203,8 +203,11 @@ struct HtmlOverlayView: View {
         if let native {
             NativeTextControls(model: native.bar, toolTipsShown: toolTipsShown)
         } else if let filesPage {
-            FilesDiffSwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
-                .foregroundStyle(foreground.opacity(0.7))
+            HStack(spacing: 6) {
+                FilesHistorySwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
+                FilesDiffSwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
+            }
+            .foregroundStyle(foreground.opacity(0.7))
         }
     }
 

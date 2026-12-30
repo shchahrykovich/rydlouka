@@ -50,7 +50,7 @@ public enum TextPageAction: Equatable, Sendable {
         }
         if command.action == .history {
             guard let mode = command.toggle else { return nil }
-            self = .history(mode, FolderHistoryTarget(commit: command.commit, file: command.file))
+            self = .history(mode, FolderHistoryTarget(commit: command.commit, file: command.file, view: command.view))
             return
         }
         switch (command.action, command.toggle, command.query, command.step) {
@@ -87,7 +87,7 @@ public enum TextPageAction: Equatable, Sendable {
         case .diff(let mode): PresentationPageCommand(page: page, seq: seq, action: .diff, toggle: mode)
         case .sizes(let mode): PresentationPageCommand(page: page, seq: seq, action: .sizes, toggle: mode)
         case .history(let mode, let target):
-            PresentationPageCommand(page: page, seq: seq, action: .history, toggle: mode, file: target.file, commit: target.commit)
+            PresentationPageCommand(page: page, seq: seq, action: .history, toggle: mode, file: target.file, commit: target.commit, view: target.view)
         }
     }
 }
@@ -119,6 +119,9 @@ extension AppStore {
         }
         if case .sizes = action, !hub.supports(PresentationHub.pageSizesKind, owner: owner) { return .failed(OverlayHtmlError.noSizes) }
         if case .history = action, !hub.supports(PresentationHub.pageHistoryKind, owner: owner) { return .failed(OverlayHtmlError.noHistory) }
+        if case .history(_, let target) = action, target.view != nil, !hub.supports(PresentationHub.pageHistoryViewKind, owner: owner) {
+            return .failed(OverlayHtmlError.noHistoryView)
+        }
         if case .files = action, !hub.supports(PresentationHub.pageFilesKind, owner: owner) { return .local }
         if case .expand = action, !hub.supports(PresentationHub.pageExpandKind, owner: owner) { return .local }
         if case .expand = action, slot.page?.overlay.isTable == true, !hub.supports(PresentationHub.pageTableKind, owner: owner) {

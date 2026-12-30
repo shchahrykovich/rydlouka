@@ -269,6 +269,15 @@ public struct ReviewPatch: Sendable {
 
     func header(of file: File) -> String { String(decoding: bytes[file.header], as: UTF8.self) }
 
+    /// apart is the text of each file by its path, both parts of one that changed its type.
+    func apart() -> [String: Data] {
+        var texts: [String: Data] = [:]
+        for (index, file) in files.enumerated() {
+            texts[file.path, default: Data()].append(contentsOf: bytes[file.header.lowerBound..<file.header.lowerBound + size(ofFileAt: index)])
+        }
+        return texts
+    }
+
     func size(ofFileAt index: Int) -> Int {
         (index + 1 < files.count ? files[index + 1].header.lowerBound : bytes.count) - files[index].header.lowerBound
     }

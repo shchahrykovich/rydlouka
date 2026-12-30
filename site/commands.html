@@ -2616,7 +2616,8 @@ done</code></pre>
               without changes too; <code>base</code>, the branch the marks and changes are compared with, or
               <code>HEAD</code>; <code>sizes</code> while the Sizes switch is on;
               <code>history</code> while the commits show, with <code>commit</code>, the picked one's full id or
-              <code>uncommitted</code>, and <code>historyFile</code>, the file the commits are limited to; and <code>error</code>, why the picked file is not shown. The shown file is the page's
+              <code>uncommitted</code>, <code>historyFile</code>, the file the commits are limited to, and <code>historyView</code>,
+              <code>all</code> with the commit's files one under another or <code>one</code>; and <code>error</code>, why the picked file is not shown. The shown file is the page's
               <code>page</code>, with <code>text</code> or <code>markdownView</code> beside it. <code>search</code>,
               <code>wrap</code>, <code>files</code>, <code>changes</code> and <code>expand</code> act on that file.
             </p>
@@ -2664,19 +2665,20 @@ done</code></pre>
           </div>
           <div class="cmd">
             <div class="sig">
-              agtermctl session overlay history on|off|toggle [--commit C] [--file F] [--pane left|right] [--target T] [--window W]
+              agtermctl session overlay history on|off|toggle [--commit C] [--file F] [--view one|all] [--pane left|right] [--target T] [--window W]
             </div>
             <div class="wire">session.overlay.history</div>
             <p>
               Show the commits of the folder page's repository, or the files again. It only shows, and changes nothing in
               the repository. C is a commit id, short or full, or <code>uncommitted</code>. F is a path inside the folder and limits the list
-              to the commits that changed that file; C without F is picked among the commits of the whole folder. Both go
-              with <code>on</code> only. Refused: <code>the overlay is not a folder page</code>,
+              to the commits that changed that file; C without F is picked among the commits of the whole folder. <code>--view all</code> shows the
+              files of the commit one under another, <code>one</code> a file beside their list; it is for this page alone and does not change
+              what the next one opens with. <code>--view all</code> does not go with F. All three go with <code>on</code> only. Refused: <code>the overlay is not a folder page</code>,
               <code>the folder is not in a git repository</code>, <code>no commit C here</code>,
               <code>everything is committed</code> for <code>uncommitted</code> without changes, and
               <code>the page cannot show the history</code> in a review and on an iPhone or a Mac too old for it.
               <strong>Returns</strong> <code>on</code> or <code>off</code> in <code>result.text</code>; read back
-              <code>history</code>, <code>commit</code> and <code>historyFile</code> of <code>htmlOverlays[].fileTree</code>.
+              <code>history</code>, <code>commit</code>, <code>historyFile</code> and <code>historyView</code> of <code>htmlOverlays[].fileTree</code>.
             </p>
           </div>
           <div class="cmd">

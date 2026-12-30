@@ -718,6 +718,17 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <p>The space is counted when you turn the switch on. Click the round arrow at the bottom of the list for new numbers. A review of a folder and the iPhone have no Sizes.</p>
 <h3 id="files-history">The commits</h3>
 <p><strong>History</strong> in the bar shows the commits of the repository in place of the tree. Pick one to see its message, its files and the lines it changed. Work that is not committed yet is the first entry. History only shows: it makes no commits and changes nothing in the repository.</p>
+<p><strong>All files</strong> and <strong>One file</strong> in the bar choose how the files of a commit show. All files puts them one under another. One file shows one of them beside the list. The last choice is kept for the next time.</p>
+<p>With <strong>All files</strong>:</p>
+<ul>
+<li>Click a file's header to fold or open it. <strong>Collapse all</strong> folds every file. The header of the file you are reading stays at the top.</li>
+<li>Only the changes show, with three lines around them. Click a row like <em>⋯ 28 unchanged lines</em> to open the rest.</li>
+<li>Click the number of files, such as <em>6 files</em>, to go to one of them.</li>
+<li>The arrows in the bar and Find go through all the files, and open a folded one when they lead into it.</li>
+<li>The <strong>…</strong> menu of a file has <strong>Show Only This File</strong>, <strong>Show History</strong> and the items to open it or copy its path.</li>
+<li>A deleted file, one with more than 1,000 changed lines, and the files after the first 4,000 changed lines or 60 files wait for a click on <strong>Show</strong>. An image and a file that was only renamed say so and have no lines.</li>
+</ul>
+<p>In both:</p>
 <ul>
 <li>The lines at the left of the list show how branches split and merge. Labels name the branches and tags at a commit.</li>
 <li>The branch name in the bar is a menu: pick another branch, a remote one or <strong>All Branches</strong> to see its commits. Nothing is checked out.</li>
@@ -733,7 +744,8 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <tbody>
 <tr><td>↓ ↑ or <code>j</code> <code>k</code></td><td>next and previous commit</td></tr>
 <tr><td>→ ← or <code>l</code> <code>h</code></td><td>next and previous file of the commit</td></tr>
-<tr><td><code>]</code> <code>[</code></td><td>next and previous change in the file</td></tr>
+<tr><td><code>a</code></td><td>all files or one file; it works in the text too</td></tr>
+<tr><td><code>]</code> <code>[</code></td><td>next and previous change</td></tr>
 <tr><td><code>/</code>, ⌘F</td><td>filter the commits; Esc clears the filter</td></tr>
 <tr><td><code>c</code></td><td>back to the files, at the place where you left them</td></tr>
 </tbody>
@@ -751,7 +763,8 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 agtermctl session overlay diff on
 agtermctl session overlay changes --next
 agtermctl session overlay sizes on
-agtermctl session overlay history on --file site/docs.html</code></pre>
+agtermctl session overlay history on --file site/docs.html
+agtermctl session overlay history on --commit 1a2b3c4 --view all</code></pre>
           </section>
 
           <!-- REVIEWS -->

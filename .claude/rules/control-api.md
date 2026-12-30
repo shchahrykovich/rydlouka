@@ -453,6 +453,9 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   A commit id reaches git only after `isHash`, and every git call is limited to the opened folder, so a folder opened inside a repository
   never shows the files beside it.
   A replica page whose folder owner is too old gets `notFolderPage` and asks for an update. A phone does not list the kind.
+- `--view` is refused for a presenter without `page.history.view`, which would ignore it. It sets the page alone; only the user's click
+  writes `historyShowsAllFiles`. All files is one `NativeTextPage` over the joined diff (`NativeFileStack`), not a view per file, so Find and
+  the change steps cross files. `committedAll` reads them with one `git diff`; an owner without it is asked per file with `committed`.
 - `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
   its read-back is the reply's `text`, naming the app that opened it. `ChatClaude.tools` leaves it out: Rydlouka does not open
   apps on the user's screen.

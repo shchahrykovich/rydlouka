@@ -276,16 +276,31 @@ struct FilesModes: View {
             segment("History", "clock", isOn: showsHistory, help: model.isGit ? "Show the commits (c)" : "Not a git repository") { model.page?.setHistory(true) }
                 .disabled(!model.isGit)
         }
-        .padding(2)
-        .background(Color.black.opacity(model.theme.syntax.isDark ? 0.26 : 0.09), in: RoundedRectangle(cornerRadius: 7))
-        .fixedSize()
+        .modifier(FilesSegmentGround(model: model))
     }
 
     private func segment(_ title: String, _ symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
+        FilesSegment(title: title, symbol: symbol, isOn: isOn, showsName: showsNames, foreground: foreground, help: help, toolTipsShown: toolTipsShown,
+                     action: action)
+    }
+}
+
+/// FilesSegment is one choice of a switch in a Files page's bar, FilesSegmentGround what its choices stand on.
+struct FilesSegment: View {
+    let title: String
+    let symbol: String
+    let isOn: Bool
+    var showsName = true
+    let foreground: Color
+    let help: String
+    let toolTipsShown: Bool
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 11))
-                if showsNames { Text(title).fontWeight(isOn ? .semibold : .regular) }
+                if showsName { Text(title).fontWeight(isOn ? .semibold : .regular) }
             }
             .frame(height: 20)
             .padding(.horizontal, 8)
@@ -298,6 +313,17 @@ struct FilesModes: View {
         .accessibilityLabel(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("files.\(title.lowercased())")
+    }
+}
+
+struct FilesSegmentGround: ViewModifier {
+    let model: FilesModel
+
+    func body(content: Content) -> some View {
+        content
+            .padding(2)
+            .background(Color.black.opacity(model.theme.syntax.isDark ? 0.26 : 0.09), in: RoundedRectangle(cornerRadius: 7))
+            .fixedSize()
     }
 }
 

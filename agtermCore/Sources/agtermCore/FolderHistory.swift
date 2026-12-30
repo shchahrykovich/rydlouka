@@ -63,15 +63,23 @@ public struct FolderHistory: Codable, Equatable, Sendable {
     }
 }
 
-/// FolderHistoryTarget is where a command leads the history: a commit by its hash or as `FolderState.uncommitted`, and the
-/// file it is limited to.
+/// FolderHistoryView is how the history shows a commit's files: one beside their list, or all one under another.
+public enum FolderHistoryView: String, Codable, Sendable {
+    case one, all
+}
+
+/// FolderHistoryTarget is where a command leads the history: a commit by its hash or as `FolderState.uncommitted`, the
+/// file it is limited to, and how the commit's files show.
 public struct FolderHistoryTarget: Equatable, Sendable {
     public let commit: String?
     public let file: String?
+    public let view: FolderHistoryView?
 
-    public init(commit: String? = nil, file: String? = nil) { (self.commit, self.file) = (commit, file) }
+    public init(commit: String? = nil, file: String? = nil, view: FolderHistoryView? = nil) {
+        (self.commit, self.file, self.view) = (commit, file, view)
+    }
 
-    public var isAimed: Bool { commit != nil || file != nil }
+    public var isAimed: Bool { commit != nil || file != nil || view != nil }
 }
 
 /// FolderChange is one commit, or what is not committed yet, with the files it changed in the folder shown.
@@ -218,6 +226,44 @@ extension FileTreeReader {
         }
         return patch(["--relative", "-M", old, id, "--"] + [file.from, path].compactMap { $0 }) ?? failed
     }
+
+    /// changes(ofAll:) reads the files at `paths` with one `git diff`, those that fit in `FolderStack.maxBytes`. A file it leaves
+    /// out is one `changes(in:of:)` has more to say about.
+    func changes(in id: String?, ofAll paths: Set<String>) -> [String: FileChanges] {
+        guard id.map(Self.isHash) ?? true, let old = id.map(parent) ?? headCommit(), let all = id == nil ? working() : files([old, id].compactMap { $0 }) else { return [:] }
+        let wanted = all.filter { paths.contains($0.path) && $0.mark != .conflict }, tracked = wanted.filter { $0.mark != .untracked }
+        let before = sizes(of: tracked.filter { $0.mark != .added }.map { $0.from ?? $0.path }, in: old)
+        let after = id.map { sizes(of: tracked.filter { $0.mark != .deleted }.map(\.path), in: $0) }
+        var left = FolderStack.maxBytes, found: [String: FileChanges] = [:], taken: [FolderChange.File] = []
+        for file in wanted {
+            let was = file.mark == .added || file.mark == .untracked ? 0 : before[file.from ?? file.path]
+            let size = file.mark == .deleted ? 0 : after.map { $0[file.path] } ?? Self.size(root + "/" + file.path)
+            guard let was, let size, max(was, size) <= left else { continue }
+            left -= max(was, size)
+            if file.mark == .untracked { found[file.path] = changes(of: .init(path: file.path, mark: .untracked), since: .init(commit: old, main: nil)) } else { taken.append(file) }
+        }
+        guard !taken.isEmpty, let text = patchText(["--relative", "-M", old] + [id].compactMap { $0 } + ["--"] + taken.flatMap { [$0.from, $0.path].compactMap { $0 } })
+        else { return found }
+        let texts = ReviewPatch(ReviewPatch.cleaned(text)).apart()
+        for file in taken {
+            // git calls a file it no longer tracks deleted while it is on disk
+            guard let changes = texts[file.path].map(FileChanges.init), id != nil || file.mark != .modified || !changes.isDeletion else { continue }
+            found[file.path] = changes
+        }
+        return found
+    }
+
+    // a file git tells no size of is not there
+    private func sizes(of paths: [String], in commit: String) -> [String: Int] {
+        guard !paths.isEmpty, let read = git(["--literal-pathspecs", "ls-tree", "-l", "-z", commit, "--"] + paths), read.status == 0 else { return [:] }
+        // `mode type hash size<tab>path`
+        return Self.fields(read.stdout).reduce(into: [:]) { sizes, field in
+            let parts = field.split(separator: "\t", maxSplits: 1)
+            if parts.count == 2, let size = parts[0].split(separator: " ").last.flatMap({ Int($0) }) { sizes[String(parts[1])] = size }
+        }
+    }
+
+    private static func size(_ file: String) -> Int { (try? FileManager.default.attributesOfItem(atPath: file))?[.size] as? Int ?? 0 }
 
     private func headCommit() -> String? {
         guard let head = git(["rev-parse", "--verify", "--quiet", "HEAD"]), head.status == 0 else { return nil }

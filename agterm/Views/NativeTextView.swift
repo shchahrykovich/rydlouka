@@ -75,8 +75,8 @@ final class NativeTextView: NSView, OverlayPageView {
     private(set) var matches: [NSRange] = []
     private(set) var current: Int?
     private var dropsEnabled = true
-    /// cards keeps a review's cards and notes in the text, nil on any other page.
-    var cards: NativeReviewLayout?
+    /// cards keeps a review's cards and notes, or the headers of a commit's files, in the text; nil on any other page.
+    var cards: (any NativeTextRooms)? { didSet { needsLayout = true } }
     /// cursor is the shown lines the review's keys act on, shaded.
     var cursor: ClosedRange<Int>? { didSet { if cursor != oldValue { redrawCards() } } }
     /// takesPointer is false while the page is hidden, covered or not loaded.
@@ -165,7 +165,7 @@ final class NativeTextView: NSView, OverlayPageView {
         if let laidWidth, laidWidth != bounds.width { onResize?() }
         laidWidth = bounds.width
         let height = bounds.height
-        let left = panelShown ? ListWidth.shared.drawn(in: bounds.width) : 0, width = left + (gutter?.thickness ?? 0)
+        let left = panelShown ? ListWidth.shared.drawn(in: bounds.width) : cards?.margin ?? 0, width = left + (gutter?.thickness ?? 0)
         divider.place(panel, width: left, height: height)
         gutter?.frame = NSRect(x: left, y: 0, width: width - left, height: height)
         scrollView.frame = NSRect(x: width, y: 0, width: max(0, bounds.width - width), height: height)
@@ -293,7 +293,7 @@ final class NativeTextView: NSView, OverlayPageView {
         guard margin > 0 else { return }
         let width = edgeWidth
         leftEdge.frame = NSRect(x: clip.minX, y: clip.minY, width: width, height: clip.height)
-        rightEdge.frame = NSRect(x: clip.maxX - width, y: clip.minY, width: width, height: clip.height)
+        rightEdge.frame = NSRect(x: clip.maxX - width - (cards?.margin ?? 0), y: clip.minY, width: width, height: clip.height)
         leftEdge.alphaValue = min(1, max(0, shown.minX / margin))
         rightEdge.alphaValue = min(1, max(0, (body.frame.width - shown.maxX) / margin))
         for edge in [leftEdge, rightEdge] where edge.alphaValue > 0 { edge.needsDisplay = true }
@@ -428,7 +428,7 @@ final class NativeTextView: NSView, OverlayPageView {
         let room = findShown ? (find?.fittingSize.height ?? 0) + 8 : 0
         let width = scrollView.contentSize.width
         let inset = readable && !takesNotes ? NSSize(width: max((width > 600 ? 48 : 18) * zoom, (width - theme.measure) / 2), height: 28 * zoom + room)
-            : NSSize(width: (sides == nil ? 16 : 8) * zoom, height: 12 * zoom + room)
+            : NSSize(width: (sides == nil ? 16 : 8) * zoom + (cards?.margin ?? 0), height: 12 * zoom + room)
         if body.textContainerInset != inset { body.textContainerInset = inset }
     }
 
@@ -662,7 +662,7 @@ final class NativeTextView: NSView, OverlayPageView {
     // the shown text minus the band Find covers and the sides that fade
     private var unhidden: NSRect {
         let area = visibleArea, find = findShown ? (find?.fittingSize.height ?? 0) + 8 : 0
-        let band = max(find, headerHeight - 6 * theme.zoom)
+        let band = max(find, headerHeight - 6 * theme.zoom, cards?.pinned ?? 0)
         let edge = wrapped ? 0 : min(edgeWidth, area.width / 4)
         return NSRect(x: area.minX + edge, y: area.minY + band, width: area.width - 2 * edge, height: max(0, area.height - band))
     }
@@ -730,8 +730,8 @@ class NativeTextBody: NativeTableText {
     var onHover: ((Int) -> Void)?
     /// onChange hears a click on a changed line's sign, with the shown line.
     var onChange: ((Int) -> Void)?
-    /// onStrip hears a click on the row in place of the lines left out below a shown line.
-    var onStrip: ((Int) -> Void)?
+    /// onStrip hears a click on the row in place of lines left out.
+    var onStrip: ((NativeReviewLayout.Strip) -> Void)?
     /// hotStrip is the one under the pointer.
     var hotStrip: NativeReviewLayout.Strip? { didSet { if hotStrip != oldValue { needsDisplay = true } } }
     /// onSubmit is ⌘↵; true when the page took it.
@@ -789,7 +789,7 @@ class NativeTextBody: NativeTableText {
         onFocus?()
         onClick?()
         let point = convert(event.locationInWindow, from: nil)
-        if let strip = strip(at: point) { return onStrip?(strip.line) ?? () }
+        if let strip = strip(at: point) { return onStrip?(strip) ?? () }
         // a second click there would select a word out of view
         if event.clickCount > 1, isBesideTable(point) { return }
         let link = event.clickCount == 1 ? index(.markdownLink, at: event.locationInWindow) : nil

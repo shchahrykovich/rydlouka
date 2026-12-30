@@ -288,7 +288,7 @@ final class NativeReview {
         order = items.map(\.item.id)
         spots = Dictionary(uniqueKeysWithValues: items.map { ($0.item.id, $0.spot) })
         let heading = diff.flatMap { diff in diff.files.isEmpty ? "no changes" : self.heading(diff.files[page.file]) }
-        view.cards?.show(items.filter { $0.spot != .hidden || $0.item.id == editing }, strips: strips, heading: heading, keepingPlace: keepingPlace)
+        view.reviewCards?.show(items.filter { $0.spot != .hidden || $0.item.id == editing }, strips: strips, heading: heading, keepingPlace: keepingPlace)
         if diff != nil { page.listDiff() }
         drawStop()
         drawNoted()
@@ -457,7 +457,7 @@ final class NativeReview {
 
     /// reveal scrolls an item into view, opening the closed section around it.
     func reveal(_ id: NativeReviewItem.Key) {
-        guard let page, let view, let cards = view.cards else { return }
+        guard let page, let view, let cards = view.reviewCards else { return }
         if diff == nil, spots[id] == .hidden, let rows = lines(of: anchor(of: id)) {
             let start = lines.starts[rows.upperBound]
             page.open(over: start..<(start + 1))

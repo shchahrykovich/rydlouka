@@ -826,6 +826,11 @@ final class SettingsModel {
             self?.settings.fileListWidth = $0
             try? self?.save()
         }
+        HistoryLayout.shared.showsAll = settings.effectiveHistoryShowsAllFiles
+        HistoryLayout.shared.save = { [weak self] in
+            self?.settings.historyShowsAllFiles = $0
+            try? self?.save()
+        }
     }
 
     private func applyAutoHideSidebarInactiveWindows() {

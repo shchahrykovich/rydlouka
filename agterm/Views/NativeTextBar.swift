@@ -119,6 +119,7 @@ struct NativeTextControls: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            if let folder = model.folder { FilesHistorySwitch(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown) }
             if !isCovered {
                 Group {
                     if let following = model.following {

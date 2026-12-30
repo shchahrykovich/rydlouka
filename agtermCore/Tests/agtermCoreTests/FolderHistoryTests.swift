@@ -52,6 +52,39 @@ struct FolderHistoryTests {
         }
         #expect(diff(found.commits[0].id, "b.txt") != nil && diff(found.commits[1].id, "a.txt") != nil && diff(nil, "new.txt") != nil)
         #expect(diff(found.commits[0].id, "../secret.txt") == nil && diff(nil, "../secret.txt") == nil)
+
+        func together(_ id: String?, _ paths: String...) -> [String: FileChanges] {
+            if case .changes(let read) = owner.answer(.committedAll(root: root, commit: id, paths: paths)) { read } else { [:] }
+        }
+        try write("sub/b.txt", "1\n2\n3\n4\n6\n")
+        // git reads a leading colon as a pattern, and then tells no size
+        try write("sub/:large.txt", String(repeating: "0123456789abcde\n", count: FolderStack.maxBytes / 16 + 1))
+        try git("add", "sub/:large.txt")
+        try git("commit", "-q", "-m", "large", "--", "sub/:large.txt")
+        let large = try #require(try history(.init()).1?.commits.first)
+        #expect(large.title == "large" && together(large.id, ":large.txt").isEmpty)
+        let past = together(found.commits[0].id, "b.txt", "../secret.txt"), now = together(nil, "b.txt", "new.txt", "../secret.txt")
+        #expect(past.keys.sorted() == ["b.txt"] && now.keys.sorted() == ["b.txt", "new.txt"])
+        #expect(past["b.txt"]?.diff?.text == diff(found.commits[0].id, "b.txt")?.text && now["b.txt"]?.diff?.text == diff(nil, "b.txt")?.text)
+        #expect(together("--output=x", "b.txt").isEmpty)
+    }
+
+    @Test func eachFileOfAStackKeepsItsOwnLines() {
+        func changes(_ path: String, _ text: String) -> FileChanges {
+            FileChanges(Data("diff --git a/\(path) b/\(path)\n--- a/\(path)\n+++ b/\(path)\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+\(text)\n\\ No newline at end of file".utf8))
+        }
+        let (diff, parts) = FolderStack.joined([changes("a", "one"), FileChanges(note: "binary file"), changes("b", "two")])
+        #expect(parts == [0..<1, 1..<1, 1..<2] && diff.files.map(\.path) == ["a", "b"])
+        let files = ["a", "b"].map { FolderChange.File(path: $0, mark: .modified, added: .max, removed: .max) }
+        #expect(FolderStack.waits(files).count == 2)
+    }
+
+    // another machine writes the patch, and the page looks its files up by these numbers
+    @Test(arguments: ["diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,9 +1,9 @@\n-old\n+new\n", "@@ -1,9 +1,9 @@\ndiff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+new\n"])
+    func aBrokenPatchNeverNamesAFileTheJoinedDiffLacks(broken: String) {
+        let whole = FileChanges(Data("diff --git a/b b/b\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n-old\n+new\n".utf8))
+        let (diff, parts) = FolderStack.joined([whole, FileChanges(Data(broken.utf8)), whole])
+        #expect(parts.count == 3 && parts.allSatisfy { $0.upperBound <= diff.files.count })
     }
 
     @Test func countsFromAnotherMachineNeverOverflowTheTotal() {

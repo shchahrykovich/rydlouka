@@ -263,7 +263,7 @@ final class NativeReviewTests: HtmlPageTestCase {
         for (name, text, line, shown) in [("notes.txt", "one\ntwo", 2, 1), ("table.md", "| a | b |\n|---|---|\n| c | d |\n| e | f |\n\nafter\n", 3, 3)] {
             let (page, _, _) = try await openReview(name, text, cards: [card(line)])
             let view = page.textView
-            let frame = try XCTUnwrap(view.cards?.frame(of: .card("A1")))
+            let frame = try XCTUnwrap(view.reviewCards?.frame(of: .card("A1")))
             XCTAssertGreaterThan(frame.height, 20)
             XCTAssertGreaterThanOrEqual(frame.minY, view.rowBottom(shown), name)
             if shown + 1 < view.lines.lineCount { XCTAssertGreaterThanOrEqual(view.rowTop(shown + 1), frame.maxY, name) }

@@ -15,6 +15,8 @@ final class NativeTextPage: OverlayPage {
     let replica: HtmlReplicaLink?
     /// changes are a picked file's, shown in place of what it holds; nil on any other page.
     var changes: ReviewDiff?
+    /// stack lays the files of `changes` out one under another, nil for a single file's.
+    var stack: NativeFileStack?
     private let prompt: BrowserPrompt
     private var onScreen = true
     private var history = MarkdownHistory()
@@ -520,7 +522,7 @@ final class NativeTextPage: OverlayPage {
         }
         paintMatches()
         // a reviewed diff's current line shows where a step went
-        if document.review == nil { textView.setChange(change.flatMap { blocks.indices.contains($0) ? blocks[$0] : nil }) }
+        if document.review == nil { textView.setChange(shownChange) }
         bar.expanded = expandable ? builtExpand : nil
         paintBar()
         if document.isDiff, pending?.read == true { reportChanges() }
@@ -821,7 +823,7 @@ extension NativeTextPage {
     /// moveChange moves to the next or previous change: on from the current one while it is in view or the view stays
     /// where a file pick left it, from the view's top otherwise, so a step never jumps back above what is shown.
     func moveChange(forward: Bool) {
-        if diff != nil { return stepDiffChange(forward: forward) }
+        if diff != nil || stack != nil { return stepDiffChange(forward: forward) }
         let count = blocks.count
         guard count > 0 else { return }
         let area = textView.visibleArea

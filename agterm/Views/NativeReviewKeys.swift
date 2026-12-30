@@ -117,13 +117,13 @@ extension NativeReview {
     // MARK: Where the keys act
 
     private func isInView(_ id: NativeReviewItem.Key) -> Bool {
-        guard let view, let frame = view.cards?.frame(of: id) else { return false }
+        guard let view, let frame = view.reviewCards?.frame(of: id) else { return false }
         return frame.intersects(view.visibleArea)
     }
 
     // a card can show with the choice the keys are on scrolled away or covered
     private func isInView(_ choice: Int, of card: String) -> Bool {
-        guard let view, let frame = view.cards?.frame(of: .card(card)), let rect = choices[card]?[choice] else { return false }
+        guard let view, let frame = view.reviewCards?.frame(of: .card(card)), let rect = choices[card]?[choice] else { return false }
         return view.shows(CGPoint(x: frame.minX + rect.midX, y: frame.minY + rect.midY))
     }
 
@@ -367,7 +367,7 @@ extension NativeReview {
             from = at + 1
         } else {
             let line = Double(page.map { full(view.topLine, $0, view) } ?? 0), top = place?.review.position(in: place?.path, line: line) ?? line
-            from = order.firstIndex { view.cards?.frame(of: $0).map { $0.maxY > view.visibleArea.minY } ?? (position(of: anchor(of: $0)) > top) } ?? 0
+            from = order.firstIndex { view.reviewCards?.frame(of: $0).map { $0.maxY > view.visibleArea.minY } ?? (position(of: anchor(of: $0)) > top) } ?? 0
         }
         if let next = (order[from...] + order[..<from]).first(where: open.contains) { go(to: next) }
     }

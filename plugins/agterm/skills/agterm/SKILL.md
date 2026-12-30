@@ -1023,7 +1023,7 @@ agtermctl session overlay open --folder "$(git rev-parse --show-toplevel)" --tar
 agtermctl session overlay open-file src/main.go --target "$AGTERM_SESSION_ID"   # a file or folder in it
 agtermctl session overlay diff on --target "$AGTERM_SESSION_ID"                 # what changed in it since the main branch
 agtermctl session overlay sizes on --target "$AGTERM_SESSION_ID"                # the largest folders and files instead
-agtermctl session overlay history on --commit 1a2b3c4 --target "$AGTERM_SESSION_ID"   # one commit; --file F for a file's commits
+agtermctl session overlay history on --commit 1a2b3c4 --target "$AGTERM_SESSION_ID"   # one commit; --file F for a file's commits, --view all for its files one under another
 ```
 
 The page shows exactly the folder you name and never guesses, so name the right one:

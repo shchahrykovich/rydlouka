@@ -11,6 +11,7 @@ extension NativeTextPage {
     /// an offset in the whole text, and the sections around it open first.
     func show(_ document: NativeTextDocument, rendered: NSAttributedString, place: NativeTextView.Place) {
         if let diff = document.review { return showDiff(document, diff, rendered: rendered, place: place) }
+        if let stack, let changes = document.changes { return show(stack, document, changes, rendered: rendered, place: place) }
         painted = folds.sections.isEmpty ? nil : rendered
         var place = place
         if case .character(let full) = place {
@@ -33,8 +34,10 @@ extension NativeTextPage {
 
     /// open opens every closed section holding any of `full`, a range in the whole text.
     func open(over full: Range<Int>) {
-        if diff != nil, let lines = shown?.document.lines {
-            return openLines(lines.line(at: full.lowerBound)...lines.line(at: max(full.lowerBound, full.upperBound - 1)))
+        if diff != nil || stack != nil, let index = shown?.document.lines {
+            let lines = index.line(at: full.lowerBound)...index.line(at: max(full.lowerBound, full.upperBound - 1))
+            if let stack { return open(lines, in: stack) }
+            return openLines(lines)
         }
         setOpen(folds.open.union(folds.closed(over: full)))
     }

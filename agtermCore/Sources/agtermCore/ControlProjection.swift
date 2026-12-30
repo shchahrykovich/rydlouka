@@ -748,10 +748,11 @@ public struct ControlFileTreeNode: Codable, Sendable, Equatable {
     /// sizes is true while the space on disk shows in place of the tree and the file, omitted otherwise.
     public let sizes: Bool?
     /// history is true while the commits show there, omitted otherwise; commit is the picked one's hash, or `uncommitted`,
-    /// and historyFile the file the history is limited to.
+    /// historyFile the file the history is limited to, and historyView `one` or `all` for how the commit's files show.
     public let history: Bool?
     public let commit: String?
     public let historyFile: String?
+    public let historyView: String?
     /// base is what the marks and the diff compare with: the main branch's name, or `HEAD` for the last commit; omitted
     /// outside git and with no commits.
     public let base: String?
@@ -759,7 +760,8 @@ public struct ControlFileTreeNode: Codable, Sendable, Equatable {
     public let error: String?
 
     public init(root: String, path: String? = nil, kind: String? = nil, narrowed: String? = nil, ignored: Bool? = nil,
-                diff: Bool? = nil, sizes: Bool? = nil, history: Bool? = nil, commit: String? = nil, historyFile: String? = nil, base: String? = nil, error: String? = nil) {
+                diff: Bool? = nil, sizes: Bool? = nil, history: Bool? = nil, commit: String? = nil, historyFile: String? = nil,
+                historyView: String? = nil, base: String? = nil, error: String? = nil) {
         self.root = root
         self.path = path
         self.kind = kind
@@ -770,6 +772,7 @@ public struct ControlFileTreeNode: Codable, Sendable, Equatable {
         self.history = history
         self.commit = commit
         self.historyFile = historyFile
+        self.historyView = historyView
         self.base = base
         self.error = error
     }

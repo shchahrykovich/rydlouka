@@ -114,7 +114,7 @@ final class NativeTextGutter: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        guard page?.takesNotes == true else { return }
+        guard page?.takesNotes == true || page?.body.onStrip != nil else { return }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
 
@@ -141,14 +141,14 @@ final class NativeTextGutter: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let page, page.takesNotes else { return super.mouseDown(with: event) }
+        guard let page, page.takesNotes || page.body.onStrip != nil else { return super.mouseDown(with: event) }
         page.body.onUserInput?()
         window?.makeFirstResponder(page.body)
         page.body.onClick?()
         if let line = line(at: event) {
             if isOnSign(event, line) { page.body.onChange?(line) } else { page.body.onLine?(line) }
         } else if let strip = strip(at: event) {
-            page.body.onStrip?(strip.line)
+            page.body.onStrip?(strip)
         }
     }
 

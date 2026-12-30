@@ -20,6 +20,8 @@ public enum FolderRequest: Codable, Sendable {
     case history(root: String, scope: FolderHistory.Scope, known: Int?)
     case change(root: String, commit: String?)
     case committed(root: String, commit: String?, path: String)
+    /// committedAll asks for several files' lines at once. An older owner does not know it and is asked for each file.
+    case committedAll(root: String, commit: String?, paths: [String])
 }
 
 /// FolderAnswer answers a `FolderRequest`.
@@ -37,6 +39,8 @@ public enum FolderAnswer: Codable, Sendable {
     /// history has no value when the version the page has is still right.
     case history(version: Int, FolderHistory?)
     case change(FolderChange)
+    /// changes has the files read together by path; one that is not there is to be asked for with `committed`.
+    case changes([String: FileChanges])
     case failed(String)
 
     /// unread is why the folder could not be read, nil for any answer made from it. A review's copies listed alone count as
@@ -122,6 +126,8 @@ public struct FolderState: Codable, Equatable, Sendable {
     public var history: Bool?
     public var commit: String?
     public var historyFile: String?
+    /// historyView is how the commit's files show, nil with the history off and from an older peer.
+    public var historyView: FolderHistoryView?
     public var shown: String?
     public var showsChanges = false
     public var base: String?
@@ -157,7 +163,8 @@ public struct FolderState: Codable, Equatable, Sendable {
 
     var node: ControlFileTreeNode {
         ControlFileTreeNode(root: root, path: selected, kind: kind?.rawValue, narrowed: narrowed, ignored: ignored ? true : nil,
-                            diff: diff ? true : nil, sizes: sizes, history: history, commit: commit, historyFile: historyFile, base: base, error: error)
+                            diff: diff ? true : nil, sizes: sizes, history: history, commit: commit, historyFile: historyFile,
+                            historyView: historyView?.rawValue, base: base, error: error)
     }
 }
 

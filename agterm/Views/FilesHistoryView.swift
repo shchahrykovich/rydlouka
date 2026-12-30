@@ -218,7 +218,7 @@ private struct FilesRefChip: View {
     }
 }
 
-private struct FilesLineCounts: View {
+struct FilesLineCounts: View {
     let model: FilesModel
     let added: Int?
     let removed: Int?
@@ -251,13 +251,17 @@ struct FilesCommit: View {
             if let change = history.change {
                 head(change)
                 rule
+                if history.stacks {
+                    FilesStackBar(model: model, change: change, files: AnyView(fileRows(change).frame(height: min(420, listHeight(change)))))
+                    rule
+                }
                 (isNarrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
-                    if history.scope.file == nil {
+                    if history.scope.file == nil, !history.stacks {
                         files(change)
                         Rectangle().fill(model.rule).frame(width: isNarrow ? nil : 1, height: isNarrow ? 1 : nil)
                     }
                     VStack(spacing: 0) {
-                        if let file = history.shown { name(file); rule }
+                        if !history.stacks, let file = history.shown { name(file); rule }
                         lines
                     }
                 }
@@ -365,24 +369,34 @@ struct FilesCommit: View {
             .padding(.horizontal, 10)
             .frame(height: 28)
             rule
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(files.indices, id: \.self) { index in
-                            let folder = FileTree.parent(of: files[index].path)
-                            if !folder.isEmpty, index == 0 || FileTree.parent(of: files[index - 1].path) != folder {
-                                Text(verbatim: FileTree.shown(folder)).font(.system(size: 11)).foregroundStyle(model.foreground.opacity(0.6))
-                                    .lineLimit(1).truncationMode(.head).padding(.horizontal, 10).frame(height: 22)
-                            }
-                            row(files[index]).id(files[index].path)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .onChange(of: history.file) { if let file = history.file { proxy.scrollTo(file) } }
-            }
+            fileRows(change)
         }
-        .frame(width: isNarrow ? nil : 270, height: isNarrow ? min(180, 37 + 22 * CGFloat(files.count + Set(files.map { FileTree.parent(of: $0.path) }.filter { !$0.isEmpty }).count)) : nil)
+        .frame(width: isNarrow ? nil : 270, height: isNarrow ? min(180, 29 + listHeight(change)) : nil)
+    }
+
+    private func listHeight(_ change: FolderChange) -> CGFloat {
+        8 + 22 * CGFloat(change.files.count + Set(change.files.map { FileTree.parent(of: $0.path) }.filter { !$0.isEmpty }).count)
+    }
+
+    private func fileRows(_ change: FolderChange) -> some View {
+        let files = change.files
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(files.indices, id: \.self) { index in
+                        let folder = FileTree.parent(of: files[index].path)
+                        if !folder.isEmpty, index == 0 || FileTree.parent(of: files[index - 1].path) != folder {
+                            Text(verbatim: FileTree.shown(folder)).font(.system(size: 11)).foregroundStyle(model.foreground.opacity(0.6))
+                                .lineLimit(1).truncationMode(.head).padding(.horizontal, 10).frame(height: 22)
+                        }
+                        row(files[index]).id(files[index].path)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .onAppear { if let file = history.file { proxy.scrollTo(file) } }
+            .onChange(of: history.file) { if let file = history.file { proxy.scrollTo(file) } }
+        }
     }
 
     private func row(_ file: FolderChange.File) -> some View {

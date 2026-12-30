@@ -2,10 +2,43 @@ import AppKit
 import SwiftUI
 import agtermCore
 
+/// NativeTextRooms keeps room between the lines of a page's text for what is no part of it, and puts it there.
+@MainActor
+protocol NativeTextRooms: AnyObject {
+    /// lines are the shown lines with room under them, ascending.
+    var lines: [Int] { get }
+    /// margin is what the text and its gutter stand in from both sides of the page.
+    var margin: CGFloat { get }
+    /// pinned is the height of what stays at the top of the view, over the text.
+    var pinned: CGFloat { get }
+    /// headingRow is a row of text above everything else, and where it is.
+    var headingRow: (text: String, frame: NSRect)? { get }
+    func gap(below line: Int) -> CGFloat
+    func spacing(below line: Int) -> CGFloat
+    func height(at width: CGFloat) -> CGFloat
+    func clear()
+    func textChanged()
+    func fit()
+    func place()
+    func frames(in rect: NSRect) -> [NSRect]
+    func strips(in rect: NSRect) -> [(strip: NativeReviewLayout.Strip, frame: NSRect)]
+    func close()
+}
+
+extension NativeTextRooms {
+    var margin: CGFloat { 0 }
+    var pinned: CGFloat { 0 }
+}
+
+extension NativeTextView {
+    /// reviewCards are `cards` on the page of a review.
+    var reviewCards: NativeReviewLayout? { cards as? NativeReviewLayout }
+}
+
 /// NativeReviewLayout makes room for a review's cards and notes in the text and keeps their views there. Items under
 /// one line share a gap below it; those of the whole document sit above the first line.
 @MainActor
-final class NativeReviewLayout: NSObject {
+final class NativeReviewLayout: NSObject, NativeTextRooms {
     /// Spot is where an item goes: above the text, below shown lines that sit side by side (a table's row) or a single
     /// one, or nowhere while a closed section hides its place.
     enum Spot: Equatable { case top, below(ClosedRange<Int>), hidden }
@@ -31,6 +64,15 @@ final class NativeReviewLayout: NSObject {
         let line: Int
         let title: String
         let opens: Bool
+        /// from is the first line left out, in the whole text.
+        let from: Int
+
+        init(_ gap: ReviewDiff.Gap, below line: Int) {
+            self.line = line
+            title = "⋯ \(gap.count.formatted()) unchanged \(gap.count == 1 ? "line" : "lines")"
+            opens = !gap.lines.isEmpty
+            from = gap.lines.lowerBound
+        }
     }
 
     private struct Gap: Equatable {

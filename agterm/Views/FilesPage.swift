@@ -747,6 +747,7 @@ final class FilesPage: OverlayPage {
         case "d" where model.isGit && !model.sizes.isShown && !model.history.isShown: if !event.isARepeat { setDiff(!model.showsDiff) }
         case "s" where hasSizes: if !event.isARepeat { setSizes(!model.sizes.isShown) }
         case "c" where canShowHistory: if !event.isARepeat { setHistory(!model.history.isShown) }
+        case "a" where model.history.isShown: if !event.isARepeat { setAllFiles(!model.history.showsAll) }
         default: return false
         }
         return true
@@ -775,7 +776,7 @@ final class FilesPage: OverlayPage {
         filesView.showsFile = preview.state == .loaded
         reportTree()
         showHeading()
-        if isFirst, preview.state == .loaded, page.overlay.showsChanges { page.nativeText?.moveChange(forward: true) }
+        if isFirst, preview.state == .loaded, page.overlay.showsChanges, model.history.stack == nil { page.nativeText?.moveChange(forward: true) }
         if entersText, model.focused, !model.sizes.isShown { focusText() }
     }
 

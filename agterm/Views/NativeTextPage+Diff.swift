@@ -79,7 +79,7 @@ extension NativeTextPage {
     // a file this long is highlighted before the next frame
     private static let colorsAtOnce = 16_000
 
-    private func visible(_ range: Range<Int>) -> NSAttributedString {
+    func visible(_ range: Range<Int>) -> NSAttributedString {
         let text = NSMutableAttributedString()
         guard let painted else { return text }
         var from = range.lowerBound
@@ -155,13 +155,14 @@ extension NativeTextPage {
     /// matches are Find's in `document`. One that goes over lines no view shows together is none.
     func matches(in document: NativeTextDocument) -> TextMatches {
         let plain = document.plain as NSString, lines = document.lines
-        guard let diff = document.review, query.contains("\n") else { return TextMatches(query: query, in: plain) }
+        guard let diff = document.review ?? document.changes, query.contains("\n") else { return TextMatches(query: query, in: plain) }
         return TextMatches(query: query, in: plain) { diff.isRun(lines.line(at: $0.lowerBound)...lines.line(at: $0.upperBound - 1)) }
     }
 
     /// stepDiffChange goes to the next or previous change, on into the next file: from the current line while it is in view,
     /// from the view's top otherwise.
     func stepDiffChange(forward: Bool) {
+        if let stack { return step(stack, forward: forward) }
         guard let diff, let review, !blocks.isEmpty, review.leave() else { return }
         let own = diff.files[file].lines
         var at = forward ? own.lowerBound - 1 : own.upperBound
@@ -245,13 +246,13 @@ extension NativeReview {
         gaps.compactMap { gap in
             let line = gap.after.flatMap { shown($0) }
             guard gap.after == nil || line != nil else { return nil }
-            return .init(line: line ?? -1, title: "⋯ \(gap.count) unchanged \(gap.count == 1 ? "line" : "lines")", opens: !gap.lines.isEmpty)
+            return .init(gap, below: line ?? -1)
         }
     }
 
-    /// openStrip shows the lines left out below shown line `line`.
-    func openStrip(_ line: Int) {
-        guard leave(), let gap = gaps.first(where: { ($0.after.flatMap { shown($0) } ?? -1) == line }) else { return }
+    /// openStrip shows the lines `strip` stands for.
+    func openStrip(_ strip: NativeReviewLayout.Strip) {
+        guard leave(), let gap = gaps.first(where: { !$0.lines.isEmpty && $0.lines.lowerBound == strip.from }) else { return }
         open([gap])
         stop = shown(gap.lines.lowerBound).flatMap { firstLine(from: $0) } ?? stop
         fill()

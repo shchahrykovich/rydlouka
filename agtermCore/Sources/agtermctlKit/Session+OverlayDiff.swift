@@ -54,12 +54,14 @@ extension Session.Overlay {
             abstract: "Show the commits of the folder page's folder, show the files again, or toggle between the two.",
             discussion: "Acts on a page opened with overlay open --folder or the Files action, in a git repository. It only shows the "
                 + "history and changes nothing in the repository. Prints the state left behind, on or off; tree reads it as "
-                + "htmlOverlays[].fileTree.history, with the picked commit in commit and the file in historyFile.")
+                + "htmlOverlays[].fileTree.history, with the picked commit in commit, the file in historyFile and the view in historyView.")
         @Argument(help: "on, off or toggle.") var mode: String
         @Option(name: .long, help: "With on: the commit to pick, its hash or 'uncommitted' for the changes not committed yet.")
         var commit: String?
         @Option(name: .long, help: "With on: show only the commits that changed this file, a path inside the folder.")
         var file: String?
+        @Option(name: .long, help: "With on: 'all' shows the commit's files one under another, 'one' a file beside their list.")
+        var view: String?
         @Option(name: .long, help: "The pane overlay holding the page (primary/left/top or split/right/bottom).")
         var pane: String?
         @OptionGroup var target: TargetOptions
@@ -67,13 +69,16 @@ extension Session.Overlay {
 
         func validate() throws {
             guard let mode = ControlToggleMode.parse(mode) else { throw ValidationError("mode must be on, off or toggle") }
-            guard mode == .on || commit == nil && file == nil else { throw ValidationError("--commit and --file need on") }
+            guard mode == .on || commit == nil && file == nil && view == nil else { throw ValidationError("--commit, --file and --view need on") }
+            guard view.map({ FolderHistoryView(rawValue: $0) != nil }) ?? true else { throw ValidationError("--view must be one or all") }
+            guard file == nil || view != "all" else { throw ValidationError("--view all shows the files of a commit, and --file limits it to one") }
             try Session.Overlay.validatePane(pane)
         }
 
         func makeRequest() throws -> ControlRequest {
             var args = ControlArgs(mode: mode, pane: pane, path: file)
             args.commit = commit
+            args.view = view
             return ControlRequest(cmd: .sessionOverlayHistory, target: target.target, args: options.withWindow(args))
         }
     }

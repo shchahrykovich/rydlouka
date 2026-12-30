@@ -1586,7 +1586,7 @@ error keeps those names for compatibility.
   - show a folder as a tree with the picked file beside it, read-only. DIR is shown exactly as named, a worktree or the main
   checkout. Refused: `/`, the home folder, a missing or unreadable one, the page flags, `--block`, `--page`, `--companion`.
   The folder is read where the command runs. A Mac or iPhone too old for the page is never sent it: a Mac then refuses the open or shows it itself, and agterm-server keeps it for another screen. Wire `folder`. Read back `htmlOverlays[].fileTree`: `{root, path?, kind?, narrowed?,
-  ignored?, diff?, sizes?, history?, commit?, historyFile?, base?, error?}`, `path` and `kind` (`file`, `folder`, `repository`) the selected row, `base` the branch the marks
+  ignored?, diff?, sizes?, history?, commit?, historyFile?, historyView?, base?, error?}`, `path` and `kind` (`file`, `folder`, `repository`) the selected row, `base` the branch the marks
   compare with or `HEAD`, `error` why the picked file is not shown; the shown file is the page's `page`, with `text` or `markdownView`.
   `diff` is the switch, on for a file without changes too.
   `search`, `wrap`, `files`, `changes` and `expand` act on that file. The user opens the same page with File ▸ Files (`open_files`, no default key).
@@ -1600,11 +1600,12 @@ error keeps those names for compatibility.
 - `session overlay sizes on|off|toggle [--pane left|right] [--target] [--window W]`
   - show how much space the folder page's folders take on disk, git-ignored ones included, or the files again. Returns `on` or `off` at once
   while the count goes on, and `on` turns Diff off; refused `the page cannot show sizes` in a review, on an iPhone and on a Mac too old for it. Read back `fileTree.sizes`.
-- `session overlay history on|off|toggle [--commit C] [--file F] [--pane left|right] [--target] [--window W]`
+- `session overlay history on|off|toggle [--commit C] [--file F] [--view one|all] [--pane left|right] [--target] [--window W]`
   - show the commits of the folder page's repository, or the files again; it changes nothing in the repository. C is a commit id, short or full, or
-  `uncommitted`; F, a path inside the folder, limits the list to the commits that changed it. Both go with `on` only. Returns `on` or `off`; refused
+  `uncommitted`; F, a path inside the folder, limits the list to the commits that changed it. `--view all` shows the commit's files one
+  under another, `one` a file beside their list, for this page alone; `all` does not go with F. All three go with `on` only. Returns `on` or `off`; refused
   `the folder is not in a git repository`, `no commit C here`, `everything is committed`, and `the page cannot show the history` in a review, on an
-  iPhone and on a Mac too old for it. Read back `fileTree.history`, `commit` (the full id or `uncommitted`) and `historyFile`.
+  iPhone and on a Mac too old for it. Read back `fileTree.history`, `commit` (the full id or `uncommitted`), `historyFile` and `historyView`.
 - `session overlay changes --next | --prev [--pane left|right] [--target] [--window W]`
   - step the `.diff` or `.patch` page in the addressed slot, or the changes a folder page shows, to its next or previous change, a change being one run of
   removed and added lines inside a hunk; it wraps, and after the user scrolled away it goes on from the view. Returns

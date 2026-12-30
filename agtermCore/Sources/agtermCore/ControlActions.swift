@@ -268,8 +268,8 @@ public protocol ControlActions {
     func setSessionOverlayDiff(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode) async -> ControlResponse
     /// setSessionOverlaySizes sets whether that page shows the space on disk; `result.text` names the state left.
     func setSessionOverlaySizes(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode) async -> ControlResponse
-    /// setSessionOverlayHistory sets whether that page shows the commits, `to` being the one to pick and the file to limit them
-    /// to; `result.text` names the state left.
+    /// setSessionOverlayHistory sets whether that page shows the commits, `to` being the one to pick, the file to limit them
+    /// to and how its files show; `result.text` names the state left.
     func setSessionOverlayHistory(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode, to: FolderHistoryTarget) async -> ControlResponse
     /// openReview reads the files `options` names and shows them as a review over the session or one pane.
     func openReview(_ target: String?, window: String?, options: ControlReviewOpenOptions) async -> ControlResponse

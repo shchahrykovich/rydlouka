@@ -1,6 +1,15 @@
 import Foundation
 
 extension ControlDispatcher {
+    private func dispatchFolderHistory(_ request: ControlRequest) async -> ControlResponse {
+        let view = request.args?.view.map(FolderHistoryView.init)
+        if case .some(.none) = view { return ControlResponse(ok: false, error: OverlayHtmlError.historyView) }
+        let target = FolderHistoryTarget(commit: request.args?.commit?.trimmedOrNil, file: request.args?.path?.trimmedOrNil, view: view ?? nil)
+        guard target.file == nil || target.view != .all else { return ControlResponse(ok: false, error: OverlayHtmlError.historyOfOneFile) }
+        guard !target.isAimed || ControlToggleMode.parse(request.args?.mode) == .on else { return ControlResponse(ok: false, error: OverlayHtmlError.historyNeedsOn) }
+        return await dispatchFolderPageSwitch(request, "history") { await actions.setSessionOverlayHistory($0, window: $1, pane: $2, mode: $3, to: target) }
+    }
+
     /// Validates the overlay commands before the host resolves the session or touches its slots.
     func dispatchSessionOverlayCommand(_ request: ControlRequest) async -> ControlResponse {
         switch request.cmd {
@@ -11,9 +20,7 @@ extension ControlDispatcher {
         case .sessionOverlaySizes:
             return await dispatchFolderPageSwitch(request, "sizes", actions.setSessionOverlaySizes)
         case .sessionOverlayHistory:
-            let target = FolderHistoryTarget(commit: request.args?.commit?.trimmedOrNil, file: request.args?.path?.trimmedOrNil)
-            guard !target.isAimed || ControlToggleMode.parse(request.args?.mode) == .on else { return ControlResponse(ok: false, error: OverlayHtmlError.historyNeedsOn) }
-            return await dispatchFolderPageSwitch(request, "history") { await actions.setSessionOverlayHistory($0, window: $1, pane: $2, mode: $3, to: target) }
+            return await dispatchFolderHistory(request)
         case .sessionOverlayOpen:
             let command = request.args?.command ?? ""
             let page: HtmlSource?

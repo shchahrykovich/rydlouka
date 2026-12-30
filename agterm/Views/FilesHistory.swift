@@ -24,8 +24,14 @@ final class FilesHistory {
     /// picked is a commit's hash, or `FolderState.uncommitted`.
     var picked: String?
     var change: FolderChange?
-    /// file is the one whose lines show below the commit.
+    /// file is the one whose lines show below the commit, or of all of them the one at the top of the view.
     var file: String?
+    /// showsAll is the switch between all the files of a commit and one of them.
+    var showsAll = HistoryLayout.shared.showsAll
+    /// stack is the commit's files on screen, nil while one of them shows alone.
+    var stack: NativeFileStack?
+    /// answers are what was read of them.
+    @ObservationIgnored var answers: [String: (file: FolderChange.File, changes: FileChanges?, problem: String?)] = [:]
     /// problem says why the commits could not be read, changeProblem why the picked one could not.
     var problem: String?
     var changeProblem: String?
@@ -85,7 +91,7 @@ extension FilesPage {
         history.isShown = on
         if on {
             readHistory()
-            if let file = history.shown { show(file) }
+            showChange(at: history.file)
         } else {
             history.stop()
             (history.isReading, history.isChanging) = (false, false)
@@ -115,7 +121,7 @@ extension FilesPage {
     func reportHistory(in state: inout FolderState) {
         let history = model.history
         guard history.isShown else { return }
-        (state.history, state.commit, state.historyFile) = (true, history.picked, history.scope.file)
+        (state.history, state.commit, state.historyFile, state.historyView) = (true, history.picked, history.scope.file, history.stacks ? .all : .one)
         (state.shown, state.showsChanges) = (history.kept, false)
     }
 
@@ -124,6 +130,7 @@ extension FilesPage {
         guard state.history == true else { return }
         let history = model.history
         (history.picked, history.scope.file) = (state.commit, state.historyFile)
+        if let view = state.historyView, state.historyFile == nil { history.showsAll = view == .all }
         history.isShown = true
         history.kept = state.shown
     }
@@ -159,7 +166,7 @@ extension FilesPage {
         }
     }
 
-    private static func reason(_ answer: FolderAnswer) -> String {
+    static func reason(_ answer: FolderAnswer) -> String {
         guard case .failed(let reason) = answer else { return OverlayHtmlError.folderUnread }
         return reason == PageServeFrame.notFolderPage ? "Update Rydlouka on the machine with this folder to see its history" : reason
     }
@@ -210,6 +217,10 @@ extension FilesPage {
             if let id = change.commit?.id { history.picked = id }
             guard change != history.change else { return reportTree() }
             history.change = change
+            if history.stacks {
+                showAll(change)
+                return reportTree()
+            }
             // the same file as before when this commit changed it too
             let own = history.scope.file.flatMap { file in history.found?.commits.first { $0.id == change.commit?.id }?.file?.path ?? file }
             let next = change.files.first { $0.path == (own ?? history.file) } ?? (own == nil ? change.files.first : nil)
@@ -242,7 +253,12 @@ extension FilesPage {
     func pick(file: FolderChange.File) {
         filesView.onUserInput?()
         focusTree()
-        show(file)
+        if model.history.stack != nil { goTo(file) } else { show(file) }
+    }
+
+    private func goTo(_ file: FolderChange.File) {
+        model.history.file = file.path
+        model.text?.go(toFile: file.path)
     }
 
     /// showHistory leads to the commits that changed the file at `path`, nil for the whole folder's.
@@ -302,7 +318,7 @@ extension FilesPage {
     func move(byFiles step: Int) {
         let history = model.history, files = history.change?.files ?? []
         guard let at = files.firstIndex(where: { $0.path == history.file }), files.indices.contains(at + step) else { return }
-        show(files[at + step])
+        if history.stack != nil { goTo(files[at + step]) } else { show(files[at + step]) }
     }
 
     /// historyKey is `key` while the commits show: the arrows move through them and through the picked one's files.
@@ -322,6 +338,8 @@ extension FilesPage {
             case "k": move(byCommits: -1)
             case "h": move(byFiles: -1)
             case "l": move(byFiles: 1)
+            case "]": nativeText?.moveChange(forward: true)
+            case "[": nativeText?.moveChange(forward: false)
             default: return switchKey(event)
             }
         }
@@ -351,6 +369,7 @@ extension FilesPage {
             readChange()
         }
         await history.changing?.value
+        if let view = target.view { setAllFiles(view == .all, remembered: false) }
         await history.showing?.value
         guard history === model.history, history.isShown, !closed else { return refused(OverlayHtmlError.folderMoved) }
         if let problem = history.changeProblem {
@@ -394,6 +413,7 @@ extension FilesPage {
     /// clearCommitted leaves `message` where a commit's file showed.
     func clearCommitted(_ message: String?) {
         retire()
+        (model.history.stack, model.history.answers) = (nil, [:])
         (model.shownPath, shownFile, stamp, showing, model.changeNote, model.message) = (nil, nil, nil, nil, nil, message)
         if let overlay = store?.pickFile(id, nil) { self.overlay = overlay }
         reportShown()

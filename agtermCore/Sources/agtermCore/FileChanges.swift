@@ -77,11 +77,13 @@ extension FileTreeReader {
     }
 
     // the form of the patch is fixed whatever the user's git config says
-    func patch(_ arguments: [String], answers status: Int32 = 0) -> FileChanges? {
+    func patch(_ arguments: [String], answers status: Int32 = 0) -> FileChanges? { patchText(arguments, answers: status).map(FileChanges.init) }
+
+    func patchText(_ arguments: [String], answers status: Int32 = 0) -> Data? {
         let form = ["--literal-pathspecs", "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short",
                     "-U1000000", "--src-prefix=a/", "--dst-prefix=b/"]
         guard let output = git(form + arguments), output.status == 0 || output.status == status else { return nil }
-        return output.status != 0 && output.stdout.isEmpty ? nil : FileChanges(output.stdout)
+        return output.status != 0 && output.stdout.isEmpty ? nil : output.stdout
     }
 }
 #endif

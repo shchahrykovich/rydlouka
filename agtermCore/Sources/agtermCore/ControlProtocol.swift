@@ -653,6 +653,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var ask: String?
     /// commit is the one `session.overlay.history` shows: its hash, or `uncommitted`.
     public var commit: String?
+    /// view is how `session.overlay.history` shows the commit's files, `one` or `all`.
+    public var view: String?
     /// sessions are the session targets `sidebar.projection.set` stores, in any order; empty is a valid set.
     public var sessions: [String]?
     /// review holds the arguments of the `review.*` commands.
