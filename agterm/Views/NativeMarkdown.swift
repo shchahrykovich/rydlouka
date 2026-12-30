@@ -17,7 +17,7 @@ struct NativeMarkdown: @unchecked Sendable {
     /// anchors maps each heading's slug to where the heading starts.
     private let anchors: [String: Int]
     /// headings are the document's headings in order, each where it starts and with its text as the browser has it.
-    let headings: [(location: Int, text: String)]
+    let headings: [(location: Int, level: Int, text: String)]
     /// sections are the `<details>` sections, laid out open: every offset here counts their whole text.
     let sections: [MarkdownFolds.Section]
     private let summaries: [(range: NSRange, section: Int)]
@@ -236,7 +236,7 @@ private struct Builder {
     let text = NSMutableString()
     var targets: [MarkdownLink] = []
     var linked: [(range: NSRange, link: Int)] = []
-    var headings: [(location: Int, text: String)] = []
+    var headings: [(location: Int, level: Int, text: String)] = []
     var blocks: [(range: NSRange, block: Block)] = []
     var spans: [(range: NSRange, inline: Inline)] = []
     var pictures: [(location: Int, image: Int)] = []
@@ -539,9 +539,9 @@ private struct Builder {
             }
         }
         // a heading's id comes from its text as the browser has it, which holds no list marker or shown picture
-        if case .heading = block.kind {
+        if case .heading(let level) = block.kind {
             let shown = pieces.filter { $0.picture == nil && !$0.inline.contains(.marker) }
-            headings.append((start, shown.map { $0.plain ?? $0.text }.joined().trimmingCharacters(in: .whitespaces)))
+            headings.append((start, level, shown.map { $0.plain ?? $0.text }.joined().trimmingCharacters(in: .whitespaces)))
         }
         // an empty paragraph at the end of the text has no character to carry its style, so its cell or box is lost
         if text.length == start { text.append("\u{200B}") }

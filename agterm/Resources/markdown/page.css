@@ -17,7 +17,7 @@ body { margin: 0; background: transparent; color: var(--text); line-height: 1.7;
   font-size: var(--agterm-page-size, 16px);
   font-family: var(--agterm-page-font, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif); }
 /* the measure is in em, so a larger size keeps the same characters per line */
-#agterm-page { max-width: calc(var(--agterm-page-measure, 39em) + 96px); margin: 0 auto; padding: 28px 48px 40px;
+#agterm-page { max-width: calc(var(--agterm-page-measure, 55em) + 96px); margin: 0 auto; padding: 28px 48px 40px;
   overflow-wrap: anywhere; }
 @media (max-width: 600px) { #agterm-page { padding: 16px 18px 32px; } }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 2em 0 0.5em; font-weight: 650; color: var(--fg); }

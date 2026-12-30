@@ -26,7 +26,7 @@ public struct PageStyle: Equatable, Sendable {
     public var font: Font
     public var size: Size
 
-    public init(tone: Tone = .theme, width: Width = .narrow, font: Font = .sans, size: Size = .medium) {
+    public init(tone: Tone = .theme, width: Width = .wide, font: Font = .sans, size: Size = .medium) {
         self.tone = tone
         self.width = width
         self.font = font

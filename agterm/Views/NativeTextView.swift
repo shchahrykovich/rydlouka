@@ -13,6 +13,8 @@ final class NativeTextView: NSView, OverlayPageView {
     private let header = NativeTextHeader()
     private(set) var list: NSView?
     private var find: NSView?
+    /// index marks a markdown page's headings in the right margin, nil on any other page.
+    private(set) var index: NativeHeadingIndex?
     /// panel is the file list a reviewed diff has beside its text while the view is wide enough.
     var panel: NSView? { didSet { oldValue?.removeFromSuperview(); divider.follow(panel, in: self, above: gutter); needsLayout = true } }
     var panelShown: Bool { panel != nil && bounds.width >= Self.panelRoom }
@@ -78,7 +80,7 @@ final class NativeTextView: NSView, OverlayPageView {
     /// cursor is the shown lines the review's keys act on, shaded.
     var cursor: ClosedRange<Int>? { didSet { if cursor != oldValue { redrawCards() } } }
     /// takesPointer is false while the page is hidden, covered or not loaded.
-    var takesPointer = true
+    var takesPointer = true { didSet { if !takesPointer { index?.close() } } }
     /// takesNotes keeps the gutter of a review: a gutter in every format, with room for the icon beside a line.
     var takesNotes = false { didSet { fitGutter(); fitInset() } }
     /// noted are the shown lines something is written on, with their mark's color.
@@ -178,6 +180,7 @@ final class NativeTextView: NSView, OverlayPageView {
                 list.frame = NSRect(x: place.minX, y: height - place.minY - place.height, width: place.width, height: place.height)
             }
         }
+        placeIndex()
         if wrapped { fitWidth() }
         cards?.fit()
         body.placeBars()
@@ -186,10 +189,12 @@ final class NativeTextView: NSView, OverlayPageView {
         if sticksToEnd { showEnd(x: visibleArea.minX) } else if atTop, scrollView.contentView.bounds.minY > 0 { scrollToTop() }
     }
 
-    /// install mounts the page's Find over the text's top right corner and the file list above both.
-    func install(find: NSView, list: NSView) {
+    /// install mounts the page's Find over the text's top right corner, the index below it and the file list above all.
+    func install(find: NSView, list: NSView, index: NativeHeadingIndex?) {
         self.find = find
         self.list = list
+        self.index = index
+        if let index { addSubview(index, positioned: .above, relativeTo: nil) }
         addSubview(find, positioned: .above, relativeTo: nil)
         addSubview(list, positioned: .above, relativeTo: nil)
         find.isHidden = true
@@ -394,6 +399,7 @@ final class NativeTextView: NSView, OverlayPageView {
         appearance = NSAppearance(named: theme.syntax.isDark ? .darkAqua : .aqua)
         scrollView.scrollerKnobStyle = theme.syntax.isDark ? .light : .dark
         fitGutter()
+        placeIndex()
         markCurrent()
     }
 
@@ -468,18 +474,6 @@ final class NativeTextView: NSView, OverlayPageView {
 
     /// bottomLine is the line at the view's bottom edge.
     var bottomLine: Int { lines.line(at: character(at: visibleArea.height - body.margin)) }
-
-    /// firstIndex is the first of `count` ordered places whose top is below `y`, a position on line `near` at the view's
-    /// top. Lines decide, and only a place on that line or next to it is measured: a position lays its row out, seconds
-    /// for a whole long page.
-    func firstIndex(of count: Int, below y: CGFloat, near: Int, line: (Int) -> Int, top: (Int) -> CGFloat) -> Int? {
-        var low = 0, high = count
-        while low < high {
-            let mid = (low + high) / 2, at = line(mid)
-            if abs(at - near) <= 1 ? top(mid) > y : at > near { high = mid } else { low = mid + 1 }
-        }
-        return low < count ? low : nil
-    }
 
     /// topCharacter is the first character of the row at the top of the visible area, read from text drawing has laid
     /// out, so unlike a row position below the view it is never an estimate.

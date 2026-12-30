@@ -1,7 +1,7 @@
 import AppKit
 
-/// MarkdownTable is a markdown page's table. Its columns are equal while every word fits one, then take the width of their
-/// words, and what still does not fit scrolls sideways inside the page.
+/// MarkdownTable is a markdown page's table. A column takes the width of its text, those with the most text share what is
+/// left, and a table whose words do not fit scrolls sideways inside the page.
 /// The layout never moves: the offset applies only to drawing and to points, since TextKit gives up on cells left of zero.
 final class MarkdownTable: NSTextTable {
     private struct Plan {
@@ -106,7 +106,6 @@ final class MarkdownTable: NSTextTable {
         var words = words.map { min($0, room / 2) }
         // appKit gives every column the same whole number of points
         let equal = floor(room / count) - 14 * zoom - 1
-        guard words.contains(where: { $0 > equal }) else { return nil }
         // a picture shrinks with its column, so it is shown no narrower than equal columns would show it
         words = zip(words, pictures).map { max($0, min($1, equal)) }
         let lines = zip(lines, pictures).map { max($0, $1) }
@@ -117,13 +116,27 @@ final class MarkdownTable: NSTextTable {
         for gap in [14 * zoom, 7 * zoom] {
             let free = room - 1 - count * (ceil(gap) + 1) - least
             guard free >= 0 else { continue }
-            let wanted = zip(words, lines).map { max(0, $1 - $0) }, total = wanted.reduce(0, +)
-            let share = total > 0 ? min(1, free / total) : 0, rest = max(0, free - total) / count
-            return Plan(edges: edges(zip(words, wanted).map { $0 + $1 * share + rest }, gap), gap: gap, scrolls: false)
+            let widths = Self.fill(words, up: lines, with: free), rest = max(0, free + least - widths.reduce(0, +)) / count
+            return Plan(edges: edges(widths.map { $0 + rest }, gap), gap: gap, scrolls: false)
         }
         // a column of text wraps where it still reads well
         let widest = min(320 * zoom, room - 24 * zoom)
         return Plan(edges: edges(zip(words, lines).map { max($0, min($1, widest)) }, 14 * zoom), gap: 14 * zoom, scrolls: true)
+    }
+
+    // the narrowest columns grow first, so a short column never wraps for the sake of a long one
+    private static func fill(_ words: [CGFloat], up lines: [CGFloat], with free: CGFloat) -> [CGFloat] {
+        var widths = words, free = free
+        while free >= 1 {
+            let short = widths.indices.filter { widths[$0] + 0.5 < lines[$0] }
+            guard let least = short.map({ widths[$0] }).min() else { break }
+            let growing = short.filter { widths[$0] < least + 0.5 }
+            let next = min(growing.map { lines[$0] }.min() ?? least, short.map { widths[$0] }.filter { $0 >= least + 0.5 }.min() ?? .infinity)
+            let step = min(next - least, free / CGFloat(growing.count))
+            for column in growing { widths[column] += step }
+            free -= step * CGFloat(growing.count)
+        }
+        return widths
     }
 
     // MARK: Layout

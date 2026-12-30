@@ -139,7 +139,7 @@ final class NativeTextPage: OverlayPage {
         paintBar()
         let listHost = NSHostingView(rootView: NativeTextFileList(model: bar))
         listHost.sizingOptions = []
-        textView.install(find: findHost, list: listHost)
+        textView.install(find: findHost, list: listHost, index: markdown ? NativeHeadingIndex(page: self) : nil)
         textView.findShown = !query.isEmpty
         textView.onScroll = { [weak self] in self?.trackFile() }
         textView.body.onSection = { [weak self] section in
@@ -865,14 +865,6 @@ extension NativeTextPage {
     /// listsParts is true for a page with a list to jump through: a patch's files or a markdown page's headings.
     var listsParts: Bool { document?.isDiff == true && document?.changes == nil || markdown }
 
-    // a markdown page's headings are its files, known once its document is laid out; a page with none clears the report
-    private func installHeadings(_ document: NativeTextDocument) {
-        guard let headings = document.markdown?.headings else { return }
-        sections = headings.map { DiffSection(path: $0.text, line: document.lines.line(at: $0.location)) }
-        guard !headings.isEmpty else { return sink?.setTextFilesReport(id, files: nil) ?? () }
-        trackFile()
-    }
-
     /// moveHeading steps to the next or previous heading: on from the one a pick or step left while the view stays
     /// there, so headings that all fit the last screen still step, from the view's top otherwise.
     func moveHeading(forward: Bool) {
@@ -953,6 +945,7 @@ extension NativeTextPage {
     // with every heading in a closed section none is in view, and the button only opens the list
     func showFile() {
         guard let sections, sections.indices.contains(file) else { return }
+        textView.index?.current = inClosedSection(file) ? nil : file
         if inClosedSection(file) {
             bar.file = (path: "Headings", place: "")
             sink?.setTextFilesReport(id, files: nil)
