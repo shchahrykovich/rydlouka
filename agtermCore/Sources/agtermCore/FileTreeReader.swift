@@ -251,7 +251,13 @@ public struct FileTreeReader: Sendable {
     /// another type, which would run a script under a document's name.
     public static func opensElsewhere(_ path: String, in root: String) -> Bool {
         guard let file = locate(path, in: root) else { return false }
-        return (resolved(file) as NSString).pathExtension.lowercased() == (path as NSString).pathExtension.lowercased()
+        let real = resolved(file), type = (real as NSString).pathExtension.lowercased()
+        guard real != resolved(root) + "/" + path else { return true }
+        guard type == (path as NSString).pathExtension.lowercased() else { return false }
+        // with no extension the executable bit is what makes macOS run the file
+        var isFolder: ObjCBool = false
+        return !type.isEmpty || !FileManager.default.isExecutableFile(atPath: real)
+            || FileManager.default.fileExists(atPath: real, isDirectory: &isFolder) && isFolder.boolValue
     }
 
     /// picture is the file a picture reference in `document` names, under the rule of `locate`.

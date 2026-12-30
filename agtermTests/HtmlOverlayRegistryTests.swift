@@ -129,14 +129,16 @@ final class HtmlOverlayRegistryTests: HtmlPageTestCase {
     func testALinkInAFolderNeverOpensAFileOfAnotherTypeUnderItsName() async throws {
         let folder = directory.appendingPathComponent("repo")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in ["notes.md", "run.command"] { try "x\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        for name in ["notes.md", "run.command", "run"] { try "x\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
         try FileManager.default.createSymbolicLink(atPath: folder.path + "/README.md", withDestinationPath: "run.command")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path + "/run")
+        try FileManager.default.createSymbolicLink(atPath: folder.path + "/LICENSE", withDestinationPath: "run")
         let overlay = HtmlOverlay(source: .files(root: folder.path))
         XCTAssertNil(store.openHtmlOverlay(session.id, pane: nil, overlay: overlay, sizePercent: nil))
         let page = try XCTUnwrap(registry.viewPage(for: overlay, store: store, backgroundColor: nil) as? FilesPage)
         page.setOnScreen(true)
 
-        for (name, opened) in [("README.md", []), ("notes.md", ["notes.md"])] {
+        for (name, opened) in [("README.md", []), ("LICENSE", []), ("notes.md", ["notes.md"])] {
             let refusal = await page.openFile(name)
             XCTAssertNil(refusal)
             _ = page.navigate(.open)
