@@ -247,14 +247,16 @@ public struct FileTreeReader: Sendable {
     /// once links are followed, or git's own.
     func locate(_ path: String) -> String? { Self.locate(path, in: root) }
 
-    /// opensElsewhere is whether another app may be handed `path`: never through a link out of the folder or to a file of
-    /// another type, which would run a script under a document's name.
-    public static func opensElsewhere(_ path: String, in root: String) -> Bool {
-        guard let file = locate(path, in: root) else { return false }
-        let real = resolved(file), type = (real as NSString).pathExtension.lowercased()
-        guard real != resolved(root) + "/" + path else { return true }
-        guard type == (path as NSString).pathExtension.lowercased() else { return false }
-        // with no extension the executable bit is what makes macOS run the file
+    /// opensElsewhere is whether another app may be handed `path`: never through a link out of the folder
+    /// or to a file of another type.
+    public static func opensElsewhere(_ path: String, in root: String) -> Bool { locate(path, in: root).map(keepsType) ?? false }
+
+    /// keepsType is false for a link to a file of another type, which would run a script under a document's name.
+    public static func keepsType(_ file: String) -> Bool {
+        let named = URL(fileURLWithPath: file), real = resolved(file), type = (real as NSString).pathExtension.lowercased()
+        guard real != resolved(named.deletingLastPathComponent().path) + "/" + named.lastPathComponent else { return true }
+        guard type == named.pathExtension.lowercased() else { return false }
+        // macOS runs a file by its executable bit only when it has no extension
         var isFolder: ObjCBool = false
         return !type.isEmpty || !FileManager.default.isExecutableFile(atPath: real)
             || FileManager.default.fileExists(atPath: real, isDirectory: &isFolder) && isFolder.boolValue

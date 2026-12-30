@@ -76,7 +76,8 @@ struct PageNameMenu<Name: View>: View {
                     .disabled(filesPage.isRemote || isDeleted)
             }
         case .file(let path, _), .image(let path), .markdown(let path), .text(let path, _), .document(let path), .pdf(let path):
-            PageFileItems(url: URL(fileURLWithPath: overlay.current?.page ?? path), isFolder: false, act: act)
+            let path = overlay.current?.page ?? path
+            PageFileItems(url: URL(fileURLWithPath: path), isFolder: false, opens: FileTreeReader.keepsType(path), act: act)
         case .unreadable, .review:
             EmptyView()
         }

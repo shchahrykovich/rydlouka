@@ -808,7 +808,11 @@ extension HtmlSharing {
             default: OverlayHtmlError.finderRequiresFile
             }
         }
-        return handOff(navigation, file: shown ?? URL(fileURLWithPath: path))
+        let file = shown ?? URL(fileURLWithPath: path)
+        #if os(macOS)
+        guard navigation == .finder || FileTreeReader.keepsType(file.path) else { return OverlayHtmlError.linkElsewhere }
+        #endif
+        return handOff(navigation, file: file)
     }
 
     func handOff(_ navigation: HtmlNavigation, file: URL) -> String? {

@@ -144,6 +144,8 @@ final class HtmlOverlayRegistryTests: HtmlPageTestCase {
             _ = page.navigate(.open)
             XCTAssertEqual(sharing.opened.map(\.lastPathComponent), opened)
         }
+        let pages = [HtmlSource.markdown(path: folder.path + "/README.md"), .text(path: folder.path + "/LICENSE", line: nil)]
+        XCTAssertEqual(pages.map { sharing.handOff(.open, of: $0) }, Array(repeating: OverlayHtmlError.linkElsewhere, count: 2))
     }
 
     func testAFolderOfAnotherMacNeverOpensThisMacsFileOfTheSamePath() {
