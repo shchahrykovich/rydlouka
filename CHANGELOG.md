@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.20.0 - 2026-12-30
+
+### New Features
+
+- **Open a page's file in another app.** Click the name above a page for a menu: **Open in** your chosen app, such as Zed, **Open in Default App** and **Show in Finder**. A web page has **Open in Browser** and **Copy Link**. The app is the one in **Settings ▸ Interface ▸ Open folders in**; with Finder there, that item is not shown
+- the same items are in the right-click menu of a file or folder on the Files page and in **Sizes**. A folder has no **Open in Default App**
+- `rydloukactl session overlay navigate app` opens the page's file in the chosen app
+
+### Changed
+
+- the menu replaces the open, browser, Finder and link icons above a page. An HTML file now has these actions without `--navigation`, which adds only back, forward and reload
+
 ## v1.19.0 - 2026-12-30
 
 ### New Features
