@@ -417,6 +417,10 @@ password dialog is open is refused.
 - The authority's certificate carries an X.509 name constraint to `localhost`, so trusting it gives no power over other names.
 - An owned route is saved with its process's start time and comes back only for that same process, so a server that outlives
   an app restart keeps its name and a reused pid gets none.
+- A dev server's companion closes with the program that opened it (`closeDevServersWithProgram`, nil = on). `OpeningProgram` finds it in the
+  CLI: the nearest ancestor in front in its terminal, passing over the CLI's own group, so a layout script that ends at once closes nothing.
+  It goes as `openerPID` of `session.companion.new`, waits in `ControlServer.openers` for the route, and is watched and saved by `Router`.
+  An opener gone at launch is dropped without closing: outside Live everything ended with the app.
 - `result.id` is set on `add` and `remove` only: the CLI tells one route from a list of one by it.
 - `NSExceptionDomains` in Info.plist lets a web overlay load `http://NAME.localhost`; `NSAllowsLocalNetworking` does not cover it.
 

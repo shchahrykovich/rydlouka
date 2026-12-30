@@ -79,6 +79,40 @@ final class ControlServerRouterTests: XCTestCase {
         XCTAssertEqual(again.error, "there is no route \"report.shop\"")
     }
 
+    private func sleeper() throws -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["60"]
+        try process.run()
+        return process
+    }
+
+    func testOnlyADevServerStillUnderItsSessionClosesWithTheProgramThatOpenedIt() async throws {
+        let store = try XCTUnwrap(library.activeStore), opener = try sleeper(), serving = try sleeper()
+        defer { serving.terminate() }
+        let parent = try XCTUnwrap(store.workspaces.flatMap(\.sessions).first)
+        func companion(_ host: String?) async throws -> UUID {
+            var args = ControlArgs(noSelect: true)
+            args.openerPID = opener.processIdentifier
+            let made = await server.dispatch(ControlRequest(cmd: .sessionCompanionNew, target: parent.id.uuidString, args: args))
+            let id = try XCTUnwrap(made.result?.id.flatMap(UUID.init(uuidString:)), made.error ?? "")
+            if let host {
+                var route = LocalRoute(host: host, target: "http://127.0.0.1:1", session: id.uuidString)
+                route.ownerPID = serving.processIdentifier
+                let added = await send(.routerAdd, route: route)
+                XCTAssertTrue(added.ok, added.error ?? "")
+            }
+            return id
+        }
+        let shell = try await companion(nil), taken = try await companion("taken.shop"), served = try await companion("shop")
+        _ = await server.dispatch(ControlRequest(cmd: .sessionCompanionPromote, target: taken.uuidString))
+        opener.terminate()
+        for _ in 0..<500 where store.session(withID: served) != nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNil(store.session(withID: served))
+        XCTAssertNotNil(store.session(withID: shell))
+        XCTAssertNotNil(store.session(withID: taken))
+    }
+
     func testChangesBecomeEventsOfTheSession() async throws {
         var events: [ControlEvent] = []
         library.onControlEvent = { if $0.kind == .router { events.append($0) } }

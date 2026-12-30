@@ -8,6 +8,8 @@ public struct CompanionOptions: Equatable, Sendable {
     public var wait: Bool
     public var select: Bool
     public var tint: SidebarTint?
+    /// openerPID is the program on this computer that asked for the companion.
+    public var openerPID: Int32?
 
     public init(cwd: String? = nil, command: String? = nil, name: String? = nil, wait: Bool = false, select: Bool = true,
                 tint: SidebarTint? = nil) {

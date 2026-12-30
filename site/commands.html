@@ -4718,6 +4718,12 @@ done</code></pre>
               prints the address and the companion's id once the route is there, and returns. With no route after
               <code>--timeout</code> seconds, 60 by default, it exits 124 and the companion stays open.
             </p>
+            <p>
+              When an agent or another program runs this, or <code>session new --parent</code> with a
+              <code>router run</code> command, the companion closes when that program ends, unless
+              <a href="/docs#router-life">the user turned that off</a>. Read back as <code>openerPID</code> in
+              <code>router list --json</code>.
+            </p>
           </div>
 
           <div class="cmd">
@@ -4770,7 +4776,7 @@ done</code></pre>
               List the routes. <strong>Returns</strong> <code>result.routes</code>, each with <code>key</code>,
               <code>address</code>, <code>kind</code> (<code>http</code> or <code>tcp</code>), <code>target</code>,
               <code>project</code>, <code>online</code>, and when set <code>problem</code>, <code>note</code>,
-              <code>session</code> (the session that added it), <code>ownerPID</code>, <code>httpsOnly</code> and
+              <code>session</code> (the session that added it), <code>ownerPID</code>, <code>openerPID</code>, <code>httpsOnly</code> and
               <code>stripPath</code>.
             </p>
           </div>

@@ -32,6 +32,7 @@ extension ControlServer {
         case .failure:
             return ControlResponse(ok: false, error: "could not create companion")
         case .success(let companion):
+            openers[companion.id] = options.openerPID
             if options.select, store === library.activeStore { actions.focusActiveSession() }
             return ControlResponse(ok: true, result: ControlResult(id: companion.id.uuidString,
                                                                    parent: companion.parentID?.uuidString))

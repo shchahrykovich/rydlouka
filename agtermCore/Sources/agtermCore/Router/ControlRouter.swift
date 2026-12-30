@@ -17,6 +17,8 @@ public struct ControlRouteNode: Codable, Sendable, Equatable {
     public var session: String?
     /// ownerPID is the process the route goes away with; a route without one stays until it is removed.
     public var ownerPID: Int32?
+    /// openerPID is the program whose end closes the route's session, unless the user turned that off.
+    public var openerPID: Int32?
     public var httpsOnly: Bool?
     public var stripPath: Bool?
 
@@ -31,6 +33,7 @@ public struct ControlRouteNode: Codable, Sendable, Equatable {
         note = route.note.isEmpty ? nil : route.note
         session = route.session
         ownerPID = route.ownerPID
+        openerPID = route.openerPID
         httpsOnly = route.httpsOnly ? true : nil
         stripPath = route.stripPath ? true : nil
     }

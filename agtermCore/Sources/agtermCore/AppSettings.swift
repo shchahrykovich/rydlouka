@@ -537,6 +537,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Whether a GUI session close (⌘W, the File/palette Close Session, the sidebar row's Close) confirms
     /// first; nil = off. Read on demand; the control channel's `session.close` never prompts.
     public var confirmCloseSession: Bool?
+    /// closeDevServersWithProgram closes a dev server's companion when the program that opened it ends; nil = on.
+    public var closeDevServersWithProgram: Bool?
     /// Whether ⌘Q / menu Quit asks "Quit Agterm?" first; nil = on. Its "Don't ask again" box stores false.
     public var confirmQuit: Bool?
     /// Whether GUI closes keep a short undo grace period before final teardown; nil = on. When off they

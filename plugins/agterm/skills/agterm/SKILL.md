@@ -1310,6 +1310,8 @@ agtermctl router remove shop/api                                # the server its
   Exit 124 means no port was opened within `--timeout` (60 s); read the output with
   `session text --target COMPANION-ID`. Without `--companion` the command runs in your own shell until it ends.
 - The route of `router run` goes away when the command ends. To stop the server, close the companion.
+- The companion also closes when you end, meaning the agent program that opened it, unless the user turned off Settings ▸ General ▸ Close dev
+  servers with the program that started them. A resumed conversation starts its server again.
 - Name the main server after the project folder (`shop`), others under it (`api.shop`), and a branch or worktree
   `feat-login.shop`. The last part of the name is the project the Router view groups by.
 - With `--path /blog` the server still receives `/blog/...`, so the app must be built for that path. `--strip-path`

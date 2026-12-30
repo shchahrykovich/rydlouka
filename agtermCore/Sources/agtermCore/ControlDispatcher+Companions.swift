@@ -140,8 +140,9 @@ extension ControlDispatcher {
         case .success(let value): tint = value
         case .failure(let rejection): return ControlResponse(ok: false, error: rejection.message)
         }
-        let options = CompanionOptions(cwd: args?.cwd, command: args?.command, name: args?.name,
+        var options = CompanionOptions(cwd: args?.cwd, command: args?.command, name: args?.name,
                                        wait: args?.wait == true, select: args?.noSelect != true, tint: tint)
+        options.openerPID = args?.openerPID
         return await actions.createCompanion(request.target, options: options, window: args?.window)
     }
 }

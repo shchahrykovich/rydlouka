@@ -282,6 +282,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var undoable: Bool?
     /// Required by `session.close.checked`; an empty array expects no companions.
     public var expectCompanions: [String]?
+    /// openerPID is for `session.companion.new`: the program the command works for, whose end closes a dev server there.
+    public var openerPID: Int32?
     /// Target workspace for `session.new` (the workspace to add to) and `session.move` (the destination).
     /// Resolved by id / unique prefix / `active`, never by name — use `workspaceName` for name targeting.
     public var workspace: String?

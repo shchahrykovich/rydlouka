@@ -188,10 +188,7 @@ private struct GeneralSettingsView: View {
                    let reason = GhosttyApp.shared.liveRestoreUnavailableReason {
                     SettingHint(reason)
                 }
-                Toggle(isOn: confirmCloseSession) {
-                    Text("Confirm before closing a session").help(closeSessionHelp)
-                }
-                .accessibilityIdentifier("settings-confirm-close-session")
+                SessionClosingToggles(model: model, closeSessionHelp: closeSessionHelp)
                 Toggle(isOn: confirmQuit) {
                     Text("Confirm before quitting").help("Ask before ⌘Q quits. Don't ask again in that dialog turns this off")
                 }
@@ -241,11 +238,6 @@ private struct GeneralSettingsView: View {
 
     private var restoreMode: Binding<RestoreMode> {
         Binding(get: { model.settings.effectiveRestoreMode }, set: { model.setRestoreMode($0) })
-    }
-
-    private var confirmCloseSession: Binding<Bool> {
-        Binding(get: { model.settings.confirmCloseSession ?? false },
-                set: { model.setConfirmCloseSession($0 ? true : nil) })
     }
 
     /// Default ON; off stores false, matching the quit alert's "Don't ask again".

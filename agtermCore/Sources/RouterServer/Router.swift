@@ -35,6 +35,8 @@ public final class Router {
         case removed(LocalRoute, exited: Bool)
         case online(LocalRoute)
         case offline(LocalRoute)
+        /// The program that opened the route's session ended; the route itself stays.
+        case openerExited(LocalRoute)
     }
 
     public private(set) var table = RouteTable()
@@ -64,6 +66,7 @@ public final class Router {
     @ObservationIgnored private let server = RouterServer()
     @ObservationIgnored private var certificates: RouterCertificates?
     @ObservationIgnored private var owners: [Int32: any DispatchSourceProcess] = [:]
+    @ObservationIgnored private var openers: [Int32: any DispatchSourceProcess] = [:]
     @ObservationIgnored private var lastChange: Task<Void, Never>?
     @ObservationIgnored private var loop: Task<Void, Never>?
 
@@ -79,6 +82,7 @@ public final class Router {
             self.table = self.load()
             self.server.update(self.table)
             for pid in Set(self.table.routes.compactMap(\.ownerPID)) { self.watch(owner: pid) }
+            for pid in Set(self.table.routes.compactMap(\.openerPID)) { self.watch(opener: pid) }
             for route in self.table.routes where route.kind == .tcp { await self.openTCP(route) }
             await self.openShared()
         }
@@ -88,8 +92,8 @@ public final class Router {
     public func stop() async {
         loop?.cancel()
         loop = nil
-        for source in owners.values { source.cancel() }
-        owners = [:]
+        for source in [owners, openers].flatMap(\.values) { source.cancel() }
+        (owners, openers) = ([:], [:])
         await change {
             await self.server.close()
             for route in self.table.routes where route.kind == .tcp { await self.server.closeTCP(host: route.host) }
@@ -132,6 +136,8 @@ public final class Router {
             throw RouterFailure("process \(pid) does not run, so the route would go away at once")
         }
         let replaced = table[route.key]
+        // the same server on another port
+        if route.openerPID == nil, route.ownerPID != nil, replaced?.ownerPID == route.ownerPID { route.openerPID = replaced?.openerPID }
         if route.kind == .tcp {
             if route.listenPort == 0, let old = replaced, old.kind == .tcp { route.listenPort = old.listenPort }
             do {
@@ -147,8 +153,9 @@ public final class Router {
         table.insert(route)
         server.update(table)
         answers[route.key] = nil
-        if let pid = replaced?.ownerPID { forget(owner: pid) }
+        if let replaced { forgetProcesses(of: replaced) }
         if let pid = route.ownerPID { watch(owner: pid) }
+        if let pid = route.openerPID { watch(opener: pid) }
         if route.kind == .http, openPorts.http == nil { await openShared() }
         try save()
         return route
@@ -173,7 +180,7 @@ public final class Router {
             table.remove(route.key)
             answers[route.key] = nil
             tcpPortsInUse[route.key] = nil
-            if let pid = route.ownerPID { forget(owner: pid) }
+            forgetProcesses(of: route)
         }
         server.update(table)
         for route in routes where route.kind == .tcp { await server.closeTCP(host: route.host) }
@@ -188,19 +195,44 @@ public final class Router {
 
     private func watch(owner pid: Int32) {
         guard owners[pid] == nil else { return }
-        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
-        source.setEventHandler { @Sendable [weak self] in
-            MainActor.assumeIsolated { self?.ownerExited(pid) }
-        }
-        owners[pid] = source
-        source.activate()
-        // it may have ended before the source was active
-        if kill(pid, 0) != 0, errno == ESRCH { Task { self.ownerExited(pid) } }
+        owners[pid] = watch(pid) { $0.ownerExited(pid) }
     }
 
-    private func forget(owner pid: Int32) {
-        guard !table.routes.contains(where: { $0.ownerPID == pid }) else { return }
-        owners.removeValue(forKey: pid)?.cancel()
+    private func watch(opener pid: Int32) {
+        guard openers[pid] == nil else { return }
+        openers[pid] = watch(pid) { $0.openerExited(pid) }
+    }
+
+    private func watch(_ pid: Int32, exited: @escaping @MainActor (Router) -> Void) -> any DispatchSourceProcess {
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+        source.setEventHandler { @Sendable [weak self] in
+            MainActor.assumeIsolated { if let self { exited(self) } }
+        }
+        source.activate()
+        // it may have ended before the source was active
+        if kill(pid, 0) != 0, errno == ESRCH { Task { exited(self) } }
+        return source
+    }
+
+    private func forgetProcesses(of route: LocalRoute) {
+        if let pid = route.ownerPID, !table.routes.contains(where: { $0.ownerPID == pid }) { owners.removeValue(forKey: pid)?.cancel() }
+        if let pid = route.openerPID, !table.routes.contains(where: { $0.openerPID == pid }) { openers.removeValue(forKey: pid)?.cancel() }
+    }
+
+    private func openerExited(_ pid: Int32) {
+        Task {
+            let left = await change {
+                let left = self.table.routes.filter { $0.openerPID == pid }
+                for var route in left {
+                    route.openerPID = nil
+                    self.table.insert(route)
+                }
+                self.openers.removeValue(forKey: pid)?.cancel()
+                if !left.isEmpty { try? self.save() }
+                return left
+            }
+            for route in left { onEvent?(.openerExited(route)) }
+        }
     }
 
     private func ownerExited(_ pid: Int32) {
@@ -337,6 +369,7 @@ public final class Router {
         let route: LocalRoute
         /// When the owner started, which tells it from a later process with the same number.
         let ownerStarted: UInt64?
+        let openerStarted: UInt64?
     }
 
     /// The start of a running process in microseconds.
@@ -355,7 +388,11 @@ public final class Router {
             return RouteTable(saved.filter {
                 guard let pid = $0.route.ownerPID else { return true }
                 return $0.ownerStarted != nil && $0.ownerStarted == Self.startTime(of: pid)
-            }.map(\.route))
+            }.map {
+                var route = $0.route
+                if $0.openerStarted == nil || $0.openerStarted != Self.startTime(of: route.openerPID) { route.openerPID = nil }
+                return route
+            })
         } catch {
             let kept = configuration.directory.appendingPathComponent("routes.unreadable.json")
             try? FileManager.default.removeItem(at: kept)
@@ -370,7 +407,9 @@ public final class Router {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             try FileManager.default.createDirectory(at: configuration.directory, withIntermediateDirectories: true)
-            let saved = table.routes.map { SavedRoute(route: $0, ownerStarted: Self.startTime(of: $0.ownerPID)) }
+            let saved = table.routes.map {
+                SavedRoute(route: $0, ownerStarted: Self.startTime(of: $0.ownerPID), openerStarted: Self.startTime(of: $0.openerPID))
+            }
             try encoder.encode(saved).write(to: file, options: .atomic)
         } catch {
             throw RouterFailure("the routes work, but they could not be saved: \(error.localizedDescription)")

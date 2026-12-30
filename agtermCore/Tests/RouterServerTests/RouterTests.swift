@@ -86,6 +86,28 @@ struct RouterTests {
         #expect(events == [.added(added), .removed(added, exited: true)])
     }
 
+    @Test func theEndOfTheProgramThatOpenedAServerIsToldOnceAfterAPortChangeAndARestart() async throws {
+        let owner = try sleeper(), opener = try sleeper()
+        defer { owner.terminate() }
+        let first = router()
+        var served = route("shop", to: 1)
+        (served.ownerPID, served.openerPID) = (owner.processIdentifier, opener.processIdentifier)
+        try await first.add(served)
+        (served.openerPID, served.target) = (nil, "http://127.0.0.1:2")
+        try await first.add(served)
+        await first.stop()
+
+        let second = router()
+        var told: [String] = []
+        second.onEvent = { if case .openerExited(let route) = $0 { told.append(route.key) } }
+        await second.start()
+        opener.terminate()
+        for _ in 0..<3_000 where told.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(told == ["shop"])
+        #expect(second.table["shop"]?.openerPID == nil)
+        await second.stop()
+    }
+
     @Test func routeOfAProcessThatIsGoneIsRefused() async throws {
         let owner = try sleeper()
         owner.terminate()

@@ -3091,7 +3091,7 @@ The shared ports are 80 and 443, open only while there is an HTTP route. When on
 certificate is trusted. A program with a trust list of its own, such as Node or Python, takes `certificateFile`.
 
 JSON: `result.routes` holds the routes: `key` (what `remove` takes), `address`, `kind` (`http` or `tcp`), `target`
-(a folder as `file:///...`), `project`, `online`, and when set `problem`, `note`, `session`, `ownerPID`, `httpsOnly`
+(a folder as `file:///...`), `project`, `online`, and when set `problem`, `note`, `session`, `ownerPID`, `openerPID` (the program whose end closes the companion), `httpsOnly`
 and `stripPath`. `add` and `remove` answer the one route and its key as `result.id`. `result.router`, absent on `remove`, holds `http` and
 `https` (the open ports), `routes`, `online`, `certificate` (`none`, `not-trusted`, `trusted` or `broken`),
 `certificateFile` and `problems`. A session that added routes lists their addresses as `routes` in `tree`. Changes are

@@ -357,6 +357,8 @@ final class SettingsModel {
     func saveSshProgram(_ value: String?) { settings.sshProgram = value; try? save() }
     /// Whether a GUI session close asks first (nil = off). `AppActions` reads it at close time, so it just saves.
     func setConfirmCloseSession(_ value: Bool?) { settings.confirmCloseSession = value; try? save() }
+
+    func setCloseDevServersWithProgram(_ value: Bool?) { settings.closeDevServersWithProgram = value; try? save() }
     /// Persist whether quitting asks first (nil = on). `AppDelegate` reads it at quit time.
     func setConfirmQuit(_ value: Bool?) { settings.confirmQuit = value; try? save() }
     /// Persist whether GUI closes use the short undo grace period. nil = on; false = close immediately.

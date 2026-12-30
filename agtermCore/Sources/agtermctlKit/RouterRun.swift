@@ -217,8 +217,9 @@ extension RouterCommand {
             let line = companionCommand(executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
                                         socketPath: options.socketPath(), environment: environment)
             // --wait keeps the output of a command that fails at once
-            let args = ControlArgs(name: command.joined(separator: " "), cwd: FileManager.default.currentDirectoryPath, noSelect: true,
+            var args = ControlArgs(name: command.joined(separator: " "), cwd: FileManager.default.currentDirectoryPath, noSelect: true,
                                    command: line, wait: true)
+            args.openerPID = OpeningProgram.current
             let created = try companionSend(client.send, json: options.json)(
                 ControlRequest(cmd: .sessionCompanionNew, target: environment["AGTERM_SESSION_ID"] ?? "active", args: args))
             guard created.response.ok, let id = created.response.result?.id else {

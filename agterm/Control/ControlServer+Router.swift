@@ -9,24 +9,27 @@ extension ControlServer {
         let router = Router(configuration: .init(directory: state.appendingPathComponent("router", isDirectory: true), ports: ports))
         router.onEvent = { [weak self, weak router] event in
             guard let self, let router else { return }
-            library.emitAppEvent(Self.draft(event, address: router.address))
+            if case .openerExited(let route) = event { return closeDevServer(of: route) }
+            if let draft = Self.draft(event, address: router.address) { library.emitAppEvent(draft) }
         }
         actions.router = router
         Task { await router.start() }
     }
 
-    static func draft(_ event: Router.Event, address: (LocalRoute) -> String) -> ControlEventDraft {
+    static func draft(_ event: Router.Event, address: (LocalRoute) -> String) -> ControlEventDraft? {
+        if case .openerExited = event { return nil }
         let (route, state, reason): (LocalRoute, String, String?) = switch event {
         case let .added(route): (route, "added", nil)
         case let .removed(route, exited): (route, "removed", exited ? "exited" : nil)
         case let .online(route): (route, "online", nil)
         case let .offline(route): (route, "offline", nil)
+        case let .openerExited(route): (route, "", nil)
         }
         return ControlEventDraft(kind: .router, session: route.session,
                                  payload: ControlEventPayload(name: route.key, state: state, reason: reason, address: address(route)))
     }
 
-    func addRoute(_ route: LocalRoute) async -> ControlResponse {
+    func insertRoute(_ route: LocalRoute) async -> ControlResponse {
         await answer { router in
             let added = try await router.add(route)
             return Self.result([added], of: router, id: added.key)

@@ -278,6 +278,8 @@ final class ControlServer {
     let originEpoch = UUID().uuidString
     /// respawnGenerations counts each session's pane respawns by daemon name, for the presentation snapshot.
     var respawnGenerations: [UUID: [String: Int]] = [:]
+    /// openers are the programs that opened companions, by companion, for the dev servers started there.
+    var openers: [UUID: Int32] = [:]
     /// The wait between polls of the origin for a remote companion it created; injectable like the clocks.
     var remoteCompanionPause: () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     /// The last launch's reset outcome for the read-back; injectable so a hosted test stages one.

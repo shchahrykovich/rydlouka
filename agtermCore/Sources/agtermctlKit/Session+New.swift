@@ -77,10 +77,10 @@ extension Session {
                 return ControlRequest(cmd: .sessionRemoteNew, args: options.withWindow(args))
             }
             if let parent {
+                var args = ControlArgs(name: name, cwd: cwd, noSelect: noSelect ? true : nil, command: command, wait: wait ? true : nil)
+                args.openerPID = OpeningProgram.current
                 return attach.stamp(operation.stamp(ControlRequest(cmd: .sessionCompanionNew, target: parent,
-                                                      args: options.withWindow(tint.apply(to:
-                    ControlArgs(name: name, cwd: cwd, noSelect: noSelect ? true : nil, command: command,
-                                wait: wait ? true : nil))))))
+                                                                   args: options.withWindow(tint.apply(to: args)))))
             }
             return attach.stamp(operation.stamp(ControlRequest(cmd: .sessionNew, args: options.withWindow(tint.apply(to:
                 ControlArgs(name: name, cwd: cwd, workspace: workspace, workspaceName: workspaceName,

@@ -40,6 +40,8 @@ public struct LocalRoute: Codable, Equatable, Sendable {
     public var stripPath: Bool
     public var note: String
     public var ownerPID: Int32?
+    /// openerPID is the program that opened the session of a dev server; the app closes the session when it ends.
+    public var openerPID: Int32?
     /// session is the id of the session that added the route.
     public var session: String?
 
@@ -69,6 +71,7 @@ public struct LocalRoute: Codable, Equatable, Sendable {
         stripPath = try values.decodeIfPresent(Bool.self, forKey: .stripPath) ?? false
         note = try values.decodeIfPresent(String.self, forKey: .note) ?? ""
         ownerPID = try values.decodeIfPresent(Int32.self, forKey: .ownerPID)
+        openerPID = try values.decodeIfPresent(Int32.self, forKey: .openerPID)
         session = try values.decodeIfPresent(String.self, forKey: .session)
     }
 
