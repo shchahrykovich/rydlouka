@@ -88,6 +88,9 @@ struct HtmlOverlayView: View {
         return HtmlOverlayRegistry.shared.viewPage(for: overlay, store: store, backgroundColor: backgroundColor) as? FilesPage
     }
 
+    /// modes is a Files page whose bar begins with its views, over the list, and ends with the file's name.
+    private var modes: FilesModel? { filesPage.flatMap { $0.hasSizes ? $0.model : nil } }
+
     private var reviewedPage: (any ReviewedPage)? {
         guard overlay.source.reviewID != nil else { return nil }
         return HtmlOverlayRegistry.shared.viewPage(for: overlay, store: store, backgroundColor: backgroundColor).reviewed
@@ -95,7 +98,7 @@ struct HtmlOverlayView: View {
 
     private func strip(_ native: NativeTextPage?) -> some View {
         let registry = HtmlOverlayRegistry.shared
-        return StripLayout {
+        return StripLayout(trailing: modes != nil) {
             HStack(spacing: 10) {
                 if overlay.navigation {
                     button("chevron.left", "Back", "htmlOverlay.back", enabled: overlay.current?.canGoBack == true) {
@@ -108,6 +111,10 @@ struct HtmlOverlayView: View {
                         registry.reload(overlay.id, target: .current, store: store)
                     }
                 }
+                if let modes {
+                    FilesModes(model: modes, foreground: foreground, showsNames: hasRoom, toolTipsShown: toolTipsShown)
+                        .frame(minWidth: max(0, ListWidth.shared.drawn(in: stripWidth + 20) - 14), alignment: .leading)
+                }
                 if !controlsBelow, hasControls(native) {
                     controls(native)
                         .fixedSize()
@@ -115,7 +122,10 @@ struct HtmlOverlayView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { leftWidth = $0; fitControls() }
-            label
+            HStack(spacing: 10) {
+                if let modes { FilesComparison(model: modes, foreground: foreground, showsBase: hasRoom, toolTipsShown: toolTipsShown).layoutPriority(-1) }
+                label
+            }
             HStack(spacing: 0) {
                 pageButtons
                     .padding(.trailing, (hideShown || filesPage != nil) && overlay.source.reviewID != nil ? 10 : 0)
@@ -139,7 +149,7 @@ struct HtmlOverlayView: View {
     private var pageButtons: some View {
         HStack(spacing: 10) {
             if let filesPage {
-                FilesComparison(model: filesPage.model, foreground: foreground, showsBase: hasRoom, toolTipsShown: toolTipsShown)
+                if modes == nil { FilesComparison(model: filesPage.model, foreground: foreground, showsBase: hasRoom, toolTipsShown: toolTipsShown) }
                 FilesBranch(model: filesPage.model, foreground: foreground, showsName: hasRoom, toolTipsShown: toolTipsShown)
             }
             // a review keeps the place it was opened in
@@ -184,7 +194,8 @@ struct HtmlOverlayView: View {
     }
 
     private func hasControls(_ native: NativeTextPage?) -> Bool {
-        native.map { NativeTextControls.shown($0.bar) } ?? filesPage.map { $0.model.isGit || $0.hasSizes } ?? false
+        if modes?.sizes.isShown == true { return false }
+        return native.map { NativeTextControls.shown($0.bar) } ?? filesPage.map { $0.model.isGit && !$0.model.history.isShown } ?? false
     }
 
     // beside a file with no text, a folder's switches are the only ones
@@ -192,11 +203,7 @@ struct HtmlOverlayView: View {
         if let native {
             NativeTextControls(model: native.bar, toolTipsShown: toolTipsShown)
         } else if let filesPage {
-            HStack(spacing: 6) {
-                FilesModes(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
-                if filesPage.hasSizes, filesPage.model.isGit, !filesPage.model.sizes.isShown { NativeBarSeparator(foreground: foreground) }
-                FilesDiffSwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
-            }
+            FilesDiffSwitch(model: filesPage.model, foreground: foreground, toolTipsShown: toolTipsShown)
                 .foregroundStyle(foreground.opacity(0.7))
         }
     }
@@ -472,6 +479,8 @@ struct HtmlWebViewHost: NSViewRepresentable {
 /// gap between the groups is narrower than it.
 private struct StripLayout: Layout {
     static let spacing: CGFloat = 10
+    /// trailing puts the title beside the right buttons instead.
+    var trailing = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
@@ -489,7 +498,7 @@ private struct StripLayout: Layout {
         let high = bounds.maxX - rightWidth - (rightWidth > 0 ? Self.spacing : 0)
         let gap = max(0, high - low)
         let width = min(title.sizeThatFits(ProposedViewSize(width: gap, height: bounds.height)).width, gap)
-        let x = min(max(bounds.midX - width / 2, low), high - width)
+        let x = trailing ? high - width : min(max(bounds.midX - width / 2, low), high - width)
         title.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width, height: bounds.height))
     }
 }

@@ -228,6 +228,9 @@ private struct PhoneFilesList: View {
     }
 
     @ViewBuilder private func menu(_ row: FileTree.Row) -> some View {
+        Button("Copy Path") { UIPasteboard.general.string = files.root + "/" + row.path }
+        Button("Copy Relative Path") { UIPasteboard.general.string = row.path }
+        Divider()
         if row.kind == .folder, files.tree.filter.isEmpty { Button("Show Only This Folder") { files.narrow(to: row.path) } }
         if !files.tree.base.isEmpty { Button("Show the Whole Folder") { files.narrow(to: "") } }
         if files.isGit { Button(files.showsIgnored ? "Hide Ignored Files" : "Show Ignored Files") { files.toggleIgnored() } }

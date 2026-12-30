@@ -130,7 +130,7 @@ public struct ControlTree: Codable, Sendable, Equatable {
     public var shownChat: Int?
     /// The id of the folder on screen while `windowView` is `folder`.
     public var shownFolder: String?
-    /// What its page shows, `FolderList.rawValue` (`files` | `changes` | `sizes`).
+    /// What its page shows, `FolderList.rawValue` (`files` | `changes` | `sizes` | `history`).
     public var shownFolderList: String?
     /// Its page, as `fileTree` of an overlay reports one.
     public var shownFolderTree: ControlFileTreeNode?

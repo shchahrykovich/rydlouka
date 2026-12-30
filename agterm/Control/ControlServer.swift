@@ -728,7 +728,7 @@ final class ControlServer {
         [.zmxTree, .zmxAttach, .zmxAttachGroup, .sessionRestart, .sessionRename, .sessionCompanionNew, .sessionCompanionDuplicate,
          .sessionCompanionPage, .sessionRemoteNew, .windowRemoteOpen, .updateCheck, .sessionPaste, .remoteList,
          .reviewOpen, .reviewShow, .reviewNote, .reviewAnswer, .reviewSubmit, .reviewCancel, .reviewResult, .reviewMove, .reviewLater,
-         .windowClose, .sessionOverlayClose, .sessionOverlayCall, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlaySizes, .sessionOverlayFollow,
+         .windowClose, .sessionOverlayClose, .sessionOverlayCall, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlaySizes, .sessionOverlayHistory, .sessionOverlayFollow,
          .sessionOverlaySearch, .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayWrap, .sessionOverlayExpand,
          .routerAdd, .routerRemove, .routerList, .routerStatus, .routerTrust, .folderTask].contains(cmd) || AutomationCommand.all.contains(cmd)
     }
@@ -872,7 +872,7 @@ final class ControlServer {
                 .sessionOverlayReload, .sessionOverlayNavigate,
                 .sessionOverlayResult, .sessionOverlaySubmit, .sessionOverlayCopy, .sessionOverlayText, .sessionOverlayPage, .sessionOverlayCall,
                 .sessionOverlayHide, .sessionOverlayShow, .sessionOverlayToggle, .sessionOverlayFollow, .sessionOverlaySearch,
-                .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlaySizes, .sessionOverlayWrap, .sessionOverlayExpand,
+                .sessionOverlayChanges, .sessionOverlayFiles, .sessionOverlayOpenFile, .sessionOverlayDiff, .sessionOverlaySizes, .sessionOverlayHistory, .sessionOverlayWrap, .sessionOverlayExpand,
                 .sessionOverlayPin,
                 .sessionBackground, .sessionText, .quick, .quickType, .quickText,
                 .windowNew, .windowList, .windowSelect, .windowGo,

@@ -10,6 +10,10 @@ extension ControlDispatcher {
             return await dispatchFolderPageSwitch(request, "diff", actions.setSessionOverlayDiff)
         case .sessionOverlaySizes:
             return await dispatchFolderPageSwitch(request, "sizes", actions.setSessionOverlaySizes)
+        case .sessionOverlayHistory:
+            let target = FolderHistoryTarget(commit: request.args?.commit?.trimmedOrNil, file: request.args?.path?.trimmedOrNil)
+            guard !target.isAimed || ControlToggleMode.parse(request.args?.mode) == .on else { return ControlResponse(ok: false, error: OverlayHtmlError.historyNeedsOn) }
+            return await dispatchFolderPageSwitch(request, "history") { await actions.setSessionOverlayHistory($0, window: $1, pane: $2, mode: $3, to: target) }
         case .sessionOverlayOpen:
             let command = request.args?.command ?? ""
             let page: HtmlSource?

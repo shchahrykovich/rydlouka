@@ -347,7 +347,7 @@ public struct FileTree: Sendable {
         }.joined()
     }
 
-    static func parent(of path: String) -> String { path.lastIndex(of: "/").map { String(path[..<$0]) } ?? "" }
+    public static func parent(of path: String) -> String { path.lastIndex(of: "/").map { String(path[..<$0]) } ?? "" }
 
     /// precedes orders two paths as the tree lists them, a folder's content before the files beside it.
     public static func precedes(_ left: String, _ right: String) -> Bool {

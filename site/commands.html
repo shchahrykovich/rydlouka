@@ -582,7 +582,7 @@ done</code></pre>
               <code>terminal</code>, <code>automations</code>, <code>usage</code>, <code>router</code>,
               <code>folder</code>, <code>automation</code> or <code>chat</code>, the read side of
               <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown), <code>shownFolderList</code> (<code>files</code>,
-              <code>changes</code> or <code>sizes</code>, what its page shows), <code>shownFolderTree</code> (its page, with the
+              <code>changes</code>, <code>sizes</code> or <code>history</code>, what its page shows), <code>shownFolderTree</code> (its page, with the
               fields of <code>fileTree</code> in <code>htmlOverlays</code>),
               <code>shownAutomation</code> (the id of the row whose job is shown) and <code>shownChat</code> (the number of the chat
               shown), each only while it is on screen, <code>workspaceFilter</code> (whether the workspace focus filter
@@ -2614,7 +2614,9 @@ done</code></pre>
               <code>repository</code>) of the selected row; <code>narrowed</code>, the folder shown alone;
               <code>ignored</code> while ignored files show; <code>diff</code> while the Diff switch is on, for a file
               without changes too; <code>base</code>, the branch the marks and changes are compared with, or
-              <code>HEAD</code>; <code>sizes</code> while the Sizes switch is on; and <code>error</code>, why the picked file is not shown. The shown file is the page's
+              <code>HEAD</code>; <code>sizes</code> while the Sizes switch is on;
+              <code>history</code> while the commits show, with <code>commit</code>, the picked one's full id or
+              <code>uncommitted</code>, and <code>historyFile</code>, the file the commits are limited to; and <code>error</code>, why the picked file is not shown. The shown file is the page's
               <code>page</code>, with <code>text</code> or <code>markdownView</code> beside it. <code>search</code>,
               <code>wrap</code>, <code>files</code>, <code>changes</code> and <code>expand</code> act on that file.
             </p>
@@ -2658,6 +2660,23 @@ done</code></pre>
               <code>the page cannot show sizes</code> in a review and on an iPhone or a Mac too old for it.
               <strong>Returns</strong> <code>on</code> or <code>off</code> in <code>result.text</code>; read back
               <code>htmlOverlays[].fileTree.sizes</code>.
+            </p>
+          </div>
+          <div class="cmd">
+            <div class="sig">
+              agtermctl session overlay history on|off|toggle [--commit C] [--file F] [--pane left|right] [--target T] [--window W]
+            </div>
+            <div class="wire">session.overlay.history</div>
+            <p>
+              Show the commits of the folder page's repository, or the files again. It only shows, and changes nothing in
+              the repository. C is a commit id, short or full, or <code>uncommitted</code>. F is a path inside the folder and limits the list
+              to the commits that changed that file; C without F is picked among the commits of the whole folder. Both go
+              with <code>on</code> only. Refused: <code>the overlay is not a folder page</code>,
+              <code>the folder is not in a git repository</code>, <code>no commit C here</code>,
+              <code>everything is committed</code> for <code>uncommitted</code> without changes, and
+              <code>the page cannot show the history</code> in a review and on an iPhone or a Mac too old for it.
+              <strong>Returns</strong> <code>on</code> or <code>off</code> in <code>result.text</code>; read back
+              <code>history</code>, <code>commit</code> and <code>historyFile</code> of <code>htmlOverlays[].fileTree</code>.
             </p>
           </div>
           <div class="cmd">
@@ -5098,10 +5117,11 @@ done</code></pre>
             <div class="wire">folder.show</div>
             <p>
               Show the folder in its window on the <a href="/docs#files">Files page</a>, and with <code>--file</code> one
-              file of it. F is a path inside the folder. L is <code>files</code>, <code>changes</code> (the Diff switch) or
-              <code>sizes</code> (space on disk); <code>--file</code> alone means <code>files</code>. Refused:
+              file of it. F is a path inside the folder. L is <code>files</code>, <code>changes</code> (the Diff switch),
+              <code>sizes</code> (space on disk) or <code>history</code> (the commits, with F those of that file);
+              <code>--file</code> alone means <code>files</code>. Refused:
               <code>no such file in the folder shown: F</code>, and <code>the folder is not in a git repository</code> for
-              <code>changes</code> outside git. Read back from the tree's top-level <code>windowView</code>,
+              <code>changes</code> and <code>history</code> outside git. Read back from the tree's top-level <code>windowView</code>,
               <code>shownFolder</code>, <code>shownFolderList</code> and <code>shownFolderTree</code>.
             </p>
           </div>

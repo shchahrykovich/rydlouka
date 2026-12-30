@@ -26,6 +26,8 @@ final class FilesView: NSView, OverlayPageView, ListDividerHost {
     private var treeFocused = false { didSet { markFocus() } }
     var showsFile = false { didSet { hideFile() } }
     var showsSizes = false { didSet { hideFile() } }
+    /// hole is where a commit's lines show, measured from the top left of what is beside the list; nil gives a file all of it.
+    var hole: CGRect? { didSet { if hole != oldValue { needsLayout = true } } }
     var takesPointer: Bool { model.takesPointer }
 
     init(model: FilesModel) {
@@ -83,7 +85,7 @@ final class FilesView: NSView, OverlayPageView, ListDividerHost {
         let top = min(cards?.height(at: rest.width) ?? 0, (rest.height / 2).rounded()), below = NSRect(x: rest.minX, y: 0, width: rest.width, height: rest.height - top)
         cards?.frame = NSRect(x: rest.minX, y: below.maxY, width: rest.width, height: top)
         message.frame = below
-        file?.frame = below
+        file?.frame = hole.map { NSRect(x: below.minX + $0.minX, y: below.maxY - $0.maxY, width: $0.width, height: $0.height) } ?? below
     }
 
     override func setFrameSize(_ size: NSSize) {

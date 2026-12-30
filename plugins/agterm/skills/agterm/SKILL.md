@@ -795,7 +795,7 @@ default to the frontmost but take a `--window` selector to target any open windo
 `router list` · `router remove NAME` · `router status` · `router trust`. This Mac only; see
 [Naming a dev server or hosting a folder](#naming-a-dev-server-or-hosting-a-folder).
 
-**folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F] [--list files|changes|sizes]` · `folder task FOLDER TEXT [--chat N]` (its
+**folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F] [--list files|changes|sizes|history]` · `folder task FOLDER TEXT [--chat N]` (its
 agent does the task) · `folder session FOLDER` (a shell in it) · `folder take FOLDER --target SID` (list an open session under it) · `folder move FOLDER --to up|down|top|bottom` ·
 `folder open FOLDER [--app Zed]` (in Finder or the user's chosen app) · `folder buttons list|add|set|move|remove|reset|press FOLDER` (its row's hover buttons) · `folder remove FOLDER`. **resource** — `resource add page URL` · `resource add app COMMAND` · `resource add automation JOB` · `resource list` · `resource show|start|stop|remove ID` ·
 `resource set --target SID --start click|launch|always --stop-after MIN|never`; see [Pages and programs of a workspace](#pages-and-programs-of-a-workspace). **chat** — `chat list` (with numbers) · `chat send N TEXT [--file PATH]` · `chat read N [--after ID] [--limit N]` ·
@@ -1015,13 +1015,15 @@ Formats: [reference.md](reference.md#review).
 ## Showing a folder's files
 
 When the user asks to see the files, the tree, the project or what you changed across it, open the Files page: a tree with
-the picked file beside it, read-only, with git marks, a Diff switch and a Sizes switch for the space on disk.
+the picked file beside it, read-only, with git marks, a Diff switch, Sizes for the space on disk
+and History for the commits. When the user asks what a commit changed or who changed a file, show it there.
 
 ```bash
 agtermctl session overlay open --folder "$(git rev-parse --show-toplevel)" --target "$AGTERM_SESSION_ID"
 agtermctl session overlay open-file src/main.go --target "$AGTERM_SESSION_ID"   # a file or folder in it
 agtermctl session overlay diff on --target "$AGTERM_SESSION_ID"                 # what changed in it since the main branch
 agtermctl session overlay sizes on --target "$AGTERM_SESSION_ID"                # the largest folders and files instead
+agtermctl session overlay history on --commit 1a2b3c4 --target "$AGTERM_SESSION_ID"   # one commit; --file F for a file's commits
 ```
 
 The page shows exactly the folder you name and never guesses, so name the right one:
@@ -1216,7 +1218,7 @@ agtermctl session overlay reload --target "$AGTERM_SESSION_ID"   # after rewriti
 - The panel shows a strip with the page title, then the file or origin dimmed (left out for a titled page on
   localhost or the local network), and a close button.
   `--navigation` adds back, forward and reload; use it when the page links to other pages.
-  The user clicks the page's name for a menu that opens or reveals its file, or opens or copies a URL.
+  The user clicks the page's name for a menu that opens or reveals its file or copies its path, or opens or copies a URL.
   `session overlay navigate finder` reveals the page's file and `navigate open` hands it to its default app, `navigate app` to the
   app chosen in Settings ▸ Interface ▸ Open folders in;
   scripts read a URL from `tree`'s `htmlOverlays[].page`.

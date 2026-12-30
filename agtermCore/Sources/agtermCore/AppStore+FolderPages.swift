@@ -4,10 +4,10 @@ import Foundation
 extension AppStore {
     public var shownFolderPage: HtmlOverlay? { shownFolderID.flatMap { folderPages[$0] } }
 
-    /// What the page of a folder shows: its files, what changed in them, or their sizes.
+    /// What the page of a folder shows: its files, what changed in them, their sizes, or the commits.
     public func folderList(of id: UUID) -> FolderList {
         guard let state = folderPages[id]?.folderState else { return .files }
-        return state.sizes == true ? .sizes : state.diff ? .changes : .files
+        return state.history == true ? .history : state.sizes == true ? .sizes : state.diff ? .changes : .files
     }
 
     /// Makes the page of a folder on first use and keeps it, so the folder opens again at the same place.

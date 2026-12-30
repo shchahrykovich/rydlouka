@@ -445,10 +445,14 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - An automation named with `@` answers in the chat that names it, in every chat. A folder of the workspace wins over a job of the same name.
 - A folder's row shows the Files page of `AppStore.folderPages`, which no session holds: `htmlOverlaySlot` is nil for it, so it has no
   size, pin or hide, and close and Esc lead to the terminal. The page is made on first use and lives until its folder or window goes.
-- `folder.show --file` and `--list` drive that page as `session.overlay.open.file`, `diff` and `sizes` do, before the view changes, so a
+- `folder.show --file` and `--list` drive that page as `session.overlay.open.file`, `diff`, `sizes` and `history` do, before the view changes, so a
   refusal leaves the screen alone. Read back as `shownFolderList` and `shownFolderTree`.
 - `FolderSizes` is counted by the page's `FolderOwner`, so on the machine with the folder: `fts` on macOS, which took half the time of
   listing, and listing on Linux, where musl has no `fts`. A phone does not list `page.sizes` and is never sent the command.
+- `session.overlay.history` (`page.history`) reads commits through the same `FolderOwner`, in `FolderHistory.swift`. It only reads git.
+  A commit id reaches git only after `isHash`, and every git call is limited to the opened folder, so a folder opened inside a repository
+  never shows the files beside it.
+  A replica page whose folder owner is too old gets `notFolderPage` and asks for an update. A phone does not list the kind.
 - `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
   its read-back is the reply's `text`, naming the app that opened it. `ChatClaude.tools` leaves it out: Rydlouka does not open
   apps on the user's screen.
@@ -1567,7 +1571,8 @@ It reads `lastAppliedIsDark`. Refuse it outside XCUITest; provide no CLI or skil
   disabled when `HtmlSharing.opener` finds no app.
   App is `FolderOpener.chosenApp`, absent from the menu while that is Finder.
   The name in the strip is their menu (`PageNameMenu`) on every page but a review and an unreadable one, `--navigation`
-  or not; `PageFileItems` is shared with the rows of the Files page and its Sizes. A Files page acts on the file it shows,
+  or not; `PageFileItems` and `PathCopyItems` are shared with the rows of the Files page and its Sizes.
+  The copy items have no command: `tree` reports the folder's root and the shown and selected paths. A Files page acts on the file it shows,
   else on its folder.
   No page opens a file `FileTreeReader.keepsType` refuses: a repository could link a script under a document's name.
   A URL page, a replica (`remoteFile`) and a page shown on the presenting Mac (`remotePage`) refuse all three, the last

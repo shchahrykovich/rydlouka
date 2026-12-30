@@ -149,7 +149,7 @@ extension ControlDispatcher {
             case .folderRemove: command = .remove(target)
             case .folderShow:
                 let list = args?.mode.map { FolderList(rawValue: $0) }
-                if case .some(.none) = list { return ControlResponse(ok: false, error: "folder.show --list must be files|changes|sizes") }
+                if case .some(.none) = list { return ControlResponse(ok: false, error: "folder.show --list must be files|changes|sizes|history") }
                 command = .show(target, file: args?.path?.trimmedOrNil, list: list ?? nil)
             case .folderSession: command = .session(target)
             case .folderTake: command = .take(target, sessions: args?.targets ?? ["active"])

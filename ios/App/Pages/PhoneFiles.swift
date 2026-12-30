@@ -732,6 +732,9 @@ extension PhoneFiles: ReviewPageFolder {
 
 extension PhoneFiles: FolderPageSteps {
     func sizes(_: ControlToggleMode) async -> Result<Bool, FolderPageFailure> { .failure(FolderPageFailure(message: OverlayHtmlError.noSizes)) }
+    func history(_: ControlToggleMode, to _: FolderHistoryTarget) async -> Result<Bool, FolderPageFailure> {
+        .failure(FolderPageFailure(message: OverlayHtmlError.noHistory))
+    }
 
     func openFile(_ path: String) async -> String? { await go(to: path, byUser: false) }
 

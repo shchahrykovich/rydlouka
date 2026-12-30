@@ -159,6 +159,10 @@ public extension ControlActions {
         ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.sizes"))
     }
 
+    func setSessionOverlayHistory(_: String?, window _: String?, pane _: OverlayPane?, mode _: ControlToggleMode, to _: FolderHistoryTarget) async -> ControlResponse {
+        ControlResponse(ok: false, error: ControlActionsUnsupported.message("session.overlay.history"))
+    }
+
     // outcomes live in agtermCore, so every host answers the read the same way and owes no conformance
     func htmlPageResult(_ pageID: UUID) -> ControlResponse {
         HtmlPageOutcomes.shared.response(for: pageID)

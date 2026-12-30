@@ -43,6 +43,7 @@ final class FilesModel {
     var takesPointer = true
     var toolTipsShown = false
     var sizes = FilesSizes()
+    var history = FilesHistory()
     var theme: NativeTextTheme
 
     init(theme: NativeTextTheme) { self.theme = theme }
@@ -51,20 +52,29 @@ final class FilesModel {
     var background: Color { Color(nsColor: theme.backgroundColor) }
     var rule: Color { Color(nsColor: theme.ruleColor) }
     var accent: Color { Color(nsColor: theme.accentColor) }
+
+    func color(of mark: FileTreeListing.Mark) -> Color {
+        let color = switch mark {
+        case .added, .untracked: theme.addedColor
+        case .deleted, .conflict: theme.removedColor
+        case .modified: theme.color(of: .note)
+        case .renamed: theme.linkColor
+        }
+        return Color(nsColor: color)
+    }
 }
 
 /// FilesTreeView is a Files page's tree under its filter field, drawn as a diff review's file list is.
 struct FilesTreeView: View {
     let model: FilesModel
-    @FocusState private var filtering: Bool
     @State private var hovered: String?
 
     var body: some View {
-        let isHidden = model.sizes.isShown
+        let isHidden = model.sizes.isShown || model.history.isShown
         ZStack {
             // hidden and not removed, so it keeps its place
             tree.opacity(isHidden ? 0 : 1).allowsHitTesting(!isHidden).accessibilityHidden(isHidden)
-            if isHidden { FilesSizesList(model: model) }
+            if model.sizes.isShown { FilesSizesList(model: model) } else if model.history.isShown { FilesHistoryList(model: model) }
         }
         .font(.system(size: 12))
         .foregroundStyle(model.foreground)
@@ -76,7 +86,10 @@ struct FilesTreeView: View {
 
     private var tree: some View {
         VStack(spacing: 0) {
-            filter.padding(6)
+            FilesFilter(model: model, prompt: "Filter files", text: model.tree.filter, isShown: !model.sizes.isShown && !model.history.isShown,
+                        change: { model.page?.filter($0) }, move: { model.page?.move(by: $0, repeated: $1) })
+                .padding(6)
+                .accessibilityIdentifier("files.filter")
             if !model.tree.base.isEmpty { narrowed }
             ScrollViewReader { proxy in
                 ScrollView {
@@ -129,34 +142,6 @@ struct FilesTreeView: View {
         .accessibilityIdentifier("files.narrowed")
     }
 
-    private var filter: some View {
-        TextField("Filter files", text: Binding(get: { model.tree.filter }, set: { model.page?.filter($0) }))
-            .textFieldStyle(.plain)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(model.background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(model.rule, lineWidth: 1))
-            .focused($filtering)
-            .onKeyPress(phases: [.down, .repeat]) { press in
-                if let step = NativeTextFileList.step(press) {
-                    model.page?.move(by: step, repeated: press.phase == .repeat)
-                    return .handled
-                }
-                guard press.phase == .down else { return .ignored }
-                switch press.key {
-                case .return: model.page?.focusText()
-                case .tab: model.page?.focusTree()
-                default: return .ignored
-                }
-                return .handled
-            }
-            .onKeyPress(.escape) { model.page?.closeFilter(); return .handled }
-            .onExitCommand { model.page?.closeFilter() }
-            .onChange(of: model.filterRequest) { if !GhosttySurfaceView.paletteOwnsFocus(in: NSApp.keyWindow) { filtering = true } }
-            .onChange(of: filtering) { model.page?.filterFocused(filtering) }
-            .accessibilityIdentifier("files.filter")
-    }
-
     private func line(_ row: FileTree.Row) -> some View {
         let isSelected = row.path == model.tree.selected, isFolder = row.kind == .folder
         return Button { model.page?.clicked(row) } label: {
@@ -205,7 +190,7 @@ struct FilesTreeView: View {
 
     @ViewBuilder private func menu(_ row: FileTree.Row) -> some View {
         FilesRowItems(model: model, path: row.path, isFolder: row.kind != .file, isDeleted: row.mark == .deleted)
-        if model.page?.isRemote == false, isFolder(row) || !model.tree.base.isEmpty || model.isGit { Divider() }
+        if isFolder(row) || !model.tree.base.isEmpty || model.isGit { Divider() }
         if isFolder(row) { Button("Show Only This Folder") { model.page?.narrow(to: row.path) } }
         if !model.tree.base.isEmpty { Button("Show the Whole Folder") { model.page?.narrow(to: "") } }
         if model.isGit { Button(model.showsIgnored ? "Hide Ignored Files" : "Show Ignored Files") { model.page?.toggleIgnored() } }
@@ -213,14 +198,45 @@ struct FilesTreeView: View {
 
     private func isFolder(_ row: FileTree.Row) -> Bool { row.kind == .folder && model.tree.filter.isEmpty }
 
-    private func color(of mark: FileTreeListing.Mark) -> Color {
-        let color = switch mark {
-        case .added, .untracked: model.theme.addedColor
-        case .deleted, .conflict: model.theme.removedColor
-        case .modified: model.theme.color(of: .note)
-        case .renamed: model.theme.linkColor
-        }
-        return Color(nsColor: color)
+    private func color(of mark: FileTreeListing.Mark) -> Color { model.color(of: mark) }
+}
+
+/// FilesFilter is the field over a Files page's list, whose rows it moves through as well.
+struct FilesFilter: View {
+    let model: FilesModel
+    let prompt: String
+    let text: String
+    /// isShown is false for the field of a list another one covers, which must not take the keys.
+    var isShown = true
+    let change: (String) -> Void
+    let move: (_ step: Int, _ repeated: Bool) -> Void
+    @FocusState private var filtering: Bool
+
+    var body: some View {
+        TextField(prompt, text: Binding(get: { text }, set: { change($0) }))
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(model.background, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(model.rule, lineWidth: 1))
+            .focused($filtering)
+            .onKeyPress(phases: [.down, .repeat]) { press in
+                if let step = NativeTextFileList.step(press) {
+                    move(step, press.phase == .repeat)
+                    return .handled
+                }
+                guard press.phase == .down else { return .ignored }
+                switch press.key {
+                case .return: model.page?.focusText()
+                case .tab: model.page?.focusTree()
+                default: return .ignored
+                }
+                return .handled
+            }
+            .onKeyPress(.escape) { model.page?.closeFilter(); return .handled }
+            .onExitCommand { model.page?.closeFilter() }
+            .onChange(of: model.filterRequest) { if isShown, !GhosttySurfaceView.paletteOwnsFocus(in: NSApp.keyWindow) { filtering = true } }
+            .onChange(of: filtering) { model.page?.filterFocused(filtering) }
     }
 }
 
@@ -228,7 +244,7 @@ struct FilesMessage: View {
     let model: FilesModel
 
     var body: some View {
-        if model.sizes.isShown { FilesLargest(model: model) } else { message }
+        if model.sizes.isShown { FilesLargest(model: model) } else if model.history.isShown { FilesCommit(model: model) } else { message }
     }
 
     private var message: some View {
@@ -243,25 +259,57 @@ struct FilesMessage: View {
     }
 }
 
-/// FilesModes switches between the files and the space they take, absent in a review. It comes first in the bar, so
-/// neither button moves when the file's own controls go.
+/// FilesModes switches between the files, the space they take and the commits, absent in a review. It stands over the list,
+/// so nothing in it moves when the file's own controls change.
 struct FilesModes: View {
     let model: FilesModel
     let foreground: Color
+    /// showsNames is false in a narrow bar.
+    let showsNames: Bool
     let toolTipsShown: Bool
 
     var body: some View {
-        if model.page?.hasSizes == true {
-            let showsSizes = model.sizes.isShown
-            NativeTextToggle(title: "Files", symbol: "folder", isOn: !showsSizes, help: showsSizes ? "Show the files (s)" : "Showing the files",
-                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(false) }
-                .accessibilityIdentifier("files.files")
-            NativeBarSeparator(foreground: foreground)
-            NativeTextToggle(title: "Sizes", symbol: "chart.bar", isOn: showsSizes,
-                             help: showsSizes ? "Show the files (s)" : "Show the space on disk (s)",
-                             foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setSizes(!showsSizes) }
-                .accessibilityIdentifier("files.sizes")
+        let showsSizes = model.sizes.isShown, showsHistory = model.history.isShown
+        HStack(spacing: 0) {
+            segment("Files", "folder", isOn: !showsSizes && !showsHistory, help: "Show the files") { model.page?.showFiles() }
+            segment("Sizes", "chart.bar", isOn: showsSizes, help: "Show the space on disk (s)") { model.page?.setSizes(true) }
+            segment("History", "clock", isOn: showsHistory, help: model.isGit ? "Show the commits (c)" : "Not a git repository") { model.page?.setHistory(true) }
+                .disabled(!model.isGit)
         }
+        .padding(2)
+        .background(Color.black.opacity(model.theme.syntax.isDark ? 0.26 : 0.09), in: RoundedRectangle(cornerRadius: 7))
+        .fixedSize()
+    }
+
+    private func segment(_ title: String, _ symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 11))
+                if showsNames { Text(title).fontWeight(isOn ? .semibold : .regular) }
+            }
+            .frame(height: 20)
+            .padding(.horizontal, 8)
+            .background(isOn ? foreground.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FilesSegmentStyle(foreground: foreground, isOn: isOn))
+        .focusable(false)
+        .toolTip(help, isShown: toolTipsShown)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("files.\(title.lowercased())")
+    }
+}
+
+private struct FilesSegmentStyle: ButtonStyle {
+    let foreground: Color
+    let isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(foreground.opacity(!isEnabled ? 0.3 : isOn ? 1 : configuration.isPressed ? 0.5 : 0.75))
+            .pointer(.pointingHand)
     }
 }
 
@@ -272,7 +320,7 @@ struct FilesDiffSwitch: View {
     let toolTipsShown: Bool
 
     var body: some View {
-        if model.isGit, !model.sizes.isShown {
+        if model.isGit, !model.sizes.isShown, !model.history.isShown {
             NativeTextToggle(title: "Diff", symbol: "plusminus.circle", isOn: model.showsDiff,
                              help: model.showsDiff ? "Show the file (d)" : "Show changes \(model.base?.text ?? "") (d)",
                              foreground: foreground, toolTipsShown: toolTipsShown) { model.page?.setDiff(!model.showsDiff) }
@@ -291,8 +339,8 @@ struct FilesComparison: View {
     let toolTipsShown: Bool
 
     var body: some View {
-        let parts = [model.changeNote, showsBase || model.changeNote == nil ? model.base?.text : nil].compactMap { $0 }
-        if model.isGit, model.showsDiff, !model.sizes.isShown, !parts.isEmpty {
+        let ofCommit = model.history.isShown, parts = [model.changeNote, !ofCommit && (showsBase || model.changeNote == nil) ? model.base?.text : nil].compactMap { $0 }
+        if model.isGit, model.showsDiff || ofCommit, !model.sizes.isShown, !parts.isEmpty {
             CappedTextLayout { Text(parts.joined(separator: " · ")).lineLimit(1).truncationMode(.middle) }
                 .foregroundStyle(foreground.opacity(0.55))
                 .toolTip(help, isShown: toolTipsShown)
@@ -301,13 +349,15 @@ struct FilesComparison: View {
     }
 
     private var help: String {
+        if model.history.isShown { return model.changeNote ?? "" }
         let base = model.base, commit = base?.commit?.prefix(8) ?? ""
         let compared = base?.main.map { "Compared with \(commit), where the branch left \($0)" } ?? (commit.isEmpty ? nil : "Compared with the last commit, \(commit)")
         return [model.changeNote, compared].compactMap { $0 }.joined(separator: "\n")
     }
 }
 
-/// FilesBranch names the shown branch in the page's bar, a menu of the repository's worktrees when it has several.
+/// FilesBranch names the shown branch in the page's bar: a menu that moves to another worktree of the repository, or shows
+/// the commits of a branch. The sizes have neither.
 struct FilesBranch: View {
     let model: FilesModel
     let foreground: Color
@@ -316,22 +366,19 @@ struct FilesBranch: View {
     let toolTipsShown: Bool
 
     var body: some View {
-        if model.worktrees.count > 1 {
-            Menu {
-                ForEach(model.worktrees, id: \.path) { worktree in
-                    Toggle(isOn: Binding(get: { worktree.path == model.page?.root }, set: { _ in model.page?.show(worktree) })) {
-                        Text(worktree.branch ?? "detached")
-                        Text((worktree.path as NSString).abbreviatingWithTildeInPath)
-                    }
-                }
-            } label: { label }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .pointer(.pointingHand)
-            .toolTip("Worktree: \(name)", isShown: toolTipsShown)
-            .accessibilityLabel("Worktree: \(name)")
-            .accessibilityIdentifier("files.worktrees")
+        if model.sizes.isShown {
+            EmptyView()
+        } else if hasMenu {
+            Menu { items } label: { label }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .pointer(.pointingHand)
+                // a menu shown once keeps its width, which cuts a longer branch
+                .id(name)
+                .toolTip("Branch: \(name)", isShown: toolTipsShown)
+                .accessibilityLabel("Branch: \(name)")
+                .accessibilityIdentifier("files.worktrees")
         } else if showsName, model.branch != nil {
             label
                 .toolTip(name, isShown: toolTipsShown)
@@ -340,13 +387,51 @@ struct FilesBranch: View {
         }
     }
 
-    private var name: String { model.branch ?? "detached" }
+    private var branches: [String] { model.page?.canShowHistory == true ? model.history.found?.branches ?? [] : [] }
+    private var hasMenu: Bool { model.worktrees.count > 1 || !branches.isEmpty }
+
+    @ViewBuilder private var items: some View {
+        if model.worktrees.count > 1 {
+            Section("Worktrees") {
+                ForEach(model.worktrees, id: \.path) { worktree in
+                    Toggle(isOn: Binding(get: { worktree.path == model.page?.root }, set: { _ in model.page?.show(worktree) })) {
+                        Text(worktree.branch ?? "detached")
+                        Text((worktree.path as NSString).abbreviatingWithTildeInPath)
+                    }
+                }
+            }
+        }
+        if !branches.isEmpty {
+            let own = branches.filter { $0.hasPrefix("refs/heads/") }, remote = branches.filter { !$0.hasPrefix("refs/heads/") }
+            Section("Show the history of") { ForEach(own, id: \.self, content: branch) }
+            if !remote.isEmpty { Section("Remote branches") { ForEach(remote, id: \.self, content: branch) } }
+            Section { choice("All Branches", isOn: model.history.scope.all) { model.page?.showHistory(ofBranch: nil) } }
+        }
+    }
+
+    private func branch(_ ref: String) -> some View {
+        let scope = model.history.scope
+        return choice(FolderHistory.branchName(ref), isOn: !scope.all && (scope.ref ?? model.branch.map { "refs/heads/" + $0 }) == ref) {
+            model.page?.showHistory(ofBranch: ref)
+        }
+    }
+
+    // ticked only while the commits show, since the files are always the checked out branch's
+    private func choice(_ title: String, isOn: Bool, _ pick: @escaping () -> Void) -> some View {
+        Toggle(title, isOn: Binding(get: { model.history.isShown && isOn }, set: { _ in pick() }))
+    }
+
+    private var name: String {
+        let scope = model.history.scope
+        if model.history.isShown, scope.all { return "All Branches" }
+        return model.history.isShown ? scope.ref.map(FolderHistory.branchName) ?? model.branch ?? "detached" : model.branch ?? "detached"
+    }
 
     private var label: some View {
         HStack(spacing: 4) {
             Image(systemName: "arrow.triangle.branch").font(.system(size: 11))
             if showsName { CappedTextLayout { Text(name).lineLimit(1).truncationMode(.middle) } }
-            if model.worktrees.count > 1 { Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)) }
+            if hasMenu { Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)) }
         }
         .foregroundStyle(foreground.opacity(0.55))
         .contentShape(Rectangle())

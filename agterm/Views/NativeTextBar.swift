@@ -119,10 +119,6 @@ struct NativeTextControls: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let folder = model.folder {
-                FilesModes(model: folder, foreground: model.foreground, toolTipsShown: toolTipsShown)
-                if folder.page?.hasSizes == true, !isCovered, hasSwitches { separator }
-            }
             if !isCovered {
                 Group {
                     if let following = model.following {
@@ -150,7 +146,7 @@ struct NativeTextControls: View {
                     if let file = model.file {
                         if model.wraps || model.expanded != nil || model.changes != nil || model.folder != nil { separator }
                         fileButton(file)
-                        if model.review == nil { separator }
+                        if model.review == nil, model.folder == nil { separator }
                     }
                     if !model.notes.isEmpty { Text(model.notes).lineLimit(1).padding(.leading, 6) }
                 }
@@ -163,11 +159,6 @@ struct NativeTextControls: View {
 
     /// isCovered is true while a Files page shows sizes in the place of the text.
     private var isCovered: Bool { model.folder?.sizes.isShown == true }
-
-    // the file button brings a line of its own
-    private var hasSwitches: Bool {
-        model.following != nil || model.wraps || model.folder?.isGit == true || model.expanded != nil || model.changes != nil
-    }
 
     private var separator: some View { NativeBarSeparator(foreground: model.foreground) }
 
@@ -212,7 +203,7 @@ struct NativeTextControls: View {
     }
 }
 
-/// NativeTextToggle is one switch of the bar: filled is on and an outline is off, as the titlebar's buttons draw it.
+/// NativeTextToggle is one switch of the bar: filled on a tinted ground is on, an outline is off.
 struct NativeTextToggle: View {
     let title: String
     let symbol: String
@@ -230,6 +221,7 @@ struct NativeTextToggle: View {
             }
         }
         .buttonStyle(HtmlToolbarButtonStyle(tint: foreground, width: nil))
+        .background(foreground.opacity(isOn ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 5))
         .focusable(false)
         .toolTip(help, isShown: toolTipsShown)
         .accessibilityValue(isOn ? "on" : "off")

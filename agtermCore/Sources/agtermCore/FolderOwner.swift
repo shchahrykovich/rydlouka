@@ -13,6 +13,7 @@ public final class FolderOwner: Sendable {
         var version = 0
         var newest = 0
         var sizes: (counted: FolderSizes, ignored: Set<String>)?
+        var history: (scope: FolderHistory.Scope, found: FolderHistory, version: Int)?
     }
 
     private struct State {
@@ -49,6 +50,29 @@ public final class FolderOwner: Sendable {
         case .copy(let path, let reading): copy(path, reading)
         case .keeps(let reading): keeps(reading)
         case .sizes(let root, let scope): sizes(root, scope)
+        case .history(let root, let scope, let known): repository(root) { history(root, $0, scope, known) }
+        case .change(let root, let commit): repository(root) { $0.reader.change(commit).answer(FolderAnswer.change) }
+        case .committed(let root, let commit, let path):
+            repository(root) { .file(.init(path: $0.reader.root + "/" + path, stamp: nil, changes: $0.reader.changes(in: commit, of: path), entry: nil, base: nil)) }
+        }
+    }
+
+    // a review shows its own copies and nothing of the repository's past
+    private func repository(_ root: String, _ read: (Root) -> FolderAnswer) -> FolderAnswer {
+        guard files == nil, let found = state.withLock({ $0.roots[root] }) else { return .failed(OverlayHtmlError.folderMissing(root)) }
+        return found.place.isGit ? read(found) : .failed(OverlayHtmlError.folderWithoutGit)
+    }
+
+    private func history(_ root: String, _ found: Root, _ scope: FolderHistory.Scope, _ version: Int?) -> FolderAnswer {
+        found.reader.history(found.place, scope).answer { read in
+            state.withLock { state in
+                if let kept = state.roots[root]?.history, kept.scope == scope, kept.found == read {
+                    return .history(version: kept.version, kept.version == version ? nil : read)
+                }
+                state.readings += 1
+                state.roots[root]?.history = (scope, read, state.readings)
+                return .history(version: state.readings, read)
+            }
         }
     }
 
@@ -192,6 +216,15 @@ public final class FolderOwner: Sendable {
         let entry = found.listing?.entries.first { $0.path == path }, base = found.listing?.base
         return .file(.init(path: file, stamp: stamp, changes: entry?.kind == .file ? entry.map { found.reader.changes(of: $0, since: base) } : nil,
                            entry: entry, base: base))
+    }
+}
+
+private extension Result where Failure == FileTreeReader.Failure {
+    func answer(_ make: (Success) -> FolderAnswer) -> FolderAnswer {
+        switch self {
+        case .success(let found): make(found)
+        case .failure(let failure): .failed(failure.message)
+        }
     }
 }
 #else

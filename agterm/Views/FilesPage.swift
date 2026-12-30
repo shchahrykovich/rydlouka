@@ -10,10 +10,10 @@ final class FilesPage: OverlayPage {
     let id: UUID
     let backgroundColor: String?
     let usesSavedStore = false
-    private(set) var overlay: HtmlOverlay
+    var overlay: HtmlOverlay
     let model: FilesModel
     let filesView: FilesView
-    private static let nothingPicked = "Pick a file"
+    static let nothingPicked = "Pick a file"
     /// root is the folder shown now, another worktree's after a switch.
     private(set) var root: String
     /// replica is the way to the machine the folder is on, nil for this Mac's own.
@@ -31,7 +31,7 @@ final class FilesPage: OverlayPage {
     /// openedFolder is shown open in the tree when the page opens, and selected when nothing else is.
     private var openedFolder: String?
     /// left is the file shown when the page left another screen, with the state its text had there.
-    private var left: (path: String, showsChanges: Bool, text: PresentationTextState?)?
+    var left: (path: String, showsChanges: Bool, text: PresentationTextState?)?
     private(set) weak var store: AppStore?
     private var theme: HtmlOverlayTheme
     private var appliedRevision: Int
@@ -52,11 +52,11 @@ final class FilesPage: OverlayPage {
     private var reading: Task<Void, Never>?
     /// opening is what is on its way to the screen, ended when something else is wanted there.
     private var opening: (showing: Showing, task: Task<Void, Never>)?
-    private(set) var preview: FilePreview? { didSet { if oldValue !== preview { oldValue?.release() } } }
+    var preview: FilePreview? { didSet { if oldValue !== preview { oldValue?.release() } } }
     /// parked is the picked file's own page while its changes stand in its place, kept for its scroll position, folds and Find.
-    private var parked: FilePreview?
+    var parked: FilePreview?
     /// shownFile is the shown file's path on the folder's machine.
-    private var shownFile: String?
+    var shownFile: String?
     /// stamp is the shown file's version, taken before it is read.
     var stamp: BoundedFile.FileStamp?
     /// showing is what the shown file was read for, nil when it has to be read again.
@@ -64,7 +64,7 @@ final class FilesPage: OverlayPage {
     /// heading is where a followed link leads in the file at `path`, once that shows.
     private var heading: (path: String, slug: String)?
     /// entersText sends the keys to the file once it shows.
-    private var entersText = false
+    var entersText = false
     private var textHadKeys = false
 
     init(overlay: HtmlOverlay, root: String, store: AppStore, backgroundColor: String?, theme: HtmlOverlayTheme, replica: HtmlReplicaLink?) {
@@ -163,6 +163,7 @@ final class FilesPage: OverlayPage {
             if !started { start(opened) }
             self.opened = opened
             if model.sizes.isShown, model.sizes.counted == nil { countSizes() }
+            readHistory()
             model.worktrees = opened.worktrees
             if model.branch == nil { model.branch = opened.worktrees.first { $0.path == root }?.branch }
             list()
@@ -190,6 +191,7 @@ final class FilesPage: OverlayPage {
         model.tree.restore(place, narrowed: state.narrowed)
         (model.showsIgnored, model.showsDiff) = (state.ignored, state.diff)
         if state.sizes == true { setSizes(true) }
+        restoreHistory(state)
         left = state.shown.map { ($0, state.showsChanges, start.text) }
     }
 
@@ -197,7 +199,7 @@ final class FilesPage: OverlayPage {
         guard opened != nil else { return }
         listing += 1
         next?.cancel()
-        let listing = listing, version = version, shown = model.shownPath
+        let listing = listing, version = version, shown = model.history.isShown ? nil : model.shownPath
         let open = replica == nil ? model.tree.open : state().listed
         let isCut = open.count < model.tree.open.count
         let scope = FileTreeListing.Scope(open: open, whole: !model.tree.filter.isEmpty, ignored: model.showsIgnored)
@@ -211,9 +213,10 @@ final class FilesPage: OverlayPage {
             let nodes = await Self.apart { found.map(FileTree.Nodes.init) }
             guard let self, listing == self.listing, !closed else { return }
             refresh(after: ContinuousClock.now - began)
+            refreshHistory()
             // the text a note is being written on stays, and so does its row
             if review?.versions.isHeld == true { return }
-            let changed = shown == model.shownPath && !showsCopy && stamp != self.stamp
+            let changed = shown == model.shownPath && !model.history.isShown && !showsCopy && stamp != self.stamp
             if changed {
                 self.stamp = stamp
                 // a read of it under way may have begun before the change
@@ -305,6 +308,7 @@ final class FilesPage: OverlayPage {
         (place.open, place.selected) = (model.tree.open, model.tree.selected)
         clearFile()
         forgetSizes()
+        forgetHistory()
         root = worktree.path
         (opened, version, listed, openedFolder, left) = (nil, nil, false, nil, nil)
         model.tree = FileTree()
@@ -392,6 +396,7 @@ final class FilesPage: OverlayPage {
 
     // a refresh keeps what is on its way or shown unless it would be read differently now
     private func settle() {
+        if model.history.isShown { return reportTree() }
         if let left, model.tree.lacks(left.path) { self.left = nil }
         guard let path = target else {
             endOpening()
@@ -410,12 +415,12 @@ final class FilesPage: OverlayPage {
         return row.path
     }
 
-    private func endOpening() {
+    func endOpening() {
         opening?.task.cancel()
         opening = nil
     }
 
-    private func clearFile() {
+    func clearFile() {
         endOpening()
         retire()
         closeParked()
@@ -428,7 +433,7 @@ final class FilesPage: OverlayPage {
     }
 
     // a reload forgets the page's current file, which Copy Link and the read-back name
-    private func reportShown() {
+    func reportShown() {
         store?.setHtmlPage(id, shownFile.map { HtmlPageInfo(page: $0, title: nil, canGoBack: false, canGoForward: false) })
         reportTree()
     }
@@ -444,6 +449,7 @@ final class FilesPage: OverlayPage {
         state.narrowed = model.tree.base.isEmpty ? nil : model.tree.base
         (state.ignored, state.diff) = (model.isGit && model.showsIgnored, model.isGit && model.showsDiff)
         (state.shown, state.showsChanges) = (model.shownPath ?? left?.path, model.shownPath == nil ? left?.showsChanges == true : overlay.showsChanges)
+        reportHistory(in: &state)
         state.sizes = model.sizes.isShown ? true : nil
         state.base = model.base.flatMap { $0.main ?? $0.commit.map { _ in "HEAD" } }
         state.error = shownFile == nil ? nil : model.message
@@ -535,7 +541,7 @@ final class FilesPage: OverlayPage {
     }
 
     func openTarget(after delay: Duration? = nil) {
-        if review?.versions.isHeld == true { return }
+        if review?.versions.isHeld == true || model.history.isShown { return }
         let wanted = target.map {
             let showsDiff = model.isGit && model.showsDiff
             return Showing(path: $0, entry: model.tree.entry($0), base: showsDiff ? model.base : nil, showsDiff: showsDiff,
@@ -580,7 +586,7 @@ final class FilesPage: OverlayPage {
 
     /// setDiff shows what changed in the picked file and in each one picked after it, or the files again.
     func setDiff(_ on: Bool) {
-        guard model.isGit, on != model.showsDiff, !model.isWriting else { return }
+        guard model.isGit, on != model.showsDiff, !model.isWriting, !model.history.isShown else { return }
         picks += 1
         model.showsDiff = on
         reportTree()
@@ -598,7 +604,7 @@ final class FilesPage: OverlayPage {
             guard await review.versions.settle() else { return .failure(.init(message: TextChangesFailure.unsaved.message)) }
         }
         guard before == (picks, target), !closed else { return .failure(.init(message: OverlayHtmlError.folderMoved)) }
-        setSizes(false)
+        showFiles()
         setDiff(on)
         // a refresh can move the selection too, when the file goes
         let shown = (picks, target)
@@ -654,6 +660,12 @@ final class FilesPage: OverlayPage {
         reportShown()
         if takesKeys { entersText = true }
         if let back { return unpark(back, zoom: HtmlOverlayRegistry.shared.zoom(of: overlay), copied) }
+        mount(picked, diff, place)
+    }
+
+    /// mount builds the page of the picked file, or of its `diff`.
+    func mount(_ picked: HtmlOverlay, _ diff: ReviewDiff?, _ place: FolderReviewPlace? = nil) {
+        guard let store else { return }
         let preview = FilePreview(files: self, store: store, stamp: stamp)
         self.preview = preview
         let page = HtmlOverlayRegistry.shared.pickedPage(for: picked, sink: preview, store: store, files: self, place: place)
@@ -674,7 +686,7 @@ final class FilesPage: OverlayPage {
         filesView.setFile(page.view)
     }
 
-    private func detach() {
+    func detach() {
         if preview?.page?.holdsFocus == true { focusTree() }
         model.text = nil
         model.message = nil
@@ -695,7 +707,7 @@ final class FilesPage: OverlayPage {
         if let copied { reshow(copied) } else if back.stamp != stamp { back.reload(at: stamp) }
     }
 
-    private func closeParked() {
+    func closeParked() {
         parked?.page?.close()
         parked = nil
         review?.versions.parked = nil
@@ -730,16 +742,17 @@ final class FilesPage: OverlayPage {
         return switchKey(event)
     }
 
-    private func switchKey(_ event: NSEvent) -> Bool {
+    func switchKey(_ event: NSEvent) -> Bool {
         switch Self.letter(of: event) {
-        case "d" where model.isGit && !model.sizes.isShown: if !event.isARepeat { setDiff(!model.showsDiff) }
+        case "d" where model.isGit && !model.sizes.isShown && !model.history.isShown: if !event.isARepeat { setDiff(!model.showsDiff) }
         case "s" where hasSizes: if !event.isARepeat { setSizes(!model.sizes.isShown) }
+        case "c" where canShowHistory: if !event.isARepeat { setHistory(!model.history.isShown) }
         default: return false
         }
         return true
     }
 
-    private static func letter(of event: NSEvent) -> String? {
+    static func letter(of event: NSEvent) -> String? {
         chordKey(forKeyCode: event.keyCode, produced: event.charactersIgnoringModifiers, layoutIsASCIICapable: KeyboardLayout.isASCIICapable)
     }
 
@@ -766,7 +779,7 @@ final class FilesPage: OverlayPage {
         if entersText, model.focused, !model.sizes.isShown { focusText() }
     }
 
-    private func retire() {
+    func retire() {
         guard let page = preview?.page else { return }
         detach()
         preview = nil
@@ -777,6 +790,7 @@ final class FilesPage: OverlayPage {
 
     private func key(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
+        if model.history.isShown { return historyKey(event) }
         // the hidden tree and file take no keys
         if model.sizes.isShown {
             if event.characters == "/" { focusFilter() } else if event.modifierFlags.contains(.shift) || !switchKey(event) { return false }
@@ -811,7 +825,7 @@ final class FilesPage: OverlayPage {
     // one layer a press: the filter first, then the page
     private func cancel() {
         guard !GhosttySurfaceView.paletteOwnsFocus(in: filesView.window) else { return }
-        guard model.tree.filter.isEmpty || model.sizes.isShown || filesView.pageHidden?() == true else { return closeFilter() }
+        guard shownFilter.isEmpty || model.sizes.isShown || filesView.pageHidden?() == true else { return closeFilter() }
         if overlay.source.reviewID == nil { store?.escapeHtmlOverlay(id) } else { cancelReview() }
     }
 
@@ -820,7 +834,7 @@ final class FilesPage: OverlayPage {
     /// focusText gives the keys to the shown file, or to the selected one as soon as it shows.
     func focusText() {
         rememberSelected()
-        if let row = model.tree.selectedRow, row.kind != .folder, row.path != model.shownPath {
+        if !model.history.isShown, let row = model.tree.selectedRow, row.kind != .folder, row.path != model.shownPath {
             openTarget()
             entersText = true
             return
@@ -841,7 +855,7 @@ final class FilesPage: OverlayPage {
         }
     }
 
-    private func focusFilter() {
+    func focusFilter() {
         setSizes(false)
         model.filterRequest += 1
     }
@@ -849,8 +863,7 @@ final class FilesPage: OverlayPage {
     /// closeFilter shows the whole tree again and gives it the keys.
     func closeFilter() {
         let held = model.focused
-        filter("")
-        rememberSelected()
+        if model.history.isShown { filterHistory("") } else { filter(""); rememberSelected() }
         if held { focusTree() }
     }
 
@@ -949,6 +962,7 @@ final class FilesPage: OverlayPage {
         closed = true
         next?.cancel()
         model.sizes.stop()
+        model.history.stop()
         FilePlaces.shared?.save()
         endOpening()
         review?.close()
@@ -965,7 +979,7 @@ final class FilesPage: OverlayPage {
 
 extension FilesPage: FolderPageSteps {
     func openFile(_ path: String) async -> String? {
-        setSizes(false)
+        showFiles()
         return await go(to: path)
     }
 }
@@ -980,6 +994,6 @@ extension FilesPage: PageFields {
     func isNoteEditor(_ editor: NSTextView) -> Bool { reviewText?.isNoteEditor(editor) == true }
 
     func fieldShows(_ text: String, in editor: NSTextView) -> Bool {
-        isFilter(editor) ? model.tree.filter == text : reviewText?.fieldShows(text, in: editor) == true
+        isFilter(editor) ? shownFilter == text : reviewText?.fieldShows(text, in: editor) == true
     }
 }

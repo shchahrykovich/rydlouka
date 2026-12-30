@@ -98,6 +98,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case sessionOverlayFiles = "session.overlay.files"
     case sessionOverlayOpenFile = "session.overlay.open.file"
     case sessionOverlayDiff = "session.overlay.diff", sessionOverlaySizes = "session.overlay.sizes"
+    case sessionOverlayHistory = "session.overlay.history"
     case sessionOverlayWrap = "session.overlay.wrap"
     case sessionOverlayExpand = "session.overlay.expand", sessionOverlayPin = "session.overlay.pin"
     case sessionHudOpen = "session.hud.open"
@@ -650,6 +651,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var wake: String?
     /// ask is the ask id `insert` types into: a session's `ask.id` or a window's `askPending`.
     public var ask: String?
+    /// commit is the one `session.overlay.history` shows: its hash, or `uncommitted`.
+    public var commit: String?
     /// sessions are the session targets `sidebar.projection.set` stores, in any order; empty is a valid set.
     public var sessions: [String]?
     /// review holds the arguments of the `review.*` commands.

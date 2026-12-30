@@ -20,7 +20,21 @@ struct PageFileItems: View {
     }
 }
 
-/// FilesRowItems is absent for a folder on another machine.
+/// PathCopyItems copy where a file or folder is, on whichever machine it is on.
+struct PathCopyItems: View {
+    let path: String
+    /// relative is the path inside the folder shown, empty for that folder itself.
+    var relative: String?
+
+    var body: some View {
+        Button("Copy Path") { copy(path) }
+        if let relative { Button("Copy Relative Path") { copy(relative) }.disabled(relative.isEmpty) }
+    }
+
+    private func copy(_ text: String) { HtmlOverlayRegistry.shared.sharing.copy(text) }
+}
+
+/// FilesRowItems has only the copy items for a folder on another machine.
 struct FilesRowItems: View {
     let model: FilesModel
     let path: String
@@ -28,15 +42,23 @@ struct FilesRowItems: View {
     var isDeleted = false
 
     var body: some View {
-        if let page = model.page, !page.isRemote {
-            PageFileItems(url: page.file(path), isFolder: isFolder, opens: page.opensElsewhere(path)) { _ = page.handOff($0, path: path) }
-                .disabled(isDeleted)
+        if let page = model.page {
+            if !isFolder, page.canShowHistory {
+                Button("Show History") { page.showHistory(of: path) }
+                Divider()
+            }
+            if !page.isRemote {
+                PageFileItems(url: page.file(path), isFolder: isFolder, opens: page.opensElsewhere(path)) { _ = page.handOff($0, path: path) }
+                    .disabled(isDeleted)
+                Divider()
+            }
+            PathCopyItems(path: page.file(path).path, relative: path)
         }
     }
 }
 
 /// PageNameMenu makes the name in a page's strip a menu that takes the page out of the app. A page of a file on another
-/// Mac keeps the menu with its items disabled.
+/// Mac keeps the menu with only the copy items enabled.
 struct PageNameMenu<Name: View>: View {
     let overlay: HtmlOverlay
     let filesPage: FilesPage?
@@ -69,15 +91,25 @@ struct PageNameMenu<Name: View>: View {
             Button("Copy Link") { HtmlOverlayRegistry.shared.copyLink(overlay.id) }
         case .replica(let path, _):
             PageFileItems(url: URL(fileURLWithPath: path), isFolder: false, act: act).disabled(true)
+            Divider()
+            PathCopyItems(path: path)
         case .files:
             if let filesPage {
-                let path = filesPage.named, isDeleted = path.flatMap(filesPage.model.tree.entry)?.mark == .deleted
+                let path = filesPage.named, isDeleted = path.map(filesPage.isGone) ?? false
+                if let path, filesPage.canShowHistory {
+                    Button("Show History") { filesPage.showHistory(of: path) }
+                    Divider()
+                }
                 PageFileItems(url: filesPage.file(path), isFolder: path == nil, opens: filesPage.isRemote || filesPage.opensElsewhere(path), act: act)
                     .disabled(filesPage.isRemote || isDeleted)
+                Divider()
+                PathCopyItems(path: filesPage.file(path).path, relative: path ?? "")
             }
         case .file(let path, _), .image(let path), .markdown(let path), .text(let path, _), .document(let path), .pdf(let path):
             let path = overlay.current?.page ?? path
             PageFileItems(url: URL(fileURLWithPath: path), isFolder: false, opens: FileTreeReader.keepsType(path), act: act)
+            Divider()
+            PathCopyItems(path: path)
         case .unreadable, .review:
             EmptyView()
         }

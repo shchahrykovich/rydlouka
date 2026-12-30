@@ -77,7 +77,7 @@ extension FileTreeReader {
     }
 
     // the form of the patch is fixed whatever the user's git config says
-    private func patch(_ arguments: [String], answers status: Int32 = 0) -> FileChanges? {
+    func patch(_ arguments: [String], answers status: Int32 = 0) -> FileChanges? {
         let form = ["--literal-pathspecs", "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short",
                     "-U1000000", "--src-prefix=a/", "--dst-prefix=b/"]
         guard let output = git(form + arguments), output.status == 0 || output.status == status else { return nil }

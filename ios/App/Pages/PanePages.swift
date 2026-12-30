@@ -418,7 +418,7 @@ final class PanePages {
         case .back: refusal = page.view?.navigate(.back)
         case .forward: refusal = page.view?.navigate(.forward)
         case .browser: refusal = page.view?.navigate(.browser)
-        case .resize, .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff, .sizes: break
+        case .resize, .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff, .sizes, .history: break
         }
         if let refusal { Self.logger.notice("origin request \(command.action.rawValue, privacy: .public) not applied: \(refusal, privacy: .public)") }
         page.record?.noteApplied(command.seq)

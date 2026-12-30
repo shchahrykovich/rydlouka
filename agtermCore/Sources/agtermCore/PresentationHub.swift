@@ -99,7 +99,7 @@ public final class PresentationHub {
                                         leadReportKind, offerIdentityKind, endedKind, companionsKind, progressKind,
                                         jobProgressKind, leadDeviceKind, viewReportKind, heldQuestionKind, nameKind, pickSearchKind,
                                         statusRestoredKind, pageReviewKind, linkSaveKind, pageFolderKind, pageFolderReviewKind,
-                                        pageSizesKind]
+                                        pageSizesKind, pageHistoryKind]
                                         + pageKinds + pickKinds
     /// nameKind is the capability of taking the session's manual name and of sending `rename`, answered by
     /// `rename.result`.
@@ -182,6 +182,8 @@ public final class PresentationHub {
     public static let pageFolderKind = "page.folder"
     /// pageSizesKind advertises the Sizes switch of a Files page, which a phone and an older Mac do not have.
     public static let pageSizesKind = "page.sizes"
+    /// pageHistoryKind advertises the History switch, as `pageSizesKind` does the Sizes one.
+    public static let pageHistoryKind = "page.history"
     /// pageLinksKind advertises a markdown page that follows its links under `PresentationPage.markdownLinks`; an older
     /// presenter would fetch the original spelling and `.md` pictures, so it is handed the page without links.
     public static let pageLinksKind = "page.links"

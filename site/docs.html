@@ -620,7 +620,7 @@ A usage page in the sidebar panel; its header folds the panel, and the Refresh b
 <li>The pin button moves the page into the split pane you are not typing in, making or showing the split, so you can read the page and type to the session at once. A second click puts it back over the session at its old size. Unpinning or closing the pinned page leaves the split as the pin found it: a split the pin made closes, one it showed hides again. It is disabled for a hidden page, a page another Mac or host opened or shows, and when the other pane already holds an overlay. <code>agtermctl session overlay pin [on|off|toggle]</code> does the same.</li>
 <li>A closed page (a file, picture, markdown, text, PDF, folder on this Mac or web page) joins Recent Closed, kept across relaunch: the title-bar clock button lists it under a line below the sessions, <strong>File ▸ Open Recent</strong> under Pages, and Reopen Last Closed Item (⇧⌘T) reopens whichever page or session closed last. A reopened page opens over the session you are on now. A page from a session on another Mac or host opens again over that session. A page answered with <code>session overlay submit</code> is not kept, and neither is a review. A page does not reopen over an open review: finish the review first.</li>
 <li><code>--navigation</code> adds back, forward and reload buttons.</li>
-<li>Click the page's name for a menu. For a file it has <strong>Open in</strong> the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a> (absent while that is Finder), <strong>Open in Default App</strong> and <strong>Show in Finder</strong>. For a web page it has <strong>Open in Browser</strong> and <strong>Copy Link</strong>. See <a href="#links-files">Local files</a>.</li>
+<li>Click the page's name for a menu. For a file it has <strong>Open in</strong> the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a> (absent while that is Finder), <strong>Open in Default App</strong>, <strong>Show in Finder</strong> and <strong>Copy Path</strong>. For a web page it has <strong>Open in Browser</strong> and <strong>Copy Link</strong>. See <a href="#links-files">Local files</a>.</li>
 <li>⌘R reloads the page in front of you, with or without <code>--navigation</code>, as View ▸ Reload Page does; <code>reload_page</code> rebinds it. With no page in front, ⌘R keeps its usual behavior. An open palette blocks page reload by shortcut.</li>
 <li><code>--chromeless</code> drops the strip from a file page, so a dashboard fills its session or pane like a native view. A web page may drop it too when served from <code>127.0.0.1</code>, <code>::1</code> or <code>localhost</code>, and then loads frames from its own site only.</li>
 <li>With <code>--url</code>, <code>--esc close</code> makes Esc close the page and <code>--esc hide</code> makes it hide the page. A pane page hides alone, and <code>agtermctl session overlay show --pane left|right</code> brings it back; a page over the whole session hides with all the session's program and page overlays, and ⇧⌘J brings them back. The site gets Esc first and keeps it by calling <code>preventDefault()</code>. Closing a dialog without cancelling the key can dismiss the overlay too. The iPhone ignores <code>--esc</code>.</li>
@@ -685,7 +685,7 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <li>Your home folder and <code>/</code> are refused.</li>
 </ul>
 <p>When a whole checkout is open and the repository has several worktrees, the branch name in the bar is a menu that switches between them. A review stays in its folder. Right-click a folder and pick <strong>Show Only This Folder</strong> to see that part alone.</p>
-<p>Right-click a file or folder on this Mac to open it in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a> or to show it in Finder; a file also has <strong>Open in Default App</strong>. The name in the bar has the same menu, for the file you see or, with no file open, for the folder. The two <strong>Open in</strong> items are disabled for a link that leads out of the folder or to a file of another type, such as a <code>README.md</code> that is a link to a script.</p>
+<p>Right-click a file or folder on this Mac to open it in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a> or to show it in Finder; a file also has <strong>Open in Default App</strong>. <strong>Copy Path</strong> copies its full path and <strong>Copy Relative Path</strong> its path inside the folder shown; both work for a folder on another Mac too, where the path is the one on that Mac. The name in the bar has the same menu, for the file you see or, with no file open, for the folder. The two <strong>Open in</strong> items are disabled for a link that leads out of the folder or to a file of another type, such as a <code>README.md</code> that is a link to a script.</p>
 <p>agterm remembers the open folders, the selected row and whether ignored files show of each repository, for all its worktrees together, and the width you drag the line to.</p>
 <h3 id="files-tree">The tree</h3>
 <p>Folders come first. In a git repository a letter marks what changed: <strong>M</strong> modified, <strong>A</strong> added, <strong>U</strong> untracked, <strong>R</strong> renamed, <strong>D</strong> deleted, <strong>!</strong> in a merge conflict, and a dot marks a folder with changes inside. "Changed" means since the branch left the main one, with uncommitted work included. When agterm cannot tell which branch is the main one, from <code>origin</code>, it means since the last commit.</p>
@@ -701,6 +701,7 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <tr><td><code>/</code>, ⌘F</td><td>filter by name; Esc clears the filter</td></tr>
 <tr><td><code>d</code></td><td>the changes of the shown file, or the file again; it works in the file too</td></tr>
 <tr><td><code>s</code></td><td>the space on disk, or the files again; it works in the file too</td></tr>
+<tr><td><code>c</code></td><td>the <a href="#files-history">commits</a>, or the files again; it works in the file too</td></tr>
 <tr><td><code>.</code></td><td>show or hide the files git ignores</td></tr>
 <tr><td>Esc</td><td>close what is open inside the page first, then the page</td></tr>
 </tbody>
@@ -713,8 +714,31 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <figcaption>The changes of the shown file, compared with master. The tree stays as it was.</figcaption>
 </figure>
 <h3 id="files-sizes">How much space it takes</h3>
-<p><strong>Sizes</strong> in the bar shows the space on disk in place of the tree and the file: the folders on the left, largest first, and the largest files of the chosen folder on the right. Turning it on turns Diff off. Files git ignores are counted too and marked <em>not in git</em>. Click a file on either side to open it. <strong>Files</strong> in the bar goes back to the tree. Right-click a file or folder for the same <strong>Open in</strong> and <strong>Show in Finder</strong> items as in the tree.</p>
+<p><strong>Sizes</strong> in the bar shows the space on disk in place of the tree and the file: the folders on the left, largest first, and the largest files of the chosen folder on the right. Turning it on turns Diff off. Files git ignores are counted too and marked <em>not in git</em>. Click a file on either side to open it. <strong>Files</strong> in the bar goes back to the tree. Right-click a file or folder for the same <strong>Open in</strong>, <strong>Show in Finder</strong> and copy items as in the tree.</p>
 <p>The space is counted when you turn the switch on. Click the round arrow at the bottom of the list for new numbers. A review of a folder and the iPhone have no Sizes.</p>
+<h3 id="files-history">The commits</h3>
+<p><strong>History</strong> in the bar shows the commits of the repository in place of the tree. Pick one to see its message, its files and the lines it changed. Work that is not committed yet is the first entry. History only shows: it makes no commits and changes nothing in the repository.</p>
+<ul>
+<li>The lines at the left of the list show how branches split and merge. Labels name the branches and tags at a commit.</li>
+<li>The branch name in the bar is a menu: pick another branch, a remote one or <strong>All Branches</strong> to see its commits. Nothing is checked out.</li>
+<li>Right-click a file, or click its name in the bar, and pick <strong>Show History</strong> for the commits that changed that file alone, also under its older names. The × at the file's name above the list shows the whole folder again.</li>
+<li>When a folder inside a repository is open, only commits that changed something in it are listed, with their files in that folder.</li>
+<li>The filter looks in messages, authors and commit ids, through the latest 20,000 commits.</li>
+<li>A merge is compared with its first parent. Click a parent's id to go to that commit, or the commit's own id to copy it.</li>
+</ul>
+<table>
+<thead>
+<tr><th>Key</th><th>What it does in History</th></tr>
+</thead>
+<tbody>
+<tr><td>↓ ↑ or <code>j</code> <code>k</code></td><td>next and previous commit</td></tr>
+<tr><td>→ ← or <code>l</code> <code>h</code></td><td>next and previous file of the commit</td></tr>
+<tr><td><code>]</code> <code>[</code></td><td>next and previous change in the file</td></tr>
+<tr><td><code>/</code>, ⌘F</td><td>filter the commits; Esc clears the filter</td></tr>
+<tr><td><code>c</code></td><td>back to the files, at the place where you left them</td></tr>
+</tbody>
+</table>
+<p>A folder outside git, a review of a folder and the iPhone have no History. A folder on another Mac or Linux host has it when agterm there is new enough.</p>
 <h3 id="files-limits">What it cannot show</h3>
 <ul>
 <li>A binary file, a file over the viewer's size limit and one you may not read show a line saying so.</li>
@@ -726,7 +750,8 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <pre class="bash"><code>agtermctl session overlay open-file site/docs.html
 agtermctl session overlay diff on
 agtermctl session overlay changes --next
-agtermctl session overlay sizes on</code></pre>
+agtermctl session overlay sizes on
+agtermctl session overlay history on --file site/docs.html</code></pre>
           </section>
 
           <!-- REVIEWS -->
@@ -1373,7 +1398,7 @@ agtermctl session new --remote srv --window &quot;$win&quot;                   #
 <figcaption>The list, and what changed in one file since the main branch.</figcaption>
 </figure>
 <ul>
-<li>The order, icons and marks are the Mac's. Tap a folder to open or close it; touch and hold a row for <strong>Show Only This Folder</strong> and <strong>Show Ignored Files</strong>.</li>
+<li>The order, icons and marks are the Mac's. Tap a folder to open or close it; touch and hold a row for <strong>Copy Path</strong>, <strong>Copy Relative Path</strong>, <strong>Show Only This Folder</strong> and <strong>Show Ignored Files</strong>.</li>
 <li><strong>Diff</strong> at the bottom of a file shows its changes. Under the list of a whole checkout, the branch name switches between worktrees; a review stays in its folder.</li>
 <li>In a split, a swipe on the list or a file goes between the panes; from the left edge of a file it goes back to the list.</li>
 <li>In a review, going back to the list saves the note you were writing.</li>
@@ -2667,7 +2692,7 @@ Claude Code (left) asks codex (right) to check its reading; the reply arrives in
 <li><code>./main.go:42:7</code>, as compilers and test runners print it, opens the file at that line. A relative path is looked up in the pane's own directory.</li>
 <li>A <code>.</code>, <code>?</code>, <code>!</code> or <code>;</code> ending a sentence after a path is dropped when only the file without it exists.</li>
 <li>⌘⌥-click reveals any local path in Finder instead (⌘⌥⇧ while a program captures the mouse), and saves a file from another host to this Mac; ⌘⌥-drag still selects a block.</li>
-<li>Click the file's name above the page for a menu: <strong>Open in</strong> the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed, <strong>Open in Default App</strong>, as a double-click in Finder does, and <strong>Show in Finder</strong>. The default app decides what opening means: a terminal set as a script's app runs the script, and a browser runs a clicked HTML file's scripts, so open only a file you trust. The two <strong>Open in</strong> items are disabled for a link to a file of another type, such as a <code>README.md</code> that is a link to a script. In a page shown for a session on another Mac these items are disabled, since its file is not on this Mac.</li>
+<li>Click the file's name above the page for a menu: <strong>Open in</strong> the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed, <strong>Open in Default App</strong>, as a double-click in Finder does, <strong>Show in Finder</strong> and <strong>Copy Path</strong>. The default app decides what opening means: a terminal set as a script's app runs the script, and a browser runs a clicked HTML file's scripts, so open only a file you trust. The two <strong>Open in</strong> items are disabled for a link to a file of another type, such as a <code>README.md</code> that is a link to a script. In a page shown for a session on another Mac only <strong>Copy Path</strong> works, since its file is not on this Mac.</li>
 <li>From a HUD or the quick terminal, or while the session's overlay is busy, the file is revealed instead. A hidden page an earlier click opened is replaced, as with a web link.</li>
 <li>Revealing selects the file without running it, so a link in untrusted output pointing at a <code>.app</code> or <code>.command</code> cannot launch it; opening stays a separate, explicit action. A <code>file://</code> link naming another host is ignored, so a stray link cannot trigger a Finder network mount. Web and <code>mailto</code> links open as before.</li>
 </ul>
@@ -3261,9 +3286,10 @@ timeout = 5</code></pre>
 <p><strong># general</strong> at the top of the <a href="#sidebar-menu">sidebar menu</a> is the common chat. It belongs to no workspace, and Rydlouka sees all of them there.</p>
 <h3 id="chats-folders">Folders</h3>
 <p>Point at a workspace and click the folder button beside <strong>#</strong>, or right-click it and choose <strong>Add Folder…</strong>. A message tells you when the folder is already in the workspace. A folder with the same name as its workspace can <a href="#workspaces-sidebar">share its row</a>. Click a folder to see its files on the <a href="#files">Files page</a>, which fills the window beside the sidebar: the tree on the left, the chosen file on the right. Esc or × goes back to the terminal. The folder opens again at the place where you left it.</p>
-<p>A script or an agent shows a folder, a file in it, its changes or its sizes:</p>
+<p>A script or an agent shows a folder, a file in it, its changes, its sizes or its commits:</p>
 <pre class="bash"><code>agtermctl folder show site --file index.html
-agtermctl folder show site --list sizes</code></pre>
+agtermctl folder show site --list sizes
+agtermctl folder show site --list history</code></pre>
 <p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
 <p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
 <p>To list an open session under a folder, drag it onto the folder or between its sessions, or right-click it and choose the folder in <strong>Move to</strong>. Only its place in the sidebar changes: it goes on in its own directory, and the folder's agent stays the one that got its tasks there. To take it out, drag it to the workspace or choose the workspace in <strong>Move to</strong>.</p>

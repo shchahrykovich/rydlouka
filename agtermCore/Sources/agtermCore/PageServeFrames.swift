@@ -39,6 +39,8 @@ public enum PageServeFrame: Equatable, Sendable {
     public static let busy = "too many requests in flight"
     /// cancelled is the failure that ends a transfer the viewer cancelled.
     public static let cancelled = "cancelled"
+    /// notFolderPage answers a folder request this machine does not know, a newer peer's among them.
+    public static let notFolderPage = "not a folder page"
 
     public var id: Int {
         switch self {

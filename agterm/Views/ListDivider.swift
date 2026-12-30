@@ -2,14 +2,15 @@ import AppKit
 
 /// ListWidth is the width of the list beside a page's text, one for a Files page's tree and a diff review's files.
 @MainActor
+@Observable
 final class ListWidth {
     static let shared = ListWidth()
     static let least: CGFloat = 140
 
     /// stored outlives a view too narrow for it, which draws less.
     var stored: CGFloat = 230 { didSet { if stored != oldValue { onChange?() } } }
-    var onChange: (() -> Void)?
-    var save: ((Double) -> Void)?
+    @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored var save: ((Double) -> Void)?
 
     func drawn(in width: CGFloat) -> CGFloat { max(Self.least, min(stored, (width / 2).rounded())) }
 }

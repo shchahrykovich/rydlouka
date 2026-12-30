@@ -25,6 +25,8 @@ protocol FolderPageSteps: AnyObject {
     func diff(_ mode: ControlToggleMode) async -> Result<Bool, FolderPageFailure>
     /// sizes shows the space on disk or the files, and answers which.
     func sizes(_ mode: ControlToggleMode) async -> Result<Bool, FolderPageFailure>
+    /// history shows the commits or the files, and answers which once the wanted commit is there.
+    func history(_ mode: ControlToggleMode, to target: FolderHistoryTarget) async -> Result<Bool, FolderPageFailure>
 }
 
 struct FolderPageFailure: Error {
@@ -103,6 +105,8 @@ struct TextPageActions {
             return await onFolder { page in await page.diff(mode).map { $0 ? "on" : "off" } }
         case .sizes(let mode):
             return await onFolder { page in await page.sizes(mode).map { $0 ? "on" : "off" } }
+        case .history(let mode, let target):
+            return await onFolder { page in await page.history(mode, to: target).map { $0 ? "on" : "off" } }
         }
     }
 

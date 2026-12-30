@@ -28,18 +28,21 @@ extension ControlServer {
 
     private func show(_ file: String?, _ list: FolderList?, of folder: WorkspaceFolder, in store: AppStore) async throws {
         guard file != nil || list != nil else { return }
+        var past: String?
         guard let page = HtmlOverlayRegistry.shared.viewPage(for: store.folderPage(of: folder), store: store, backgroundColor: nil) as? FilesPage else { return }
         if let file {
             // a shell names the folder by its real path, the sidebar as it was added
             func plain(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
             let path = file.hasPrefix("/") ? FileTree.relative(file, to: page.root) ?? FileTree.relative(plain(file), to: plain(page.root)) : file
-            if let refusal = await page.openFile(path ?? file) { throw ChatStoreError(message: refusal) }
+            if list == .history { past = path ?? file } else if let refusal = await page.openFile(path ?? file) { throw ChatStoreError(message: refusal) }
         }
         guard let list else { return }
-        if list == .sizes {
+        if list == .history {
+            do { _ = try await page.history(.on, to: FolderHistoryTarget(file: past)).get() } catch { throw ChatStoreError(message: error.message) }
+        } else if list == .sizes {
             _ = try await page.sizes(.on).get()
         } else {
-            page.setSizes(false)
+            page.showFiles()
             // files outside git have no changes to turn off
             if case .failure(let failure) = await page.diff(list == .changes ? .on : .off), list == .changes { throw ChatStoreError(message: failure.message) }
         }

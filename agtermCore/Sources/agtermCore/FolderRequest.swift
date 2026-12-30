@@ -15,6 +15,11 @@ public enum FolderRequest: Codable, Sendable {
     case keeps(ReviewReading)
     /// sizes asks for the space on disk below `root`, counted on the first request and when asked to count `again`.
     case sizes(root: String, FolderSized.Scope)
+    /// history names the version the page has, as `list` does. change asks for one commit's files, or with no `commit` for
+    /// those not committed, and committed for the lines one of them changed.
+    case history(root: String, scope: FolderHistory.Scope, known: Int?)
+    case change(root: String, commit: String?)
+    case committed(root: String, commit: String?, path: String)
 }
 
 /// FolderAnswer answers a `FolderRequest`.
@@ -29,6 +34,9 @@ public enum FolderAnswer: Codable, Sendable {
     /// kept says why the version with the open editor cannot get a note, nil when it can.
     case kept(refusal: String?)
     case sized(FolderSized)
+    /// history has no value when the version the page has is still right.
+    case history(version: Int, FolderHistory?)
+    case change(FolderChange)
     case failed(String)
 
     /// unread is why the folder could not be read, nil for any answer made from it. A review's copies listed alone count as
@@ -96,6 +104,7 @@ public struct FolderState: Codable, Equatable, Sendable {
     /// both as JSON. A request travels as base64 in its frame.
     static let maxOpenBytes = 32 * 1024
     static let maxListedBytes = 160 * 1024
+    public static let uncommitted = "uncommitted"
 
     public var root: String
     public var open: Set<String> = []
@@ -108,6 +117,11 @@ public struct FolderState: Codable, Equatable, Sendable {
     public var diff = false
     /// sizes is the Sizes switch, nil for off, as an older peer leaves it.
     public var sizes: Bool?
+    /// history is the History switch, nil for off, as an older peer leaves it; commit is the one picked there, `FolderState.uncommitted`
+    /// for the changes that are not committed, and historyFile the file it is limited to.
+    public var history: Bool?
+    public var commit: String?
+    public var historyFile: String?
     public var shown: String?
     public var showsChanges = false
     public var base: String?
@@ -143,7 +157,7 @@ public struct FolderState: Codable, Equatable, Sendable {
 
     var node: ControlFileTreeNode {
         ControlFileTreeNode(root: root, path: selected, kind: kind?.rawValue, narrowed: narrowed, ignored: ignored ? true : nil,
-                            diff: diff ? true : nil, sizes: sizes, base: base, error: error)
+                            diff: diff ? true : nil, sizes: sizes, history: history, commit: commit, historyFile: historyFile, base: base, error: error)
     }
 }
 

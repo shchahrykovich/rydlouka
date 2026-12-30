@@ -133,16 +133,17 @@ public struct PresentationPageChange: Codable, Equatable, Sendable {
 }
 
 /// PresentationPageAction is what the origin asks of a handed-over page. The text actions go only to a presenter
-/// listing `page.text`, `files` only to one listing `page.files`, `sizes` only to one listing `page.sizes`, and
+/// listing `page.text`, `files` only to one listing `page.files`, `sizes` and `history` only to
+/// one listing `page.sizes` and `page.history`, and
 /// `openFile` and `diff` only on a folder page: an older one cannot decode them and would end the stream.
 public enum PresentationPageAction: String, Codable, Sendable {
     case hide, show, reloadOriginal, reloadCurrent, back, forward, browser, resize
-    case follow, search, wrap, expand, changes, files, openFile, diff, sizes
+    case follow, search, wrap, expand, changes, files, openFile, diff, sizes, history
 
     /// answersWithResult says the presenter answers this action with a `pageResult` rather than only `appliedSeq`.
     public var answersWithResult: Bool {
         switch self {
-        case .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff, .sizes: return true
+        case .follow, .search, .wrap, .expand, .changes, .files, .openFile, .diff, .sizes, .history: return true
         case .hide, .show, .reloadOriginal, .reloadCurrent, .back, .forward, .browser, .resize: return false
         }
     }
@@ -170,13 +171,16 @@ public struct PresentationPageCommand: Codable, Equatable, Sendable {
     /// query is a search request's new query; a search carries either it or a step.
     public var query: String?
     public var step: PresentationTextStep?
-    /// file is a diff page file jump's target, a number from 1 or a path as the page shows it, or a folder page's new path.
+    /// file is a diff page file jump's target, a number from 1 or a path as the page shows it, or a folder page's new path or history.
     public var file: String?
+    /// commit is the one a history request picks.
+    public var commit: String?
 
     public init(page: String, seq: Int, action: PresentationPageAction, sizePercent: Int? = nil,
                 points: OverlayPointSize = OverlayPointSize(), merge: Bool? = nil, toggle: ControlToggleMode? = nil,
-                query: String? = nil, step: PresentationTextStep? = nil, file: String? = nil) {
+                query: String? = nil, step: PresentationTextStep? = nil, file: String? = nil, commit: String? = nil) {
         self.file = file
+        self.commit = commit
         self.page = page
         self.seq = seq
         self.action = action

@@ -266,7 +266,7 @@ public final class PageServeStream {
     private func serveFolder(id: Int, data: Data) {
         let folder = folder, transfers = transfers
         guard let folder, var request = try? JSONDecoder().decode(FolderRequest.self, from: data) else {
-            return serve(id: id, mimeType: "", refusal: "not a folder page", body: nil)
+            return serve(id: id, mimeType: "", refusal: PageServeFrame.notFolderPage, body: nil)
         }
         if source.reviewID != nil, !ownsReview { return sendFolder(.failed("page closed"), id: id) }
         // before the note that comes behind it, which is about the version named here

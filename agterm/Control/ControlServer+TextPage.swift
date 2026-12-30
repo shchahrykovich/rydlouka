@@ -105,6 +105,10 @@ extension ControlServer {
         await textPageAction(target, window: window, pane: pane, .sizes(mode))
     }
 
+    func setSessionOverlayHistory(_ target: String?, window: String?, pane: OverlayPane?, mode: ControlToggleMode, to: FolderHistoryTarget) async -> ControlResponse {
+        await textPageAction(target, window: window, pane: pane, .history(mode, to))
+    }
+
     /// textPageAction runs `action` on the text page in the addressed slot: on the presenting Mac when it shows the
     /// page there, here otherwise. Both answer with the same local command, so replies and refusals match.
     private func textPageAction(_ target: String?, window: String?, pane: OverlayPane?,

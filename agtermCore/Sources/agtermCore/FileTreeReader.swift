@@ -305,9 +305,9 @@ public struct FileTreeReader: Sendable {
 
     static func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
 
-    private static func fields(_ data: Data) -> [String] { data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) } }
+    static func fields(_ data: Data) -> [String] { data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) } }
 
-    private static func failure(_ output: HostIdentity.Output) -> Failure {
+    static func failure(_ output: HostIdentity.Output) -> Failure {
         let line = text(output.stderr).split(separator: "\n").first.map(String.init) ?? "git failed"
         return Failure(message: line.replacingOccurrences(of: "fatal: ", with: "git: "))
     }

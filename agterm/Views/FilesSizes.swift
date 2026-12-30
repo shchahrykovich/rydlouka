@@ -31,6 +31,7 @@ extension FilesPage {
     func setSizes(_ on: Bool) {
         guard hasSizes, on != model.sizes.isShown else { return }
         if on, shown?.holdsFocus == true || filesView.filterFocused { focusTree() }
+        if on { setHistory(false) }
         model.sizes.isShown = on
         filesView.showsSizes = on
         if on {
