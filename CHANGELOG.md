@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.21.0 - 2026-12-30
+
+### New Features
+
+- **History on the Files page.** **History** in the bar, or the `c` key, shows the commits of the repository with their branches and tags. Pick a commit to see its message, its files and the lines it changed. Work that is not committed yet comes first. History only shows: it makes no commits and changes nothing in the repository
+- **Show History** in the menu of a file lists the commits that changed this file. The menu at the branch name shows the commits of another branch, and does not check it out
+- History also works for a folder on another Mac or a Linux server. Update both ends. Reviews and the iPhone app have no History
+- **Headings at the right edge of a markdown page.** Point at the short marks there to see the list of headings, and click one to go to it
+- **Copy Path** and **Copy Relative Path** in the menu of a file or folder, and at the name above a page
+- `rydloukactl session overlay history on` shows the commits, with `--commit` for one commit and `--file` for one file. `rydloukactl folder show --list history` does it for a folder in the sidebar
+
+### Changed
+
+- the bar of the Files page has one switch at the left: **Files**, **Sizes** and **History**. The buttons of the file are above the file, and the file name and the branch are at the right
+- markdown text is wider by default. To have the old width, choose **Narrow** in **Settings ▸ Pages ▸ Text width**
+- the columns of a markdown table are as wide as their text needs. Before, all columns had the same width
+
 ## v1.20.0 - 2026-12-30
 
 ### New Features
