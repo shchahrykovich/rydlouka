@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.23.0 - 2026-12-31
+
+### New Features
+
+- **Change files on the Files page.** Right-click a file or folder for **New File…**, **New Folder…**, **Cut**, **Copy**, **Paste**, **Duplicate**, **Rename…** and **Move to Trash**. The keys are ⌘X, ⌘C, ⌘V, F2 to rename and ⌘⌫ for the Trash. Right-click the empty space below the list to add something to the top folder
+- files copied in Finder can be pasted in the tree, and files copied in the tree can be pasted in Finder
+- nothing is ever replaced: a copy gets a free name, and a move to a taken name is refused
+- it also works for a folder on another Mac or a Linux server. Update both ends. Files cannot be pasted between two machines. Reviews and the iPhone app do not change files
+- **Open on GitHub** in the right-click menu of a folder in the sidebar, and in **History** beside a commit's id and in its menu. It is there when the repository is on GitHub, and greyed out for a commit that is not pushed yet
+- `rydloukactl folder open FOLDER --github` opens the folder's page on GitHub
+- **Refresh** in the right-click menu of the tree reads the folder at once, as ⌘R does
+
+### Fixed
+
+- in a repository with large files the tree was up to a minute late and could lose its change marks. The first read still takes a few seconds, the next ones are fast
+
 ## v1.22.0 - 2026-12-30
 
 ### New Features
