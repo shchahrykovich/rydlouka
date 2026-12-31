@@ -55,6 +55,17 @@ public struct FolderHistory: Codable, Equatable, Sendable {
     public let changed: Int
     /// branches are full names, the folder's own ones before the remotes'.
     public let branches: [String]
+    /// github is nil for a repository that is not there, and from an owner too old to tell.
+    public var github: GitHub?
+
+    public struct GitHub: Codable, Equatable, Sendable {
+        public let repository: GitHubRepository
+        /// unpushed are the commits no remote has, which have no page yet.
+        let unpushed: Set<String>
+
+        /// page is where GitHub shows `commit`, nil for one that was not pushed.
+        public func page(of commit: String) -> URL? { unpushed.contains(commit) ? nil : repository.url(commit: commit) }
+    }
 
     /// branchName is a full name as it is shown.
     public static func branchName(_ ref: String) -> String {
@@ -171,7 +182,7 @@ extension FileTreeReader {
         let words = scope.filter.trimmingCharacters(in: .whitespaces), limit = max(1, scope.limit)
         let working = working()?.filter { scope.file == nil || $0.path == scope.file } ?? []
         func answer(_ commits: [FolderCommit]) -> Result<FolderHistory, Failure> {
-            .success(FolderHistory(commits: Array(commits.prefix(limit)), hasMore: commits.count > limit, changed: working.count, branches: branches))
+            .success(FolderHistory(commits: Array(commits.prefix(limit)), hasMore: commits.count > limit, changed: working.count, branches: branches, github: github(branches)))
         }
         var starts: [String] = []
         if scope.all {

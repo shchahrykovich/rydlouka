@@ -14,6 +14,8 @@ public final class FolderOwner: Sendable {
         var newest = 0
         var sizes: (counted: FolderSizes, ignored: Set<String>)?
         var history: (scope: FolderHistory.Scope, found: FolderHistory, version: Int)?
+        /// made are the folders this page made, which git does not list while they are empty.
+        var made: Set<String> = []
     }
 
     private struct State {
@@ -24,19 +26,22 @@ public final class FolderOwner: Sendable {
     private let folder: String
     private let state = Locked(State())
     private let files: ReviewFiles?
+    private let takesAnyFile: Bool
     private let reader = UUID()
 
-    /// init takes the `files` of a folder review, nil for a Files page.
-    init(folder: String, files: ReviewFiles? = nil) {
+    /// init takes the `files` of a folder review, nil for a Files page. `takesAnyFile` is true for this machine's own page,
+    /// which can paste files from outside the folder.
+    init(folder: String, files: ReviewFiles? = nil, takesAnyFile: Bool = false) {
         self.folder = folder
         self.files = files
+        self.takesAnyFile = takesAnyFile
     }
 
     /// init is for the page of `source`, nil for one that shows no folder.
     @MainActor
-    public convenience init?(_ source: HtmlSource) {
+    public convenience init?(_ source: HtmlSource, takesAnyFile: Bool = false) {
         guard let folder = source.folderRoot else { return nil }
-        self.init(folder: folder, files: source.reviewID.flatMap { ReviewRegistry.shared.source($0)?.files })
+        self.init(folder: folder, files: source.reviewID.flatMap { ReviewRegistry.shared.source($0)?.files }, takesAnyFile: takesAnyFile)
     }
 
     deinit { files?.finish(reader) }
@@ -55,7 +60,20 @@ public final class FolderOwner: Sendable {
         case .committed(let root, let commit, let path):
             repository(root) { .file(.init(path: $0.reader.root + "/" + path, stamp: nil, changes: $0.reader.changes(in: commit, of: path), entry: nil, base: nil)) }
         case .committedAll(let root, let commit, let paths): repository(root) { .changes($0.reader.changes(in: commit, ofAll: Set(paths))) }
+        case .edit(let root, let change): edit(root, change)
         }
+    }
+
+    private func edit(_ root: String, _ change: FolderEdit) -> FolderAnswer {
+        guard files == nil, let found = state.withLock({ $0.roots[root] }) else { return .failed(OverlayHtmlError.folderMissing(root)) }
+        return found.reader.edit(change, takesAnyFile: takesAnyFile).answer { path in
+            if let path, FileTreeReader.isFolder(root + "/" + path) { state.withLock { _ = $0.roots[root]?.made.insert(path) } }
+            return .edited(path)
+        }
+    }
+
+    private func made(in found: Root) -> [FileTreeListing.Entry] {
+        found.made.filter { FileTreeReader.isFolder(found.reader.root + "/" + $0) }.sorted().map { .init(path: $0, kind: .folder) }
     }
 
     // a review shows its own copies and nothing of the repository's past
@@ -94,7 +112,8 @@ public final class FolderOwner: Sendable {
     }
 
     private func open(_ root: String) -> FolderAnswer {
-        let reader = FileTreeReader(root: root)
+        // a reload keeps the renames found before
+        let reader = state.withLock { $0.roots[root]?.reader } ?? FileTreeReader(root: root)
         if root != folder, files != nil || !isWorktree(root) { return .failed(OverlayHtmlError.folderMissing(root)) }
         switch reader.place() {
         case .failure(let failure):
@@ -102,7 +121,7 @@ public final class FolderOwner: Sendable {
             guard files != nil else { return .failed(failure.message) }
             return .opened(.init(root: root, isGit: false, worktrees: [], place: FolderPlace(root: root, key: root, prefix: "")))
         case .success(let place):
-            state.withLock { $0.roots[root] = Root(reader: reader, place: place) }
+            state.withLock { $0.roots[root] = Root(reader: reader, place: place, made: $0.roots[root]?.made ?? []) }
             return .opened(.init(root: root, isGit: place.isGit, worktrees: files == nil && place.hasWorktrees ? reader.worktrees() : [],
                                  place: FolderPlace(root: root, key: place.key, prefix: place.prefix)))
         }
@@ -130,7 +149,7 @@ public final class FolderOwner: Sendable {
         switch found.reader.list(found.place, scope) {
         case .failure(let failure): return copiesAlone(failure.message)
         case .success(let read):
-            let listing = read.adding(gone(from: found.reader, besides: read))
+            let listing = read.adding(gone(from: found.reader, besides: read) + made(in: found))
             return state.withLock { state in
                 var kept = state.roots[root] ?? found
                 // a reading that ends after a later one is not the newest
@@ -182,7 +201,7 @@ public final class FolderOwner: Sendable {
         // a deleted file can have a folder in its place
         if let entry = found.listing?.entries.first(where: { $0.path == path && $0.mark != .deleted }) { return .found(entry) }
         let scope = FileTreeListing.Scope(open: Set(FileTree.parents(of: path)), ignored: true)
-        return .found((try? found.reader.list(found.place, scope).get()).flatMap { FileTree.Nodes($0).entry(path) } ?? copy)
+        return .found((try? found.reader.list(found.place, scope).get()).flatMap { FileTree.Nodes($0.adding(made(in: found))).entry(path) } ?? copy)
     }
 
     /// keeps tells the review what the page needs of its versions.

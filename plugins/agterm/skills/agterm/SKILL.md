@@ -797,7 +797,7 @@ default to the frontmost but take a `--window` selector to target any open windo
 
 **folder** — `folder list` · `folder add PATH [--workspace W]` · `folder show FOLDER [--file F] [--list files|changes|sizes|history]` · `folder task FOLDER TEXT [--chat N]` (its
 agent does the task) · `folder session FOLDER` (a shell in it) · `folder take FOLDER --target SID` (list an open session under it) · `folder move FOLDER --to up|down|top|bottom` ·
-`folder open FOLDER [--app Zed]` (in Finder or the user's chosen app) · `folder buttons list|add|set|move|remove|reset|press FOLDER` (its row's hover buttons) · `folder remove FOLDER`. **resource** — `resource add page URL` · `resource add app COMMAND` · `resource add automation JOB` · `resource list` · `resource show|start|stop|remove ID` ·
+`folder open FOLDER [--app Zed | --github]` (in Finder or the user's chosen app, or its GitHub page in the browser) · `folder buttons list|add|set|move|remove|reset|press FOLDER` (its row's hover buttons) · `folder remove FOLDER`. **resource** — `resource add page URL` · `resource add app COMMAND` · `resource add automation JOB` · `resource list` · `resource show|start|stop|remove ID` ·
 `resource set --target SID --start click|launch|always --stop-after MIN|never`; see [Pages and programs of a workspace](#pages-and-programs-of-a-workspace). **chat** — `chat list` (with numbers) · `chat send N TEXT [--file PATH]` · `chat read N [--after ID] [--limit N]` ·
 `chat new [NAME] [--workspace W]` · `chat show N` · `chat rename N NAME` · `chat remove N`. This Mac only; see
 [Chats and folder agents](#chats-and-folder-agents).

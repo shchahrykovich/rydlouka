@@ -161,17 +161,23 @@ struct FolderCommands: ParsableCommand {
 
     struct Open: RequestCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Open a folder in an app of this Mac, the one chosen in Settings by default.",
-            discussion: "folder open app --app Zed\n\nWithout --app the folder opens where the sidebar's open button opens it: "
+            abstract: "Open a folder in an app of this Mac, the one chosen in Settings by default, or its page on GitHub.",
+            discussion: "folder open app --app Zed\nfolder open app --github\n\nWithout --app the folder opens where the sidebar's open button opens it: "
                 + "Finder, or the app chosen in Settings ▸ Interface.")
         @Argument(help: "The folder.") var folder: String
         @Option(name: .long, help: "The app: its name, bundle id, or the path of its .app.") var app: String?
+        @Flag(name: .long, help: "Open the folder's page on GitHub in the browser.") var github = false
         @Option(name: .long, help: "Workspace id, unique prefix, or 'active'.") var workspace: String?
         @OptionGroup var options: ClientOptions
+
+        func validate() throws {
+            if github, app != nil { throw ValidationError("--github and --app cannot be used together") }
+        }
 
         func makeRequest() throws -> ControlRequest {
             var args = arguments(options, workspace: workspace)
             args.app = app
+            args.mode = github ? "github" : nil
             return ControlRequest(cmd: .folderOpen, target: folder, args: args)
         }
     }

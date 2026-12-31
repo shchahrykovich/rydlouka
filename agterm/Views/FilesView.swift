@@ -6,7 +6,7 @@ import SwiftUI
 /// one. It is the first responder while the tree has the keys.
 @MainActor
 final class FilesView: NSView, OverlayPageView, ListDividerHost {
-    private let model: FilesModel
+    let model: FilesModel
     let tree: NSHostingView<FilesTreeView>
     private let message: NSHostingView<FilesMessage>
     private let divider = ListDivider()

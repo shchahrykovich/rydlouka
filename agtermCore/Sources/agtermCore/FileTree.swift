@@ -286,6 +286,12 @@ public struct FileTree: Sendable {
         selected = steps[min(max(0, at + step), steps.count - 1)].path
     }
 
+    /// renamed keeps a folder open under its new path, with the folders in it.
+    public mutating func renamed(_ old: String, to new: String) {
+        func moved(_ path: String) -> String { path == old || path.hasPrefix(old + "/") ? new + path.dropFirst(old.count) : path }
+        (open, base) = (Set(open.map(moved)), moved(base))
+    }
+
     /// setOpen opens or closes `folder`; a filter shows every folder of its files open, so it does nothing then.
     public mutating func setOpen(_ folder: String, _ isOpen: Bool) {
         guard filter.isEmpty else { return }

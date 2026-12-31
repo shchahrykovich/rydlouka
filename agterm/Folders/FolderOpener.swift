@@ -73,6 +73,14 @@ enum FolderOpener {
         return app
     }
 
+    static func openOnGitHub(_ path: String) async throws -> URL {
+        guard let page = await Task.detached(operation: { GitHubRepository.page(of: path) }).value else {
+            throw ChatStoreError(message: "\((path as NSString).lastPathComponent) is not in a repository on GitHub")
+        }
+        guard HtmlOverlayRegistry.shared.browser.open(page) else { throw ChatStoreError(message: "no web browser on this Mac") }
+        return page
+    }
+
     private static func launch(_ folder: URL, in app: App) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             NSWorkspace.shared.open([folder], withApplicationAt: app.url, configuration: NSWorkspace.OpenConfiguration()) { @Sendable _, error in

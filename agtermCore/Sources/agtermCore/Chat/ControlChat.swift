@@ -112,6 +112,8 @@ public enum FolderCommand: Equatable, Sendable {
     case take(String, sessions: [String])
     /// Opens the folder in an app of this Mac; nil is the one chosen in Settings, Finder by default.
     case open(String, app: String?)
+    /// Opens the folder's page on GitHub in the browser.
+    case openOnGitHub(String)
 }
 
 public enum ChatCommand: Equatable, Sendable {
@@ -153,7 +155,13 @@ extension ControlDispatcher {
                 command = .show(target, file: args?.path?.trimmedOrNil, list: list ?? nil)
             case .folderSession: command = .session(target)
             case .folderTake: command = .take(target, sessions: args?.targets ?? ["active"])
-            case .folderOpen: command = .open(target, app: args?.app?.trimmedOrNil)
+            case .folderOpen:
+                let app = args?.app?.trimmedOrNil
+                guard let mode = args?.mode else { command = .open(target, app: app); break }
+                guard mode == "github", app == nil else {
+                    return ControlResponse(ok: false, error: app == nil ? "folder.open mode must be github" : "folder.open takes an app or github, not both")
+                }
+                command = .openOnGitHub(target)
             case .folderMove:
                 guard let direction = args?.to.flatMap(ReorderDirection.init(rawValue:)) else {
                     return ControlResponse(ok: false, error: "folder.move --to must be up|down|top|bottom")

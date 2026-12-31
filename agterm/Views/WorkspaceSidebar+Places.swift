@@ -238,6 +238,7 @@ extension WorkspaceSidebar.Coordinator {
             menu.addItem(.separator())
             add("Reveal in Finder", #selector(menuRevealFolder(_:)))
             add("Open in \(FolderOpener.chosenName)", #selector(menuOpenFolder(_:)))
+            if isOnGitHub(node) { add("Open on GitHub", #selector(menuOpenFolderOnGitHub(_:))) }
             add("Copy Name", #selector(menuCopyName(_:)))
             menu.addItem(.separator())
             add("Remove", #selector(menuRemoveFolder(_:)))
@@ -268,11 +269,25 @@ extension WorkspaceSidebar.Coordinator {
         (sender.representedObject as? SidebarNode).flatMap(shownFolder(of:)).map(openFolder)
     }
 
+    // an open menu that changed would move its items under the pointer, so it waits, and not long
+    func isOnGitHub(_ node: SidebarNode) -> Bool {
+        shownFolder(of: node).flatMap { GitHubRepository.of($0.path, within: 0.3) } != nil
+    }
+
+    @objc func menuOpenFolderOnGitHub(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode, let folder = shownFolder(of: node) else { return }
+        open(folder) { _ = try await FolderOpener.openOnGitHub(folder.path) }
+    }
+
     /// Opens the folder in Finder or the app chosen in Settings, and says in a sheet why when it cannot.
     func openFolder(_ folder: WorkspaceFolder) {
+        open(folder) { try await FolderOpener.open(folder.path) }
+    }
+
+    private func open(_ folder: WorkspaceFolder, with opener: @escaping @MainActor () async throws -> Void) {
         let window = outlineView?.window
         Task { @MainActor in
-            do { try await FolderOpener.open(folder.path) } catch {
+            do { try await opener() } catch {
                 guard let window else { return NSSound.beep() }
                 let alert = NSAlert()
                 alert.messageText = "“\(folder.name)” could not be opened"

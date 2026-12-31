@@ -13,6 +13,15 @@ public struct FileTreeReader: Sendable {
 
     let root: String
     private let run: HostIdentity.Run
+    private let renames = Locked(Renames?.none)
+
+    /// Renames are what git's rename search found, kept while the files it compares stay the same: it reads all of them,
+    /// which takes seconds in a repository with large ones.
+    private struct Renames {
+        let commit: String
+        let candidates: Set<String>
+        let found: [String: String]
+    }
 
     init(root: String, run: @escaping HostIdentity.Run = HostIdentity.runBounded) {
         self.root = root
@@ -137,9 +146,36 @@ public struct FileTreeReader: Sendable {
     // limited to the folder, so a file renamed into it from outside is an added one
     private func changed(since base: FileTreeListing.Base) -> [String: (mark: FileTreeListing.Mark, from: String?)]? {
         guard let commit = base.commit else { return [:] }
-        guard let listed = git(["diff", "--name-status", "-z", "-M", "--no-ext-diff", "--no-textconv", "--relative", commit, "--", "."]),
-              listed.status == 0 else { return nil }
-        return Self.changed(listed.stdout)
+        func compared(_ options: String...) -> Data? {
+            git(["diff"] + options + ["-z", "--no-ext-diff", "--no-textconv", "--relative", commit, "--", "."]).flatMap { $0.status == 0 ? $0.stdout : nil }
+        }
+        guard let listed = compared("--raw", "--no-renames") else { return nil }
+        var changes = Self.changed(listed)
+        guard let candidates = candidates(listed) else { return changes }
+        let kept = renames.withLock { $0.flatMap { $0.commit == commit && $0.candidates == candidates ? $0.found : nil } }
+        let found = kept ?? compared("--name-status", "-M").map { Self.changed($0).compactMapValues { $0.mark == .renamed ? $0.from : nil } }
+        // a search that failed or ran out of time leaves the files added and deleted
+        renames.withLock { $0 = Renames(commit: commit, candidates: candidates, found: found ?? [:]) }
+        for (path, from) in found ?? [:] where changes[path]?.mark == .added {
+            changes[path] = (.renamed, from)
+            changes[from] = nil
+        }
+        return changes
+    }
+
+    /// candidates are the added and deleted files of a raw diff with their versions, nil when they cannot hold a rename.
+    private func candidates(_ raw: Data) -> Set<String>? {
+        var found: Set<String> = [], codes: Set<Substring> = [], fields = Self.fields(raw)[...]
+        while let head = fields.popFirst(), let path = fields.popFirst() {
+            let parts = head.split(separator: " ")
+            guard parts.count == 5, parts[4] == "A" || parts[4] == "D" else { continue }
+            codes.insert(parts[4])
+            // git has no hash for a file that differs from the index
+            let isUnhashed = parts[4] == "A" && parts[3].allSatisfy { $0 == "0" }
+            let stamp = isUnhashed ? BoundedFile.stamp(path: root + "/" + path).map { "\($0)" } ?? "" : ""
+            found.insert("\(head) \(stamp) \(path)")
+        }
+        return codes.count == 2 ? found : nil
     }
 
     // git names a wholly ignored folder once; what is in one is read from disk as it is opened
@@ -274,7 +310,7 @@ public struct FileTreeReader: Sendable {
         return file
     }
 
-    private static func allowed(_ path: String) -> Bool {
+    static func allowed(_ path: String) -> Bool {
         !path.utf8.contains(0) && path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy {
             !["", ".", ".."].contains($0) && $0.lowercased() != ".git"
         }
@@ -289,10 +325,10 @@ public struct FileTreeReader: Sendable {
     // asked for each page, since a server outlives an install of git
     #if os(macOS)
     // without the developer tools `/usr/bin/git` opens an install dialog
-    private static var hasGit: Bool { HostIdentity.runBounded(["/usr/bin/xcode-select", "-p"])?.status == 0 }
+    static var hasGit: Bool { HostIdentity.runBounded(["/usr/bin/xcode-select", "-p"])?.status == 0 }
     private static let program: String? = "/usr/bin/git"
     #else
-    private static var hasGit: Bool { program != nil }
+    static var hasGit: Bool { program != nil }
     private static var program: String? { HostIdentity.executable("git") }
     #endif
 
@@ -332,7 +368,8 @@ public struct FileTreeReader: Sendable {
 
     private static func changed(_ data: Data) -> [String: (mark: FileTreeListing.Mark, from: String?)] {
         var changes: [String: (mark: FileTreeListing.Mark, from: String?)] = [:], fields = fields(data)[...]
-        while let code = fields.popFirst(), let path = fields.popFirst() {
+        // a raw record has the modes and hashes before its letter
+        while let code = fields.popFirst()?.split(separator: " ").last, let path = fields.popFirst() {
             switch code.first {
             case "R", "C":
                 guard let new = fields.popFirst() else { return changes }

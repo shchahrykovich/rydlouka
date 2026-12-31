@@ -5170,13 +5170,14 @@ done</code></pre>
           </div>
 
           <div class="cmd">
-            <div class="sig">agtermctl folder open FOLDER [--app APP] [--workspace W] [--window W]</div>
+            <div class="sig">agtermctl folder open FOLDER [--app APP | --github] [--workspace W] [--window W]</div>
             <div class="wire">folder.open</div>
             <p>
               Open the folder in an app of this Mac and print which one. Without <code>--app</code> it is the app chosen
               in Settings ▸ Interface ▸ Open folders in, Finder by default. <code>--app</code> takes the app's name as
               Finder shows it (<code>Zed</code>), its bundle id (<code>dev.zed.Zed</code>) or the path of its
-              <code>.app</code>, and does not change the setting.
+              <code>.app</code>, and does not change the setting. <code>--github</code> opens the folder's page on GitHub
+              in the browser and prints its address; a folder that is not in a repository from there is refused.
             </p>
           </div>
 

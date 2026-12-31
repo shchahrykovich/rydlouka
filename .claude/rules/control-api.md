@@ -449,6 +449,8 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
   refusal leaves the screen alone. Read back as `shownFolderList` and `shownFolderTree`.
 - `FolderSizes` is counted by the page's `FolderOwner`, so on the machine with the folder: `fts` on macOS, which took half the time of
   listing, and listing on Linux, where musl has no `fts`. A phone does not list `page.sizes` and is never sent the command.
+- A Files page changes files with `FolderRequest.edit` (`FolderEdit.swift`), so on the machine with the folder. No edit replaces a file, and a page
+  served to another machine pastes only files of its own folder. There is no command for it: a script has `cp`, `mv` and `rm`.
 - `session.overlay.history` (`page.history`) reads commits through the same `FolderOwner`, in `FolderHistory.swift`. It only reads git.
   A commit id reaches git only after `isHash`, and every git call is limited to the opened folder, so a folder opened inside a repository
   never shows the files beside it.
@@ -456,8 +458,11 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - `--view` is refused for a presenter without `page.history.view`, which would ignore it. It sets the page alone; only the user's click
   writes `historyShowsAllFiles`. All files is one `NativeTextPage` over the joined diff (`NativeFileStack`), not a view per file, so Find and
   the change steps cross files. `committedAll` reads them with one `git diff`; an owner without it is asked per file with `committed`.
+- A commit's GitHub link comes from the folder owner as `owner/name` and the unpushed ids, never as an address: the owner can be another
+  machine, and the viewer opens what it builds itself (`GitHubRepository.url`). It has no command, since `commit` and
+  `folder open --github` give a script both parts.
 - `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
-  its read-back is the reply's `text`, naming the app that opened it. `ChatClaude.tools` leaves it out: Rydlouka does not open
+  its read-back is the reply's `text`, naming the app that opened it, or with `--github` (`mode`) the address. `ChatClaude.tools` leaves it out: Rydlouka does not open
   apps on the user's screen.
 - `workspace.buttons` and `folder.buttons` take the verb in `mode` and the rest in `args.rowButton`; `RowButtonChange.applied` owns
   every rule of a set, and a set equal to the default one is stored as nil. Local windows only, approved by the user: a remote

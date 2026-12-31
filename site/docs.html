@@ -689,7 +689,7 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <p>agterm remembers the open folders, the selected row and whether ignored files show of each repository, for all its worktrees together, and the width you drag the line to.</p>
 <h3 id="files-tree">The tree</h3>
 <p>Folders come first. In a git repository a letter marks what changed: <strong>M</strong> modified, <strong>A</strong> added, <strong>U</strong> untracked, <strong>R</strong> renamed, <strong>D</strong> deleted, <strong>!</strong> in a merge conflict, and a dot marks a folder with changes inside. "Changed" means since the branch left the main one, with uncommitted work included. When agterm cannot tell which branch is the main one, from <code>origin</code>, it means since the last commit.</p>
-<p>Files git ignores are hidden until you press <code>.</code> or pick <strong>Show Ignored Files</strong>. A submodule is one entry that does not open. The tree and the shown file follow changes on disk.</p>
+<p>Files git ignores are hidden until you press <code>.</code> or pick <strong>Show Ignored Files</strong>. A submodule is one entry that does not open. The tree and the shown file follow changes on disk, in a large repository with a delay. To read the folder at once, press ⌘R or right-click a file or folder and pick <strong>Refresh</strong>.</p>
 <table>
 <thead>
 <tr><th>Key</th><th>What it does</th></tr>
@@ -707,6 +707,23 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 </tbody>
 </table>
 <p>With the keyboard in the file, all keys of the file viewer work, Find included.</p>
+<h3 id="files-edit">Change the files</h3>
+<p>Right-click a file or folder in the tree to change it. The keys work when the tree has the keyboard, which a click on a row gives it.</p>
+<table>
+<thead>
+<tr><th>Item</th><th>Key</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>New File…</strong>, <strong>New Folder…</strong></td><td></td><td>make one in the folder you clicked, or beside the file you clicked</td></tr>
+<tr><td><strong>Cut</strong>, <strong>Copy</strong></td><td>⌘X, ⌘C</td><td>take the file or folder to move or copy it; a copied one can be pasted in Finder too</td></tr>
+<tr><td><strong>Paste</strong></td><td>⌘V</td><td>put it into the selected folder, or beside the selected file; files copied in Finder work too</td></tr>
+<tr><td><strong>Duplicate</strong></td><td></td><td>make a copy beside it</td></tr>
+<tr><td><strong>Rename…</strong></td><td>F2</td><td>give it another name</td></tr>
+<tr><td><strong>Move to Trash</strong></td><td>⌘⌫</td><td>ask first, then move it to the Trash</td></tr>
+</tbody>
+</table>
+<p>Right-click the empty space below the rows to add something to the top folder. Nothing is ever replaced: a copy whose name is taken becomes <em>name copy</em>, and a move or a new name that is taken is refused, with the reason under the tree.</p>
+<p>All of this works for a folder on another machine too, where files go to the Trash of that machine. Files cannot be pasted between two machines. A review of a folder and the iPhone do not change files.</p>
 <h3 id="files-diff">What changed in a file</h3>
 <p><strong>Diff</strong> in the bar shows the changes of the shown file in place, and the bar says what they are compared with, such as <em>since master</em>. The arrows, <code>]</code> and <code>[</code> step through the changes. The switch stays on as you pick other files, so you can walk through a branch file by file. To comment on a diff, use a <a href="#reviews">review</a>.</p>
 <figure>
@@ -736,6 +753,7 @@ agtermctl dashboard --mru --font-size 11     # a fixed cell font size; --auto-si
 <li>When a folder inside a repository is open, only commits that changed something in it are listed, with their files in that folder.</li>
 <li>The filter looks in messages, authors and commit ids, through the latest 20,000 commits.</li>
 <li>A merge is compared with its first parent. Click a parent's id to go to that commit, or the commit's own id to copy it.</li>
+<li>When the repository is on GitHub, <strong>Open on GitHub</strong> beside the ids, or in the right-click menu of a commit, shows the commit there. It is greyed out for a commit that is not pushed yet.</li>
 </ul>
 <table>
 <thead>
@@ -3304,7 +3322,7 @@ timeout = 5</code></pre>
 agtermctl folder show site --list sizes
 agtermctl folder show site --list history</code></pre>
 <p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
-<p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
+<p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, <strong>Open on GitHub</strong> when the folder is in a repository from there, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
 <p>To list an open session under a folder, drag it onto the folder or between its sessions, or right-click it and choose the folder in <strong>Move to</strong>. Only its place in the sidebar changes: it goes on in its own directory, and the folder's agent stays the one that got its tasks there. To take it out, drag it to the workspace or choose the workspace in <strong>Move to</strong>.</p>
 <h3 id="chats-agents">How a folder works on a task</h3>
 <ol>

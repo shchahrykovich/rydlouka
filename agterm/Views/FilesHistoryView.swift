@@ -133,6 +133,11 @@ struct FilesHistoryList: View {
         }
         .toolTip(([commit.title] + commit.refs.map(\.name)).map(FileTree.shown).joined(separator: "\n"), isShown: model.toolTipsShown)
         .contextMenu {
+            if let github = history.found?.github {
+                let page = github.page(of: commit.id)
+                Button("Open on GitHub") { page.map { _ = HtmlOverlayRegistry.shared.browser.open($0) } }.disabled(page == nil)
+                Divider()
+            }
             Button("Copy Commit ID") { HtmlOverlayRegistry.shared.sharing.copy(commit.id) }
             Button("Copy Title") { HtmlOverlayRegistry.shared.sharing.copy(commit.title) }
         }
@@ -339,6 +344,22 @@ struct FilesCommit: View {
                     Text(parent == commit.parents.first ? "parent" : "merged")
                     link(String(parent.prefix(8)), nil, help: "Show this commit") { model.page?.pick(commit: parent) }
                 }
+            }
+            if let github = model.history.found?.github {
+                let page = github.page(of: commit.id)
+                Button { page.map { _ = HtmlOverlayRegistry.shared.browser.open($0) } } label: {
+                    HStack(spacing: 4) {
+                        Text("Open on GitHub")
+                        Image(systemName: "arrow.up.forward").font(.system(size: 10))
+                    }
+                    .foregroundStyle(page == nil ? model.foreground.opacity(0.4) : Color(nsColor: model.theme.linkColor))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .disabled(page == nil)
+                .pointer(page == nil ? .arrow : .pointingHand)
+                .toolTip(page == nil ? "This commit is not pushed yet" : "Show this commit on GitHub", isShown: model.toolTipsShown)
             }
         }
     }

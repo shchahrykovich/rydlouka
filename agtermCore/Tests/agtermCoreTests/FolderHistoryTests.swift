@@ -36,6 +36,15 @@ struct FolderHistoryTests {
         #expect(found.commits[0].parents == [found.commits[1].id])
         #expect(found.changed == 1 && !found.hasMore)
         #expect(try history(.init(), known: version).1 == nil)
+        try git("remote", "add", "origin", "git@github.com-work:o/r.git")
+        #expect(try history(.init()).1?.github == nil)
+        try git("update-ref", "refs/remotes/origin/master", found.commits[1].id)
+        let github = try #require(try history(.init()).1?.github)
+        #expect(github.page(of: found.commits[1].id)?.absoluteString == "https://github.com/o/r/commit/" + found.commits[1].id)
+        #expect(github.page(of: found.commits[0].id) == nil)
+        #expect(GitHubRepository.page(of: root)?.absoluteString == "https://github.com/o/r")
+        try git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+        #expect(GitHubRepository.page(of: root)?.absoluteString == "https://github.com/o/r/tree/HEAD/sub")
 
         let file = try #require(try history(.init(file: "b.txt")).1).commits
         #expect(file.map(\.file?.path) == ["b.txt", "a.txt"])
@@ -67,6 +76,18 @@ struct FolderHistoryTests {
         #expect(past.keys.sorted() == ["b.txt"] && now.keys.sorted() == ["b.txt", "new.txt"])
         #expect(past["b.txt"]?.diff?.text == diff(found.commits[0].id, "b.txt")?.text && now["b.txt"]?.diff?.text == diff(nil, "b.txt")?.text)
         #expect(together("--output=x", "b.txt").isEmpty)
+    }
+
+    @Test(arguments: [
+        ("https://user:token@github.com/o/r.git", "o/r"), ("ssh://git@ssh.github.com:443/o/r.js.git", "o/r.js"), ("git@github.com:o/r/", "o/r"),
+        ("https://github.com.evil.test/o/r", nil), ("https://github.com-evil.test/o/r", nil), ("git@gitlab.com:o/r.git", nil), ("/tmp/github.com/o/r", nil),
+    ]) func onlyARepositoryOnGitHubHasAPageThere(remote: String, path: String?) {
+        #expect(GitHubRepository(remotes: "origin\t\(remote) (fetch) [blob:none]\norigin\t\(remote) (push)")?.path == path)
+    }
+
+    @Test func aPathFromAnotherMachineStaysOnGitHub() {
+        #expect(GitHubRepository(path: "../x").url() == nil && GitHubRepository(path: "o/r?x").url() == nil)
+        #expect(GitHubRepository(path: "o/r").url(commit: "../../x") == nil)
     }
 
     @Test func eachFileOfAStackKeepsItsOwnLines() {

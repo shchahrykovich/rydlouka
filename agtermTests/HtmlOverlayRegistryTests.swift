@@ -148,6 +148,36 @@ final class HtmlOverlayRegistryTests: HtmlPageTestCase {
         XCTAssertEqual(pages.map { sharing.handOff(.open, of: $0) }, Array(repeating: OverlayHtmlError.linkElsewhere, count: 2))
     }
 
+    func testCopyAndPasteInTheTreeMoveFilesAndNotText() async throws {
+        let folder = directory.appendingPathComponent("repo")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("docs"), withIntermediateDirectories: true)
+        for name in ["a.txt", "docs/b.txt"] { try "x\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        FilesClipboard.board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { FilesClipboard.board.releaseGlobally(); FilesClipboard.board = .general }
+        let overlay = HtmlOverlay(source: .files(root: folder.path))
+        XCTAssertNil(store.openHtmlOverlay(session.id, pane: nil, overlay: overlay, sizePercent: nil))
+        let page = try XCTUnwrap(registry.viewPage(for: overlay, store: store, backgroundColor: nil) as? FilesPage)
+        page.setOnScreen(true)
+        func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path) }
+
+        _ = await page.openFile("a.txt")
+        page.filesView.copy(nil)
+        XCTAssertEqual(FilesClipboard.files, [folder.path + "/a.txt"])
+        _ = await page.openFile("docs")
+        page.filesView.paste(nil)
+        try await waitFor("the copy is selected") { page.model.tree.selected == "docs/a.txt" }
+        XCTAssertTrue(exists("a.txt") && exists("docs/a.txt"))
+
+        page.filesView.cut(nil)
+        _ = await page.openFile("a.txt")
+        page.filesView.paste(nil)
+        try await waitFor("a taken name is refused") { page.model.refusal != nil }
+        XCTAssertTrue(exists("docs/a.txt"))
+        page.setSizes(true)
+        page.filesView.copy(nil)
+        XCTAssertEqual(FilesClipboard.held?.isCut, true)
+    }
+
     func testAFolderOfAnotherMacNeverOpensThisMacsFileOfTheSamePath() {
         let overlay = HtmlOverlay(source: .files(root: directory.path), replicaOf: UUID())
         let page = registry.viewPage(for: overlay, store: store, backgroundColor: nil)

@@ -87,6 +87,10 @@ extension ControlServer {
                 let (_, folder) = try folder(name, in: scope)
                 let opened = try await FolderOpener.open(folder.path, app: app)
                 return ControlResponse(ok: true, result: ControlResult(id: folder.id.uuidString, text: "opened \(folder.name) in \(opened.name)"))
+            case .openOnGitHub(let name):
+                let (_, folder) = try folder(name, in: scope)
+                let page = try await FolderOpener.openOnGitHub(folder.path)
+                return ControlResponse(ok: true, result: ControlResult(id: folder.id.uuidString, text: "opened \(page.absoluteString)"))
             case .take(let name, let sessions):
                 let (store, folder) = try folder(name, in: scope)
                 let window = library.windowID(for: store)?.uuidString

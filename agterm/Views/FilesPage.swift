@@ -47,7 +47,7 @@ final class FilesPage: OverlayPage {
     private var version: Int?
     private var next: Task<Void, Never>?
     /// picks counts what was asked of the tree, so a slower answer to an earlier one is dropped.
-    private var picks = 0
+    var picks = 0
     /// reading is the newest listing under way or done.
     private var reading: Task<Void, Never>?
     /// opening is what is on its way to the screen, ended when something else is wanted there.
@@ -99,7 +99,7 @@ final class FilesPage: OverlayPage {
                 }
             }
         }
-        guard let owner = FolderOwner(page.source) else { return { _ in .failed(ReviewPageBridge.unreadable) } }
+        guard let owner = FolderOwner(page.source, takesAnyFile: true) else { return { _ in .failed(ReviewPageBridge.unreadable) } }
         return { request in
             let answer = await apart { owner.answer(request) }
             guard case .opened(var opened) = answer else { return answer }
@@ -124,7 +124,7 @@ final class FilesPage: OverlayPage {
     private func wire(to store: AppStore) {
         let id = id
         filesView.setAccessibilityIdentifier("htmlOverlay.page")
-        filesView.onKey = { [weak self] in self?.key($0) ?? false }
+        filesView.onKey = { [weak self] in self?.editKey($0) == true || self?.key($0) == true }
         filesView.onCancel = { [weak self] in self?.cancel() }
         filesView.onFocus = { [weak store] in
             guard let slot = store?.htmlOverlaySlot(id), let pane = slot.pane else { return }

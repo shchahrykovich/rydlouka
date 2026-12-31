@@ -98,6 +98,15 @@ struct FilesTreeView: View {
                     }
                     .padding(.bottom, 6)
                 }
+                .contentShape(Rectangle())
+                .contextMenu {
+                    if model.page?.takesEdits == true {
+                        newItems(nil)
+                        paste(nil)
+                        Divider()
+                    }
+                    refresh
+                }
                 .onChange(of: model.tree.selected) { if let path = model.tree.selected { proxy.scrollTo(path) } }
                 .onChange(of: model.scrollRequest) { if let path = model.tree.selected { proxy.scrollTo(path, anchor: .center) } }
                 .onChange(of: model.tree.filter) { if let path = model.tree.selected { proxy.scrollTo(path) } }
@@ -190,10 +199,48 @@ struct FilesTreeView: View {
 
     @ViewBuilder private func menu(_ row: FileTree.Row) -> some View {
         FilesRowItems(model: model, path: row.path, isFolder: row.kind != .file, isDeleted: row.mark == .deleted)
-        if isFolder(row) || !model.tree.base.isEmpty || model.isGit { Divider() }
+        Divider()
+        if let page = model.page, page.takesEdits {
+            newItems(row)
+            Group {
+                Button("Cut") { page.hold(row.path, isCut: true) }
+                Button("Copy") { page.hold(row.path, isCut: false) }
+            }
+            .disabled(row.mark == .deleted)
+            paste(row)
+            Group {
+                Button("Duplicate") { page.duplicate(row.path) }
+                Divider()
+                Button("Rename…") { page.rename(row) }
+                Button("Move to Trash") { page.trash(row) }
+            }
+            .disabled(row.mark == .deleted)
+            Divider()
+        }
         if isFolder(row) { Button("Show Only This Folder") { model.page?.narrow(to: row.path) } }
         if !model.tree.base.isEmpty { Button("Show the Whole Folder") { model.page?.narrow(to: "") } }
         if model.isGit { Button(model.showsIgnored ? "Hide Ignored Files" : "Show Ignored Files") { model.page?.toggleIgnored() } }
+        refresh
+    }
+
+    // at a row it goes into that folder or beside that file, below the rows into the folder shown
+    @ViewBuilder private func newItems(_ row: FileTree.Row?) -> some View {
+        if let page = model.page {
+            let folder = page.folder(at: row)
+            Button("New File…") { page.make(isFolder: false, in: folder) }
+            Button("New Folder…") { page.make(isFolder: true, in: folder) }
+            Divider()
+        }
+    }
+
+    private func paste(_ row: FileTree.Row?) -> some View {
+        Button("Paste") { if let page = model.page { page.paste(into: page.folder(at: row)) } }
+    }
+
+    private var refresh: some View {
+        Button("Refresh") {
+            if let page = model.page, let store = page.store { HtmlOverlayRegistry.shared.reload(page.id, target: .current, store: store) }
+        }
     }
 
     private func isFolder(_ row: FileTree.Row) -> Bool { row.kind == .folder && model.tree.filter.isEmpty }

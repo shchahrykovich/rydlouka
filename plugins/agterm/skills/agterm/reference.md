@@ -3175,9 +3175,10 @@ Folders of a workspace, listed in the sidebar beside its sessions. Nothing runs 
   `sessions`; `session move <workspace>` takes a session out again.
 - `agtermctl folder move FOLDER --to up|down|top|bottom [--workspace W]` - its place among the folders of its workspace, read back
   from the order of `folder list` and of the tree's `folders`.
-- `agtermctl folder open FOLDER [--app APP] [--workspace W]` - open the folder in an app of this Mac and print which one. Without
+- `agtermctl folder open FOLDER [--app APP | --github] [--workspace W]` - open the folder in an app of this Mac and print which one. Without
   `--app` it is the app the user chose in Settings ▸ Interface ▸ Open folders in, Finder by default. `--app` takes a name as Finder
   shows it (`Zed`), a bundle id (`dev.zed.Zed`) or the path of an `.app`, and leaves the setting alone.
+  `--github` opens the folder's page on GitHub in the browser and prints its address; refused for a folder not in a repository there.
 - `agtermctl folder buttons VERB FOLDER ...` - the buttons the folder's sidebar row shows on hover. Verbs, options and limits as for
   `workspace buttons`, with the built-in buttons `open`, `claude` and `terminal`. A folder that has the name of its workspace can share
   its row: the command then changes that row, and `place` in the answer is `workspace`. Read back from `buttons` of the folder node.

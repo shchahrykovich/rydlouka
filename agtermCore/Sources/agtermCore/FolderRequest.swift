@@ -22,6 +22,8 @@ public enum FolderRequest: Codable, Sendable {
     case committed(root: String, commit: String?, path: String)
     /// committedAll asks for several files' lines at once. An older owner does not know it and is asked for each file.
     case committedAll(root: String, commit: String?, paths: [String])
+    /// edit changes files. An older owner does not know it.
+    case edit(root: String, FolderEdit)
 }
 
 /// FolderAnswer answers a `FolderRequest`.
@@ -41,6 +43,8 @@ public enum FolderAnswer: Codable, Sendable {
     case change(FolderChange)
     /// changes has the files read together by path; one that is not there is to be asked for with `committed`.
     case changes([String: FileChanges])
+    /// edited names the file to show, nil when it is gone.
+    case edited(String?)
     case failed(String)
 
     /// unread is why the folder could not be read, nil for any answer made from it. A review's copies listed alone count as
