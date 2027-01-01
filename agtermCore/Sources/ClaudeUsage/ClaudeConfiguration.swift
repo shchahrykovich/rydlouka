@@ -64,11 +64,16 @@ public struct ClaudeConfiguration: Codable, Equatable, Sendable, Identifiable {
         return (arguments.isEmpty ? words : words + [arguments]).joined(separator: " ")
     }
 
-    /// The command of a new session in a terminal.
-    public var launchCommand: String { shellCommand(arguments) }
+    /// The command of a new session in a terminal, which can also work in `directories`.
+    public func launchCommand(adding directories: [String] = []) -> String { shellCommand(arguments + Self.added(directories)) }
 
     /// The command that opens a past session again.
-    public func resumeCommand(_ session: String) -> String { shellCommand("--resume " + Self.quoted(session) + " " + arguments) }
+    public func resumeCommand(_ session: String, adding directories: [String] = []) -> String {
+        shellCommand("--resume " + Self.quoted(session) + " " + arguments + Self.added(directories))
+    }
+
+    /// `--add-dir` takes every word up to the next option, so each directory has its own and they come last.
+    private static func added(_ directories: [String]) -> String { directories.map { " --add-dir " + quoted($0) }.joined() }
 
     /// `command` run by the user's interactive login shell, where the PATH is the one they know. Claude Code takes
     /// the place of the shell. zsh starts without job control: the pane then has no captured program, so a restart

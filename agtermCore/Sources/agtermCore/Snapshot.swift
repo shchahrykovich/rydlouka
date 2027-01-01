@@ -128,6 +128,8 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     public var folders: [WorkspaceFolder]?
     /// The hover buttons of the workspace's row; absent while it has the default ones.
     public var buttons: [RowButton]?
+    /// The folder set for the workspace itself; absent while it follows Settings.
+    public var directory: String?
     /// The jobs shown in the workspace; absent when it has none.
     public var automations: [WorkspaceAutomation]?
     /// attached holds the workspace's rows attached from another host; nil when it has none.
@@ -151,7 +153,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sessions, collapsed, tint, icon, folders, buttons, automations, attached, root, usedAt, sunk
+        case id, name, sessions, collapsed, tint, icon, folders, buttons, directory, automations, attached, root, usedAt, sunk
     }
 
     /// Custom decode so `collapsed` is LOSSY, matching the other two snapshot types: the synthesized
@@ -167,6 +169,7 @@ public struct WorkspaceSnapshot: Codable, Equatable, Sendable {
         icon = (try? c.decodeIfPresent(RowIcon.self, forKey: .icon)) ?? nil
         folders = (try? c.decodeIfPresent([WorkspaceFolder].self, forKey: .folders)) ?? nil
         buttons = c.rowButtons(forKey: .buttons)
+        directory = (try? c.decodeIfPresent(String.self, forKey: .directory)) ?? nil
         automations = (try? c.decodeIfPresent([WorkspaceAutomation].self, forKey: .automations)) ?? nil
         usedAt = (try? c.decodeIfPresent(Double.self, forKey: .usedAt)) ?? nil
         sunk = (try? c.decodeIfPresent(Bool.self, forKey: .sunk)) ?? nil

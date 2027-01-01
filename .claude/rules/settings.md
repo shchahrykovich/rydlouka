@@ -282,6 +282,12 @@ paths:
   `newSessionDirectorySource`: the selection only when it is in the destination workspace, else that
   workspace's most recent session (its first when none is recent); only an empty workspace takes the
   selection. Setters save only. Control `session.new --cwd` remains explicit and ignores this setting.
+- `workspaceFolderTemplate` gives each workspace a folder of its own (`AppSettings.workspaceDirectory(named:home:)`): `{workspace}` is
+  the name, kept to one path component. `AppActions.workspaceDirectoryPath` is the one order: the folder set for the workspace
+  (`Workspace.directory`, `workspace.directory`), then, with a template, the folder its row stands for, then the template's.
+  `resolvedNewSessionCwd` asks it first and makes the folder, so every workspace-level creation path opens there; a Claude Code
+  started there gets the workspace's folders as `--add-dir` (`foldersBeside`). Local windows only, approved by the user.
+  The template has no control form, like `newSessionDirectory`.
 - `cursorStyle` is a raw string that `effectiveCursorStyle` recognizes only as `block|bar|underline`, and
   `cursorBlink` is ghostty's own `?bool`. Unlike the two keys above, neither is emitted unconditionally:
   only a RECOGNIZED style emits `cursor-style`, and `cursorBlink` emits whenever it is non-nil.

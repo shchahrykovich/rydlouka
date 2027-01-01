@@ -18,6 +18,8 @@ public struct Workspace: Identifiable {
     public internal(set) var folders: [WorkspaceFolder] = []
     /// The hover buttons of the workspace's row (`workspace.buttons`); nil is the default set.
     public internal(set) var buttons: [RowButton]?
+    /// The folder set for the workspace itself (`workspace.directory`), where its own sessions open; nil follows Settings.
+    public internal(set) var directory: String?
     /// The jobs of Automations shown in the workspace (`resource.add`). Never in the root.
     public internal(set) var automations: [WorkspaceAutomation] = []
     /// Whether this is the window's implicit root container, whose sessions are shown at the top level of

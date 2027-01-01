@@ -167,6 +167,7 @@ private struct GeneralSettingsView: View {
                             .accessibilityIdentifier("settings-new-session-choose")
                     }
                 }
+                WorkspaceFolderSettingRow(model: model)
                 Picker(selection: newSessionPlacement) {
                     Text("At the end of the workspace").tag(AppSettings.NewSessionPlacement.end)
                     Text("After the current session").tag(AppSettings.NewSessionPlacement.afterCurrent)

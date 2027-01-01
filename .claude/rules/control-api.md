@@ -275,7 +275,7 @@ renumbering. Do not reintroduce a count anywhere.
   off its socket also needs a stream case in `Call.run` so the CLI relays frames after printing the reply.
 - `tree`, `events.read`
 - `workspace.new`, `.rename`, `.delete`, `.select`, `.go`, `.move`, `.focus`, `.filter`, `.flag`, `.collapse`,
-  `.expand`, `.tint`, `.icon`
+  `.expand`, `.tint`, `.icon`, `.directory`
 - `session.new`, `.duplicate`, `.remote.new`, `.companion.new`, `.companion.page`, `.companion.duplicate`, `.companion.convert`, `.companion.move`, `.companion.promote`, `.companion.page.attach`, `.page`, `.collapse`, `.expand`, `.close`, `.close.checked`, `.terminate`, `.select`, `.rename`, `.reveal`, `.move`, `.type`, `.split`,
   `.split.close`, `.split.close.pane`, `.swap`, `.lead`,
   `.scratch`, `.focus`, `.resize`, `.go`, `.copy`, `.paste`, `.paste.text`, `.selectall`, `.text`, `.search`, `.status`,
@@ -464,6 +464,9 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - `folder.open` opens the folder through `FolderOpener`, the seam of the row's open button and menu item. It changes no state, so
   its read-back is the reply's `text`, naming the app that opened it, or with `--github` (`mode`) the address. `ChatClaude.tools` leaves it out: Rydlouka does not open
   apps on the user's screen.
+- `workspace.directory` rides `FolderCommand.own`, so it resolves its workspace as `folder.add` does. It sets `Workspace.directory`,
+  clears it with `mode: clear`, or only reads; the reply's `text` is the folder in use ([[settings]] owns the order), and the
+  workspace node's `directory` reads back the set one alone. Local windows only. `ChatClaude.tools` leaves it out.
 - `workspace.buttons` and `folder.buttons` take the verb in `mode` and the rest in `args.rowButton`; `RowButtonChange.applied` owns
   every rule of a set, and a set equal to the default one is stored as nil. Local windows only, approved by the user: a remote
   window keeps the default buttons. `press` refuses a built-in button, which has a command of its own, and never selects.

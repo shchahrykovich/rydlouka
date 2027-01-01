@@ -228,11 +228,12 @@ struct ConfigurationTests {
 
     @Test func launchCommands() throws {
         var books = ClaudeConfiguration(id: "books", name: "Books", folder: "/Users/me/my books", arguments: "--model opus")
-        #expect(books.launchCommand == "env CLAUDE_CONFIG_DIR='/Users/me/my books' claude --model opus")
+        #expect(books.launchCommand() == "env CLAUDE_CONFIG_DIR='/Users/me/my books' claude --model opus")
+        #expect(books.launchCommand(adding: ["/p/a", "/p/it's b"]).hasSuffix(#"claude --model opus --add-dir /p/a --add-dir '/p/it'\''s b'"#))
         books.folder = "/b"
         books.arguments = ""
-        #expect(books.launchCommand == "env CLAUDE_CONFIG_DIR=/b claude")
-        #expect(ClaudeConfiguration.standard.launchCommand == "env -u CLAUDE_CONFIG_DIR claude")
+        #expect(books.launchCommand() == "env CLAUDE_CONFIG_DIR=/b claude")
+        #expect(ClaudeConfiguration.standard.launchCommand() == "env -u CLAUDE_CONFIG_DIR claude")
         #expect(ClaudeConfiguration.standard.resumeCommand("a-1") == "env -u CLAUDE_CONFIG_DIR claude --resume a-1")
         #expect(ClaudeConfiguration.terminalCommand("env 'a b'", in: "/w", shell: "/bin/zsh").hasPrefix("/bin/zsh +m -lic 'exec /bin/sh -c "))
         #expect(ClaudeConfiguration.terminalCommand("env", in: "/w", shell: "/opt/fish") == #"/opt/fish -lic 'exec /bin/sh -c '\''cd /w && exec env'\'''"#)

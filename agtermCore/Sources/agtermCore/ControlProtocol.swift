@@ -207,7 +207,7 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case routerAdd = "router.add", routerRemove = "router.remove", routerList = "router.list", routerStatus = "router.status", routerTrust = "router.trust"
     /// folder.* and chat.* work in windows of this Mac alone; a chat is addressed by its number.
     case folderAdd = "folder.add", folderRemove = "folder.remove", folderList = "folder.list", folderShow = "folder.show", folderTask = "folder.task",
-         folderMove = "folder.move", folderSession = "folder.session", folderTake = "folder.take"
+         folderMove = "folder.move", folderSession = "folder.session", folderTake = "folder.take", workspaceDirectory = "workspace.directory"
     case folderOpen = "folder.open", folderButtons = "folder.buttons", workspaceButtons = "workspace.buttons", resourceList = "resource.list", resourceShow = "resource.show",
          resourceAdd = "resource.add", resourceSet = "resource.set", resourceStart = "resource.start", resourceStop = "resource.stop", resourceRemove = "resource.remove"
     case chatList = "chat.list", chatNew = "chat.new", chatSend = "chat.send", chatRead = "chat.read", chatShow = "chat.show", chatRename = "chat.rename", chatRemove = "chat.remove"

@@ -1,4 +1,5 @@
 import ArgumentParser
+import Foundation
 import agtermCore
 
 // MARK: - workspace
@@ -7,8 +8,31 @@ struct Workspace: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Workspace commands.",
         subcommands: [New.self, Rename.self, Delete.self, Detach.self, Reattach.self, Select.self, Go.self, Move.self, Focus.self, Filter.self,
-                      FlagCommand.self, Collapse.self, Expand.self, Tint.self, Icon.self, RowButtons<WorkspaceRowOptions>.self]
+                      FlagCommand.self, Collapse.self, Expand.self, Tint.self, Icon.self, RowButtons<WorkspaceRowOptions>.self, Directory.self]
     )
+
+    struct Directory: RequestCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Print or set the folder of the workspace itself.",
+            discussion: "A new session of the workspace opens in this folder, and Claude Code started there also gets the workspace's "
+                + "folders. Without a folder set for it, the workspace takes the one Settings gives. With no argument the command prints the folder in use."
+        )
+        @Argument(help: "The folder on disk to set.") var path: String?
+        @Flag(name: .long, help: "Go back to the folder Settings gives.") var clear = false
+        @Option(name: .long, help: "Workspace id, unique prefix, or 'active' (default: the calling session's, then the active one).") var workspace: String?
+        @OptionGroup var options: ClientOptions
+
+        func validate() throws {
+            if clear, path != nil { throw ValidationError("use either a path or --clear, not both") }
+        }
+
+        func makeRequest() throws -> ControlRequest {
+            var args = arguments(options, workspace: workspace)
+            args.path = path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).standardizedFileURL.path }
+            args.mode = clear ? "clear" : nil
+            return ControlRequest(cmd: .workspaceDirectory, args: args)
+        }
+    }
 
     struct New: RequestCommand {
         static let configuration = CommandConfiguration(abstract: "Create a workspace.")

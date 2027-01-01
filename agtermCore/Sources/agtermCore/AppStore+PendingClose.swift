@@ -541,6 +541,7 @@ extension AppStore {
             workspace.icon = close.workspace.icon
             workspace.folders = close.workspace.folders
             workspace.buttons = close.workspace.buttons
+            workspace.directory = close.workspace.directory
             workspace.automations = close.workspace.automations
             return workspace
         }
@@ -550,6 +551,7 @@ extension AppStore {
             workspace.icon = snapshot.icon
             workspace.folders = snapshot.folders ?? []
             workspace.buttons = snapshot.buttons
+            workspace.directory = snapshot.directory
             workspace.automations = snapshot.automations ?? []
             return workspace
         }

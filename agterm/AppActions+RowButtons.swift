@@ -10,7 +10,7 @@ struct RowPlace {
 
 extension AppActions {
     /// The folder that shares the row of its workspace, having its name and no channel beside it.
-    private func sharedFolder(of workspace: Workspace) -> WorkspaceFolder? {
+    func sharedFolder(of workspace: Workspace) -> WorkspaceFolder? {
         chats?.channels(of: workspace.id).isEmpty == false ? nil : workspace.folderOfTheSameName
     }
 

@@ -1549,6 +1549,7 @@ A build at 62%, a test run stopped on an error at 30%, and a paused sync at 70%.
 <li><strong>Quick terminal size</strong>: the quick terminal's share of the screen (<a href="#terminals-quick">Quick terminal</a>).</li>
 <li><strong>ssh program</strong>: the ssh that connects to other Macs and servers (<a href="#remote-sessions-ssh">Which ssh is used</a>).</li>
 <li>Where a new session opens: your home directory (default), the current session's directory, or a folder you pick; and whether New Session adds it at the end of the workspace or right after the current session.</li>
+<li><strong>Workspace folder</strong>: where the folder of each workspace itself is, such as <code>~/Projects/workspaces/{workspace}</code> (<a href="#workspace-folder">Workspace folder</a>). Empty by default.</li>
 <li><strong>Restore mode</strong>: fresh shells, re-run commands, or Live sessions (<a href="#restore">Restore &amp; persistence</a>).</li>
 <li>An optional confirmation before closing a session.</li>
 <li><strong>Close dev servers with the program that started them</strong> (on by default); see <a href="#router-life">How long a name lasts</a>.</li>
@@ -3321,6 +3322,18 @@ timeout = 5</code></pre>
 <pre class="bash"><code>agtermctl folder show site --file index.html
 agtermctl folder show site --list sizes
 agtermctl folder show site --list history</code></pre>
+<h4 id="workspace-folder">Workspace folder</h4>
+<p>A workspace can have a folder of its own, apart from the folders listed in it. A new session of the workspace opens there: New Session, the workspace row's <strong>+</strong> and Claude buttons, and your own row buttons. Claude Code started there also gets every folder of the workspace, as <code>--add-dir</code>, so one session works on the whole project.</p>
+<ul>
+<li>To give every workspace such a folder, fill in <strong>Workspace folder</strong> in <a href="#settings-general">Settings ▸ General</a>. <code>{workspace}</code> stands for the workspace's name; a path without it gets the name as its last part. With <code>~/Projects/workspaces/{workspace}</code>, the workspace <code>shop</code> opens its sessions in <code>~/Projects/workspaces/shop</code>. agterm makes the folder when it is first needed.</li>
+<li>To set the folder of one workspace, right-click the workspace and choose <strong>Workspace Folder ▸ Choose…</strong>. The first line of that menu shows the folder in use, and <strong>Use the Folder from Settings</strong> goes back.</li>
+<li>A workspace that is <a href="#workspaces-sidebar">one row with its folder</a> keeps opening sessions in that folder, unless you choose another one for it.</li>
+<li>A workspace with no folder of its own, and top-level sessions, open where <strong>New sessions open in</strong> says.</li>
+</ul>
+<pre class="bash"><code>agtermctl workspace directory
+agtermctl workspace directory ~/Projects/shop-all --workspace WORKSPACE_ID
+agtermctl workspace directory --clear</code></pre>
+<p>Workspace folders work in windows of this Mac only.</p>
 <p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
 <p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, <strong>Open on GitHub</strong> when the folder is in a repository from there, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>
 <p>To list an open session under a folder, drag it onto the folder or between its sessions, or right-click it and choose the folder in <strong>Move to</strong>. Only its place in the sidebar changes: it goes on in its own directory, and the folder's agent stays the one that got its tasks there. To take it out, drag it to the workspace or choose the workspace in <strong>Move to</strong>.</p>

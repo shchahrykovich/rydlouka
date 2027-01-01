@@ -132,6 +132,24 @@ extension AppStore {
         return .success(folder)
     }
 
+    /// Sets the folder of the workspace itself, which must be on disk; nil goes back to the one Settings gives.
+    @discardableResult
+    public func setDirectory(_ path: String?, ofWorkspace workspaceID: UUID) -> Result<String?, WorkspaceFolderRefusal> {
+        guard takesFoldersAndChannels else { return .failure(.remote) }
+        guard workspaces.contains(where: { $0.id == workspaceID }) else { return .failure(.noSuchWorkspace) }
+        guard let index = namedWorkspaceIndex(of: workspaceID) else { return .failure(.topLevel) }
+        let expanded = path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).standardizedFileURL.path }
+        var isDirectory: ObjCBool = false
+        if let path, let expanded, !FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory) || !isDirectory.boolValue {
+            return .failure(.noSuchDirectory(path))
+        }
+        guard workspaces[index].directory != expanded else { return .success(expanded) }
+        workspaces[index].directory = expanded
+        save()
+        scheduleTreeChanged()
+        return .success(expanded)
+    }
+
     /// Takes a folder out of its workspace. Its files stay on disk and its sessions stay open among the others.
     @discardableResult
     public func removeFolder(_ id: UUID) -> Bool {

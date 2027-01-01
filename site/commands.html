@@ -953,6 +953,20 @@ done</code></pre>
           </div>
 
           <div class="cmd">
+            <div class="sig">agtermctl workspace directory [PATH | --clear] [--workspace W] [--window W]</div>
+            <div class="wire">workspace.directory</div>
+            <p>
+              The folder of the workspace itself, where its new sessions open; Claude Code started there also gets the
+              workspace's folders. <code>PATH</code> sets a folder that is on disk, and <code>--clear</code> goes back to
+              the one <a href="/docs#workspace-folder">Settings</a> gives. With neither, the command only prints the
+              folder in use, or <code>no folder of its own</code>. Without <code>--workspace</code> it is the calling
+              session's workspace, then the active one. Windows of this Mac only; top-level sessions have no such folder.
+              <strong>Returns</strong> <code>result.id</code>, the workspace, and <code>result.text</code>, the folder in
+              use. Read back via <code>directory</code> of the workspace node, omitted while no folder is set for it.
+            </p>
+          </div>
+
+          <div class="cmd">
             <div class="sig">agtermctl workspace collapse [--target T] [--window W]</div>
             <div class="wire">workspace.collapse</div>
             <p>

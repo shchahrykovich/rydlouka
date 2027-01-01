@@ -386,7 +386,8 @@ omitted until known and in a window of another host) and `sunk` (`true` once it 
 unused for 3 days, at launch or when the window lost focus; `workspace move` takes it back up), `tint`/`tintOn` (the workspace row's own
 tint, the read side of `workspace tint`; both omitted when untinted), `icon` (the workspace row's own icon images, the
 read side of `workspace icon`, shaped as on a session; omitted for the grid glyph), `buttons` (the row's own hover buttons, the read
-side of `workspace buttons`; omitted for the default set), and `root` (`true` on the one node holding the
+side of `workspace buttons`; omitted for the default set), `directory` (the folder set for the workspace itself, the read side of
+`workspace directory`; omitted while it takes the one from Settings), and `root` (`true` on the one node holding the
 window's top-level sessions, the sessions outside any workspace: its `name` is empty, it comes last in `workspaces` and
 shows first in the sidebar; omitted on every named workspace).
 
@@ -577,6 +578,12 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
     `AGT_WORKSPACE_NAME`, `AGT_WINDOW_ID`, `AGT_WINDOW_NAME`, `AGT_SOCKET` and, for a folder, `AGT_FOLDER_ID` and `AGT_FOLDER_NAME`.
   - At most 10 buttons. `result.rowButtons` has `place`, `id`, `name`, `custom`, `buttons` and `hidden` (built-in ones that do not show
     now: off in Settings, or no folder to open). Read back from `buttons` of the workspace node, omitted for the default set.
+- `workspace directory [PATH | --clear] [--workspace W] [--window W]` - the folder of the workspace itself. A new session of the
+  workspace opens there, and Claude Code started there also gets the workspace's folders (`--add-dir`), so it works on the whole
+  project. `PATH` sets a folder that is on disk; `--clear` goes back to the one Settings ▸ General ▸ Workspace folder gives
+  (a path where `{workspace}` is the workspace's name). With neither it prints the folder in use, or `no folder of its own`.
+  Default workspace: the calling session's, then the active one. Windows of this Mac only. Returns the workspace id and the folder
+  as `result.text`. Read back from `directory` of the workspace node.
 - `icon get NAME` - print one icon image named in a tree `icon`, as base64 under `--json` (`result.iconData`).
 - `workspace collapse [--target] [--window W]` — collapse ONE workspace's subtree in the sidebar tree
   (hide its sessions); returns the workspace id. The per-workspace counterpart of `sidebar collapse`

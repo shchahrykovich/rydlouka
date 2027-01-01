@@ -9,14 +9,16 @@ extension AppActions {
 
     func newClaudeSession(_ configuration: ClaudeConfiguration) {
         guard let store, let workspace = store.currentWorkspaceID else { return }
-        openClaude(configuration.launchCommand, directory: resolvedNewSessionCwd(in: workspace, store: store))
+        let directory = resolvedNewSessionCwd(in: workspace, store: store)
+        openClaude(configuration.launchCommand(adding: foldersBeside(directory, in: workspace, store: store)), directory: directory)
     }
 
     /// A sidebar row's Claude button: the session goes into that row's workspace, or into its folder, in the row's window.
     func newClaudeSession(inWorkspace workspace: UUID, folder: WorkspaceFolder?, of store: AppStore) {
         guard let configuration = claudeUsage?.configurations.forNewSession else { return }
         let directory = folder?.path ?? resolvedNewSessionCwd(in: workspace, store: store)
-        openClaude(configuration.launchCommand, directory: directory, in: store, workspace: workspace, folderID: folder?.id)
+        let beside = folder == nil ? foldersBeside(directory, in: workspace, store: store) : []
+        openClaude(configuration.launchCommand(adding: beside), directory: directory, in: store, workspace: workspace, folderID: folder?.id)
     }
 
     /// Opens a session in which Claude Code asks for a login.
@@ -28,7 +30,8 @@ extension AppActions {
     /// Opens a past session again, in its own folder.
     func resume(_ session: UsageSession, with configuration: ClaudeConfiguration) {
         let exists = FileManager.default.fileExists(atPath: session.directory)
-        openClaude(configuration.resumeCommand(session.id), directory: exists ? session.directory : NSHomeDirectory())
+        let folders = store.flatMap { store in store.currentWorkspaceID.map { foldersBeside(session.directory, in: $0, store: store) } } ?? []
+        openClaude(configuration.resumeCommand(session.id, adding: folders), directory: exists ? session.directory : NSHomeDirectory())
     }
 
     private func openClaude(_ command: String, directory: String) {

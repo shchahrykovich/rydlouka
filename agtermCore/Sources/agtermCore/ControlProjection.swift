@@ -876,6 +876,8 @@ public struct ControlWorkspaceNode: Codable, Sendable, Equatable {
     public var folders: [ControlFolderNode]?
     /// The hover buttons of its row when they are not the default ones (`workspace.buttons`).
     public var buttons: [RowButton]?
+    /// The folder set for the workspace itself (`workspace.directory`); omitted while it follows Settings.
+    public var directory: String?
     /// The jobs shown in the workspace (`resource.add`); omitted when it has none.
     public var automations: [ControlResourceNode]?
     /// When the user last used it, in Unix time; omitted before the first use is known and in a window of another host.

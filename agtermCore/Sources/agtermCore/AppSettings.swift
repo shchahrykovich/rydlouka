@@ -532,6 +532,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var newSessionDirectory: String?
     /// The fixed directory used when `newSessionDirectory` is `custom`; nil/empty falls back to home.
     public var newSessionCustomDirectory: String?
+    /// Where a workspace's own folder is when none is set for it (`workspaceDirectory(named:home:)`); nil/blank = none.
+    public var workspaceFolderTemplate: String?
     /// newSessionPlacement stores a `NewSessionPlacement` raw value; nil means `end`.
     public var newSessionPlacement: String?
     /// Whether a GUI session close (⌘W, the File/palette Close Session, the sidebar row's Close) confirms
@@ -645,7 +647,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 blockedStatusSoundName: String? = nil, statusReset: String? = nil, badgeReset: String? = nil,
                 rightClickPaste: Bool? = nil,
                 workspaceRowClickExpands: Bool? = nil, foldInactiveWorkspaces: Bool? = nil,
-                newSessionDirectory: String? = nil, newSessionCustomDirectory: String? = nil,
+                newSessionDirectory: String? = nil, newSessionCustomDirectory: String? = nil, workspaceFolderTemplate: String? = nil,
                 newSessionPlacement: String? = nil,
                 confirmCloseSession: Bool? = nil, confirmQuit: Bool? = nil, closeGraceUndoEnabled: Bool? = nil,
                 autoFollowAttention: String? = nil,
@@ -708,6 +710,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.foldInactiveWorkspaces = foldInactiveWorkspaces
         self.newSessionDirectory = newSessionDirectory
         self.newSessionCustomDirectory = newSessionCustomDirectory
+        self.workspaceFolderTemplate = workspaceFolderTemplate
         self.newSessionPlacement = newSessionPlacement
         self.confirmCloseSession = confirmCloseSession
         self.confirmQuit = confirmQuit
@@ -844,35 +847,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         }
         guard let hex = stored?.trimmingCharacters(in: .whitespaces), WatermarkConfig.isValidColorHex(hex) else { return nil }
         return hex
-    }
-
-    /// The working directory a new session opens in, resolving `newSessionDirectory` against the supplied
-    /// `currentSessionCwd` (the focused-pane cwd of `AppStore.newSessionDirectorySource`) and home.
-    /// An unknown/nil mode, a blank `currentSessionCwd`, or a blank custom path all fall back to home.
-    /// Host-free so `AppActions` and the tests share one resolution.
-    public func resolveNewSessionCwd(currentSessionCwd: String?, home: String) -> String {
-        switch NewSessionDirectory(rawValue: newSessionDirectory ?? "") ?? .home {
-        case .home:
-            return home
-        case .currentSession:
-            guard let cwd = currentSessionCwd, !cwd.isEmpty else { return home }
-            return cwd
-        case .custom:
-            guard let dir = newSessionCustomDirectory, !dir.isEmpty else { return home }
-            return dir
-        }
-    }
-
-    /// remoteNewSessionCwd is the directory a new session in a remote window asks its server for, nil for the
-    /// server's default: the current row's directory and a custom directory are sent as they are, and home is the
-    /// server account's own.
-    public func remoteNewSessionCwd(currentSessionCwd: String?) -> String? {
-        let cwd: String? = switch NewSessionDirectory(rawValue: newSessionDirectory ?? "") ?? .home {
-        case .home: nil
-        case .currentSession: currentSessionCwd
-        case .custom: newSessionCustomDirectory
-        }
-        return cwd?.isEmpty == false ? cwd : nil
     }
 
     /// The SwiftUI overlay opacity for an inactive-pane mute strength, clamped and scaled by 0.08 (the

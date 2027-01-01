@@ -352,6 +352,7 @@ final class SettingsModel {
     func setNewSessionDirectory(_ value: String?) { settings.newSessionDirectory = value; try? save() }
     /// Persist the fixed directory used when `newSessionDirectory` is `custom` (nil/empty falls back to home).
     func setNewSessionCustomDirectory(_ value: String?) { settings.newSessionCustomDirectory = value; try? save() }
+    func setWorkspaceFolderTemplate(_ value: String?) { settings.workspaceFolderTemplate = value; try? save() }
     /// setNewSessionPlacement persists placement for future session creation; nil restores `end`.
     func setNewSessionPlacement(_ value: String?) { settings.newSessionPlacement = value; try? save() }
     func saveSshProgram(_ value: String?) { settings.sshProgram = value; try? save() }

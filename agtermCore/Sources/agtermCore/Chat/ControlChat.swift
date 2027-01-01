@@ -114,6 +114,14 @@ public enum FolderCommand: Equatable, Sendable {
     case open(String, app: String?)
     /// Opens the folder's page on GitHub in the browser.
     case openOnGitHub(String)
+    /// `workspace.directory`: changes the folder of the workspace itself, or only reads it.
+    case own(WorkspaceDirectoryChange?)
+}
+
+public enum WorkspaceDirectoryChange: Equatable, Sendable {
+    case set(String)
+    /// Back to the folder Settings gives.
+    case clear
 }
 
 public enum ChatCommand: Equatable, Sendable {
@@ -145,6 +153,14 @@ extension ControlDispatcher {
             command = .add(path: path)
         case .folderList:
             command = .list
+        case .workspaceDirectory:
+            switch (args?.path?.trimmedOrNil, args?.mode) {
+            case (nil, nil): command = .own(nil)
+            case (nil, "clear"): command = .own(.clear)
+            case (let path?, nil) where path.hasPrefix("/") || path.hasPrefix("~"): command = .own(.set(path))
+            case (_?, nil): return ControlResponse(ok: false, error: "workspace.directory requires an absolute path")
+            default: return ControlResponse(ok: false, error: "workspace.directory takes a path or the mode clear")
+            }
         default:
             guard let target else { return ControlResponse(ok: false, error: "\(request.cmd.rawValue) requires a folder name or id") }
             switch request.cmd {

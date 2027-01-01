@@ -55,6 +55,15 @@ extension ControlServer {
                 let (store, workspace) = try workspace(of: scope)
                 let folder = try store.addFolder(path, toWorkspace: workspace.id).get()
                 return try answer(folder.id, in: store)
+            case .own(let change):
+                let (store, workspace) = try workspace(of: scope)
+                switch change {
+                case .set(let path): _ = try store.setDirectory(path, ofWorkspace: workspace.id).get()
+                case .clear: _ = try store.setDirectory(nil, ofWorkspace: workspace.id).get()
+                case nil: break
+                }
+                let path = actions.workspaceDirectoryPath(of: workspace.id, store: store)
+                return ControlResponse(ok: true, result: ControlResult(id: workspace.id.uuidString, text: path ?? "no folder of its own"))
             case .remove(let name):
                 let (store, folder) = try folder(name, in: scope)
                 store.removeFolder(folder.id)

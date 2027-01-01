@@ -183,6 +183,46 @@ extension WorkspaceSidebar.Coordinator {
         addFolder(path, toWorkspace: id)
     }
 
+    /// "Workspace Folder": the folder of the workspace itself, with the one in use on its first line.
+    func workspaceFolderItem(for node: SidebarNode) -> NSMenuItem {
+        let item = NSMenuItem(title: "Workspace Folder", action: nil, keyEquivalent: "")
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let path = actions.workspaceDirectoryPath(of: node.id, store: store)
+        let shown = NSMenuItem(title: path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "None", action: nil, keyEquivalent: "")
+        shown.isEnabled = false
+        let choose = NSMenuItem(title: "Choose…", action: #selector(menuChooseWorkspaceFolder(_:)), keyEquivalent: "")
+        let clear = NSMenuItem(title: "Use the Folder from Settings", action: #selector(menuClearWorkspaceFolder(_:)), keyEquivalent: "")
+        for entry in [choose, clear] {
+            entry.target = self
+            entry.representedObject = node
+        }
+        clear.isEnabled = store.workspaces.first { $0.id == node.id }?.directory != nil
+        [shown, .separator(), choose, clear].forEach(menu.addItem)
+        item.submenu = menu
+        item.isEnabled = store.takesFoldersAndChannels
+        return item
+    }
+
+    @objc private func menuChooseWorkspaceFolder(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = DirectoryPanelDefaults.url(paths: actions.workspaceDirectoryPath(of: node.id, store: store), store.activeSession?.focusedCwd)
+        panel.prompt = "Choose"
+        panel.message = "Choose the folder of this workspace"
+        guard panel.runModal() == .OK, let path = panel.url?.path else { return }
+        if case .failure = store.setDirectory(path, ofWorkspace: node.id) { NSSound.beep() }
+    }
+
+    @objc private func menuClearWorkspaceFolder(_ sender: NSMenuItem) {
+        guard let node = sender.representedObject as? SidebarNode else { return }
+        store.setDirectory(nil, ofWorkspace: node.id)
+    }
+
     static func folderFromPanel(_ store: AppStore) -> String? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

@@ -148,10 +148,11 @@ final class AppActions {
     }
 
     /// The cwd for a new session: the new-session-directory setting (home / the current session's cwd / a
-    /// fixed custom dir) resolved against the focused-pane cwd of `workspaceID`'s directory source in the
-    /// supplied store, home when `settingsModel` isn't wired. Read as the `addSession` argument, so it
+    /// fixed custom dir / the workspace's own) resolved against the focused-pane cwd of `workspaceID`'s directory
+    /// source in the supplied store, home when `settingsModel` isn't wired. Read as the `addSession` argument, so it
     /// captures the cwd BEFORE the new session exists.
     func resolvedNewSessionCwd(in workspaceID: UUID, store: AppStore) -> String {
+        if let own = workspaceDirectory(of: workspaceID, store: store) { return own }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let source = store.newSessionDirectorySource(inWorkspace: workspaceID)
         let current = source.map { $0.localWorkingDirectory(reported: $0.focusedCwd, homeDirectory: home) }

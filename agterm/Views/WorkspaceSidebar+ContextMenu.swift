@@ -286,6 +286,7 @@ extension WorkspaceSidebar.Coordinator {
             addFolder.representedObject = node
             addFolder.isEnabled = store.takesFoldersAndChannels
             menu.addItem(addFolder)
+            menu.addItem(workspaceFolderItem(for: node))
             addResourceItems(toWorkspace: node.id).forEach(menu.addItem)
             menu.addItem(addAutomationItem(toWorkspace: node.id))
             // the one per-row fold that survives a hidden chevron with row click turned off.
