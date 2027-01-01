@@ -27,7 +27,10 @@ struct Workspace: ParsableCommand {
         }
 
         func makeRequest() throws -> ControlRequest {
-            var args = arguments(options, workspace: workspace)
+            // `arguments(_:workspace:)` is compiled for macOS only, and this file also builds on Linux
+            var args = options.withWindow(ControlArgs(workspace: workspace)) ?? ControlArgs()
+            args.session = ProcessInfo.processInfo.environment["AGTERM_SESSION_ID"]?.trimmingCharacters(in: .whitespaces)
+            if args.session?.isEmpty == true { args.session = nil }
             args.path = path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).standardizedFileURL.path }
             args.mode = clear ? "clear" : nil
             return ControlRequest(cmd: .workspaceDirectory, args: args)
