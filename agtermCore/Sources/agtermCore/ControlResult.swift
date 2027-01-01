@@ -85,6 +85,8 @@ public struct ControlResult: Codable, Sendable, Equatable {
     public var liveReset: ControlLiveResetStatus?
     /// The page `session.overlay.open --html` opened, which `session.overlay.result --page` reads back.
     public var pageID: String?
+    /// A remote companion's page ID on the origin, used to match page events there.
+    public var originPageID: String?
     /// A page's selector outcome for `session.overlay.result --page`.
     public var pageOutcome: ControlHtmlPageOutcome?
     /// restart is what `session.restart` replaced: the pane's stable id and its shell before and after.
@@ -144,7 +146,7 @@ public struct ControlResult: Codable, Sendable, Equatable {
                 zmx: ControlZmxInventory? = nil, remote: ControlRemoteTree? = nil,
                 liveReset: ControlLiveResetStatus? = nil,
                 width: Int? = nil, height: Int? = nil,
-                pageID: String? = nil, pageOutcome: ControlHtmlPageOutcome? = nil,
+                pageID: String? = nil, originPageID: String? = nil, pageOutcome: ControlHtmlPageOutcome? = nil,
                 restart: ControlRestartReceipt? = nil, installed: AppIdentity? = nil,
                 recent: [ControlRecentItem]? = nil, recentOpen: ControlRecentOpen? = nil, undoable: Bool? = nil,
                 parent: String? = nil, closed: [String]? = nil, recentID: String? = nil, undoID: String? = nil,
@@ -181,6 +183,7 @@ public struct ControlResult: Codable, Sendable, Equatable {
         self.remote = remote
         self.liveReset = liveReset
         self.pageID = pageID
+        self.originPageID = originPageID
         self.pageOutcome = pageOutcome
         self.id = id
         self.tree = tree

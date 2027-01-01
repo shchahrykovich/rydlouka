@@ -17,6 +17,9 @@ C-boundary concurrency before changing the bridge.
   name it with its fix as a question, never as out of scope.
   A control that already exists elsewhere in the app (a search bar, a button, a picker) looks and behaves the same
   in the new place: reuse its component, and show the user the rendered result before writing tests.
+- Users must not be surprised: a review, plan or proposal keeps the shipped default and offers new behavior as an
+  option that is off until asked for.
+  A changed default is never the recommended choice; list it last, with what it breaks for existing users.
 - The iPhone app follows the Mac's visual rules: order, icons, labels, colors and status marks.
   A difference needs a reason that comes from iOS or from data the phone is not sent; a phone or sidebar change
   checks the other side.
@@ -107,6 +110,11 @@ C-boundary concurrency before changing the bridge.
   so `NSApp.keyWindow` stays elsewhere and a key-window-gated command such as `insert` refuses
   `window is not the key window`. Bring the running instance forward with the same
   `env -u ... open --env AGTERM_STATE_DIR=...` call on its bundle path.
+  To check `insert` without that, retry it in a loop while a zero-length `app_drag` clicks into the field, which makes
+  the window key for a moment.
+- Showing the quick terminal on a Debug instance (`quick show`) takes the user's keyboard, whatever he is typing in.
+  Ask first and say how long it takes, and never repeat it in a loop.
+  Another window taking the keyboard back in the middle of the check makes it fail with no bug in the code.
 - A fresh isolated state dir reads as a first launch and opens the welcome alert.
   `mkdir -p "$AGTERM_STATE_DIR/windows"` before launching to skip it: `FirstRunWelcome.hasPriorState`
   looks for `settings.json`, `workspaces.json`, or `windows` before the app writes anything.
@@ -148,6 +156,9 @@ C-boundary concurrency before changing the bridge.
 - `scripts/setup.sh` builds pinned libghostty and zmx with Homebrew `zig@0.17` and uses Xcode's
   Metal Toolchain.
   It is idempotent after artifacts exist; `libghostty.md` and `zmx.md` own the pins and patch series.
+- Nothing agterm builds, runs or depends on may come from codeberg.org, not even as a fallback: it is often down.
+  Take the same code from another host, checked by the same hash.
+  Check every move of `GHOSTTY_REV` or `ZMX_REV` with that site blocked, as `libghostty.md` describes.
 - Commands:
   - `scripts/run.sh`: setup, generate, Debug build, launch.
   - `scripts/build.sh`: setup, generate, Release build.
@@ -330,13 +341,16 @@ function, branch or parameter, or a coverage percentage.
   a caller outside this repo and narrowing it can break that build.
   GitHub code search excludes forks by default; use `fork:true` or inspect a clone before concluding no
   downstream caller exists. The app target has no downstream consumer.
+  Replace a public symbol agterm-linux calls in two steps: add the new one and move our own callers, then remove
+  the old one after agterm-linux has moved to it.
+  Until then a short comment on the old one names agterm-linux.
 - A libdispatch callback closure written inside a `@MainActor` method inherits main-actor isolation, and
   libdispatch running it on another queue aborts under `dispatch_assert_queue`. Declare such closures
   `@Sendable` explicitly (`HookProcessRunner`'s `DispatchIO` cleanup and write handlers).
 - Xcode 26.3 (Swift 6.2.4) can import `Thread`'s block as `@MainActor` when a WebKit block of the same signature is
   used (#1145). Swift 6.3 fixes the import, so CI does not catch it. Give the worker a separate `let` typed
   `@Sendable () -> Void` before passing it to `Thread`. An inline `@Sendable` closure can still inherit the wrong isolation.
-- The session-wide overlay slot holds a caller's program, an HTML page, or a HUD. Raw `overlayActive` answers
+- The session-wide overlay slot holds a caller's program, a session panel, an HTML page, or a HUD. Raw `overlayActive` answers
   only "the slot is occupied"; a layer asking "does a cover own this session's input" reads
   `Session.coverOverlayVisible`, and one asking about the covering terminal surface reads
   `programOverlayVisible`; their `Active` forms answer occupancy, hidden or not. Deck gates, focus routing, zoom, and scratch focus all turn on that distinction,

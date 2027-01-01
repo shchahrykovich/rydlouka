@@ -484,7 +484,7 @@ extension agtermApp {
                 Label("Next Window", systemImage: "chevron.right.2")
                     .menuButton(.nextWindow, in: menu)
                 Divider()
-                let topBottom = library.activeStore?.activeSession?.splitAxis == .topBottom
+                let topBottom = context.focusAxis == .topBottom
                 Label(topBottom ? "Focus Top Pane" : "Focus Left Pane",
                       systemImage: topBottom ? "rectangle.tophalf.filled" : "rectangle.lefthalf.filled")
                     .menuButton(.focusLeftPane, in: menu)
@@ -502,6 +502,10 @@ extension agtermApp {
                 Button("Install Command Line Tool…") { CLIInstaller.run() }
                 Button("Install Agent Status Hooks…") { AgentHooksInstaller.run() }
                 Button("Install Agent Skill…") { SkillInstaller.run() }
+                Button(HubInstaller.shared.isRunning ? "Installing Hub…" : "Install Hub…") {
+                    HubInstaller.shared.run(runner: keyboardMonitor.runner, actions: actions)
+                }
+                .disabled(HubInstaller.shared.isRunning)
             }
     }
 

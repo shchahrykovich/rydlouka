@@ -68,7 +68,7 @@ extension ControlServer: ClosedPageReopening {
                                                 backgroundColor: nil, page: source, navigation: page.navigation,
                                                 javascript: page.javascript, acceptFiles: page.acceptFiles, fileDrops: page.fileDrops == true,
                                                 chromeless: page.chromeless, persistent: page.persistent, browse: page.browse, esc: page.esc,
-                                                clicked: viewer || page.browse,
+                                                ctrlTab: page.ctrlTab == true, clicked: viewer || page.browse,
                                                 textLog: log ? TextLog(tail: TextPage.defaultTail, follow: true) : nil)
     }
 

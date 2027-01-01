@@ -114,7 +114,7 @@ extension AppStore {
             finalizePaneIdentities([session], alreadyFinalized: alreadyFinalized)
             respawnPrimaryPane(session, now: now)
             // the old daemon ends in its own time, and a new terminal must not attach to it
-            session.paneIdentity = UUID()
+            session.replacePrimaryTerminal(id: UUID())
             session.resource?.stopped = reason
             session.resource.map { armTerminal(of: session, $0.rule) }
         }

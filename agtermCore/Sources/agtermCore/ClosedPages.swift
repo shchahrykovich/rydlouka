@@ -25,9 +25,10 @@ public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
     public let chromeless: Bool
     public let persistent: Bool
     public let browse: Bool
-    /// fileDrops and esc are nil in an entry of an older build, which must still load.
+    /// fileDrops, esc and ctrlTab are nil in an entry of an older build, which must still load.
     public let fileDrops: Bool?
     public let esc: PageEscape?
+    public let ctrlTab: Bool?
     /// host is where a replica's file lives; nil for a page this Mac read itself.
     public let host: String?
     /// session is the row a replica covered, where its reopen is forwarded.
@@ -38,7 +39,7 @@ public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
     public init(id: UUID = UUID(), closedAt: Date = Date(), kind: Kind, path: String?, url: URL? = nil, line: Int? = nil,
                 grantRoot: String? = nil, sizePercent: Int?, navigation: Bool = false, javascript: Bool = false,
                 acceptFiles: Bool = false, chromeless: Bool = false, persistent: Bool = false, browse: Bool = false,
-                fileDrops: Bool? = nil, esc: PageEscape? = nil,
+                fileDrops: Bool? = nil, esc: PageEscape? = nil, ctrlTab: Bool? = nil,
                 host: String? = nil, session: UUID? = nil, title: String) {
         self.id = id
         self.closedAt = closedAt
@@ -56,6 +57,7 @@ public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
         self.browse = browse
         self.fileDrops = fileDrops
         self.esc = esc
+        self.ctrlTab = ctrlTab
         self.host = host
         self.session = session
         self.title = title
@@ -93,7 +95,7 @@ public struct ClosedPage: Codable, Identifiable, Equatable, Sendable {
         self.init(kind: kind, path: path, url: url, line: line, grantRoot: grantRoot, sizePercent: sizePercent,
                   navigation: page.navigation, javascript: page.javascript, acceptFiles: page.acceptFiles,
                   chromeless: page.chromeless, persistent: page.persistent, browse: page.browse,
-                  fileDrops: page.fileDrops ? true : nil, esc: page.esc,
+                  fileDrops: page.fileDrops ? true : nil, esc: page.esc, ctrlTab: page.ctrlTab ? true : nil,
                   host: replica ? session.remoteHost : nil, session: replica ? session.id : nil, title: page.identity)
     }
 

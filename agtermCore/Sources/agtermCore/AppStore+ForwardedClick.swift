@@ -14,8 +14,8 @@ extension AppStore {
         guard let session = session(withID: sessionID) else { return nil }
         let pane: CommandContext.Pane
         switch identity {
-        case session.paneIdentity: pane = .left
-        case session.splitPaneIdentity: pane = .right
+        case session.terminalIdentity: pane = .left
+        case session.openSplitIdentity: pane = .right
         case session.scratchDaemon?.identity: pane = .scratch
         default: return nil
         }

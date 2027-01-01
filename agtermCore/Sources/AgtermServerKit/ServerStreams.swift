@@ -42,7 +42,9 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
     var snapshotOffers: SnapshotOfferBook? { snapshotBook }
     /// pageAttachments are the server's page rows handed to the Macs that attach them.
     lazy var pageAttachments = PageAttachmentBook(clock: { [unowned self] in now() }, servedPage: { [unowned self] id, page in
-        guard let row = store.session(withID: id), row.content == .page, row.htmlOverlay?.id == page else { return nil }
+        // a pending close included, so a page serves its viewer through undo
+        guard let row = store.session(withID: id) ?? store.pendingCloseSession(withID: id), row.content == .page,
+              row.htmlOverlay?.id == page else { return nil }
         return row.htmlOverlay
     })
     /// catalogHub numbers the catalog in this run's epoch, the same one respawn counts carry.
@@ -172,6 +174,10 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
             store.rejectRemoteOverlay(change.job, forSession: sessionID, from: sender)
         case .overlayClosed(let change):
             store.remoteOverlaySurfaceClosed(change.job, forSession: sessionID, from: sender)
+        case .panelTyped(let typed):
+            guard let shown = store.sessionTyped(typed, over: sessionID, from: sender) else { return }
+            store.applyPanelTyped(typed, forSession: shown, reset: ServerActions.macDefaults.effectiveStatusReset,
+                                  badgeReset: ServerActions.macDefaults.effectiveBadgeReset)
         case .pageState, .pageResult, .pageClosed, .pageRejected:
             store.receiveRemotePageFrame(body, forSession: sessionID, from: sender)
         case .linkClick(let click):
@@ -207,12 +213,11 @@ final class ServerStreams: PresentationStreamHost, OverlayJobStreamHost, PageSer
     }
 
     func remotePagePlace(_ page: UUID) -> (session: UUID, pane: OverlayPane?, window: UUID?)? {
-        for session in store.workspaces.flatMap(\.sessions) {
-            guard let slot = session.remoteOverlays.slot(job: page.uuidString), slot.page != nil,
-                  let owner = slot.owner, presentationHub.isConnected(owner: owner) else { continue }
-            return (session.id, slot.pane, catalogID)
-        }
-        return nil
+        store.presentedPageSlot(page).map { ($0.session.id, $0.pane, catalogID) }
+    }
+
+    func emitPageEvent(_ event: PageEvent, from stream: PageServeStream) -> Bool {
+        store.emitRemotePageEvent(event, from: stream, attachments: pageAttachments)
     }
 
     func pageChannelLost(_ page: UUID) {

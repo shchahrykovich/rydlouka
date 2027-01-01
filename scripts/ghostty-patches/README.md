@@ -102,6 +102,25 @@ Its Zig tests are `forever push succeeds with competing producers` and
 
 Remove the patch when `GHOSTTY_REV` includes PR 15389.
 
+## 0007: aro from ghostty's own mirror
+
+`0007` lists `aro` in the root `build.zig.zon` with a `deps.files.ghostty.org` URL, as
+[ghostty PR 15531](https://github.com/ghostty-org/ghostty/pull/15531) does. Without it zig takes the package from
+codeberg.org, which the manifest of `translate_c` names. The hash must equal the one in that manifest.
+`.claude/rules/libghostty.md` says how to check it.
+
+Remove the patch when `GHOSTTY_REV` includes PR 15531.
+
+## 0008: Command+Option types nothing
+
+`0008` stops the legacy encoder from sending ESC and the letter for a Command+Option key nothing is bound to
+(issue #1530). Ghostty drops the text of Command keys on macOS, but the prefix for Option as Alt returned before
+that check. The kitty keyboard protocol still reports the key with both modifiers.
+Its Zig test is `legacy: super and alt on macOS send no esc prefix`.
+
+Reported in [ghostty discussion 15765](https://github.com/ghostty-org/ghostty/discussions/15765).
+Remove the patch when `GHOSTTY_REV` sends nothing for these keys in legacy encoding.
+
 ## Removing the last patch
 
 Remove `GHOSTTY_PATCH_DIR`, the digest calculation and apply loop in `setup.sh`, and either set

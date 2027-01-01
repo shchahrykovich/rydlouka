@@ -35,7 +35,7 @@ extension AppStore {
             let sessions = workspace.sessionsInRowOrder.map { session in
                 // each closure inspects live processes, so call it once and split the answer in two.
                 let mainPane = paneForeground(session)
-                let splitPane = splitPaneForeground(session)
+                let splitPane = session.hasSplit ? splitPaneForeground(session) : nil
                 let local = session.remoteHost == nil
                 let mainAttribution: SessionHost.Attribution? = local && session.surface?.backedByZmx == true
                     ? liveAttribution(session.paneIdentity) ?? .unknown : nil
@@ -99,14 +99,14 @@ extension AppStore {
                                           scratchPendingMessages: scratchPendingMessages(session),
                                           interactions: interactionNodes(session),
                                           commandWait: (session.initialCommand != nil && session.commandWait) ? true : nil,
-                                          splitCommandWait: (session.splitInitialCommand != nil && session.splitCommandWait)
+                                          splitCommandWait: (session.hasSplit && session.splitInitialCommand != nil && session.splitCommandWait)
                                               ? true : nil,
                                           foreground: mainPane?.command, splitForeground: splitPane?.command,
                                           foregroundShell: mainPane?.shellName, splitForegroundShell: splitPane?.shellName,
                                           // the PERSISTED overrides, not the transient pending payloads, so
                                           // a read after one fired still reports what stays pinned.
                                           restoreCommand: session.restoreCommand,
-                                          splitRestoreCommand: session.splitRestoreCommand, status: status,
+                                          splitRestoreCommand: session.hasSplit ? session.splitRestoreCommand : nil, status: status,
                                           statusPane: statusPane,
                                           statusBlink: idle ? nil : (session.agentIndicator.blink ? true : nil),
                                           statusColor: idle ? nil : session.agentIndicator.color,
@@ -144,7 +144,8 @@ extension AppStore {
                                           snoozeEffectiveUntil: snoozeReturn(of: session)?.timeIntervalSince1970,
                                           snoozeWake: snoozeMode(of: session)?.rawValue,
                                           snoozeShowing: isSnoozed(session) ? session.snoozeShowing : nil, reviews: reviewNodes(session),
-                                          reportedStatus: beneath?.status.rawValue, reportedStatusPane: beneath?.statusPane?.rawValue)
+                                          reportedStatus: beneath?.status.rawValue, reportedStatusPane: beneath?.statusPane?.rawValue,
+                                          overlaySession: session.sessionPanel.map(ControlSessionPanelNode.init))
                 node.icon = session.icon
                 node.resource = ControlResourceNode(session)
                 node.routes = routes[session.id.uuidString]

@@ -65,7 +65,7 @@ extension AppStore {
         else { return .local }
         let replaces = options.forwarded && holdsHiddenClickedRemotePage(pane, in: session)
         guard session.remoteOverlays.slot(pane) == nil || replaces, !localOverlayHolds(pane, in: session) else { return .slotTaken }
-        let identity = pane.map { $0 == .right ? session.splitPaneIdentity : session.paneIdentity }
+        let identity = pane.map { $0 == .right ? session.splitPaneIdentity : session.terminalIdentity }
         if case .some(nil) = identity { return .paneMissing }
         guard presentsRemotely(session, paneIdentity: identity.flatMap { $0 }) else { return .local }
         let needs = RemotePageNeeds(source: source, log: overlay.textLog != nil, accepts: overlay.acceptFiles)
@@ -125,7 +125,7 @@ extension AppStore {
                          browse: overlay.browse, persistent: overlay.persistent, backgroundColor: backgroundColor,
                          pane: pane.map { .identity($0) }, sizePercent: sizePercent, points: points, follow: follow,
                          markdownLinks: overlay.markdownLinks, textLog: overlay.textLog, acceptFiles: overlay.acceptFiles, fileDrops: overlay.fileDrops,
-                         esc: overlay.esc)
+                         esc: overlay.esc, ctrlTab: overlay.ctrlTab)
     }
 
     /// sendPageRequest offers `request` to viewer `owner` as that viewer can show it: one that predates links gets the
@@ -248,6 +248,17 @@ extension AppStore {
         }
     }
 
+    public func presentedPageSlot(_ page: UUID) -> HtmlOverlaySlot? {
+        for workspace in workspaces {
+            for session in workspace.sessions {
+                guard let slot = session.remoteOverlays.slot(job: page.uuidString), slot.page?.overlay.id == page,
+                      let owner = slot.owner, presentationHub?.isConnected(owner: owner) == true else { continue }
+                return (session, slot.pane, workspace.id)
+            }
+        }
+        return nil
+    }
+
     /// claimRemotePage admits the page channel `token` names: unclaimed, inside its deadline, and still held by
     /// the connected viewer it was handed to. A token claims once.
     public func claimRemotePage(token: String, now: Date = Date()) -> RemotePageClaim? {
@@ -331,7 +342,7 @@ extension AppStore {
     /// pageRecipient is the token of the viewer a page in `pane`'s slot goes to, nil when it opens on this Mac. `log` and
     /// `accepts` are what that page needs.
     public func pageRecipient(_ session: Session, pane: OverlayPane?, log: Bool = false, accepts: Bool = false) -> Int? {
-        let identity = pane.map { $0 == .right ? session.splitPaneIdentity : session.paneIdentity }
+        let identity = pane.map { $0 == .right ? session.splitPaneIdentity : session.terminalIdentity }
         if case .some(nil) = identity { return nil }
         return remoteRecipient(session, paneIdentity: identity.flatMap { $0 }, for: .page(RemotePageNeeds(log: log, accepts: accepts)))
     }

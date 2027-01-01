@@ -23,6 +23,8 @@ final class FilesPage: OverlayPage {
     var review: FolderReview?
     /// wanted is a card or a note to show once its file does.
     var wanted: Wanted?
+    /// jumps counts the ways to a wanted file still under way, which read the folder before `opening` is set.
+    var jumps = 0
     /// opened is what the root is, nil until its owner said.
     private var opened: FolderAnswer.Opened?
     var isOpened: Bool { opened != nil }
@@ -577,6 +579,8 @@ final class FilesPage: OverlayPage {
         opening = (wanted, task)
     }
 
+    var isOpening: Bool { jumps > 0 || opening != nil || preview?.isReady == false }
+
     // a refresh may put another reading in the place of the one waited for, and the next command is for the text itself
     private func finishOpening() async {
         while !closed {
@@ -900,6 +904,7 @@ final class FilesPage: OverlayPage {
         model.text?.textView.takesPointer = taken
         model.cards?.textView.takesPointer = taken
         (preview?.page?.view as? HtmlOverlayWebView)?.toolTipsShown = toolTips
+        (preview?.page?.view as? HtmlOverlayWebView)?.takesPointer = taken
     }
 
     func setOnScreen(_ onScreen: Bool) {
@@ -926,35 +931,6 @@ final class FilesPage: OverlayPage {
     }
 
     func setZoom(_ zoom: Double) { preview?.page?.setZoom(zoom) }
-
-    func navigate(_ navigation: HtmlNavigation) -> String? {
-        guard [.finder, .open, .app].contains(navigation) else {
-            return shown?.navigate(navigation) ?? (shown == nil ? OverlayHtmlError.notRealized : nil)
-        }
-        return handOff(navigation, path: named)
-    }
-
-    /// handOff takes the file or folder at `path` out of the app, the page's own folder with nil.
-    func handOff(_ navigation: HtmlNavigation, path: String?) -> String? {
-        guard !isRemote else { return OverlayHtmlError.remoteFile }
-        if path == nil, navigation == .open { return OverlayHtmlError.openRequiresFile }
-        guard navigation == .finder || opensElsewhere(path) else { return OverlayHtmlError.linkElsewhere }
-        return HtmlOverlayRegistry.shared.sharing.handOff(navigation, file: file(path))
-    }
-
-    func opensElsewhere(_ path: String?) -> Bool { path.map { FileTreeReader.opensElsewhere($0, in: root) } ?? true }
-
-    /// isRemote is a folder on another machine, which has nothing here to open or reveal.
-    var isRemote: Bool { replica != nil || overlay.replicaOf != nil }
-
-    /// named is the file the bar names, nil while it names the folder.
-    var named: String? { model.sizes.isShown ? nil : model.shownPath }
-
-    func file(_ path: String?) -> URL { URL(fileURLWithPath: path.map { root + "/" + $0 } ?? root) }
-
-    func copyLink() {
-        HtmlOverlayRegistry.shared.sharing.copy(URL(fileURLWithPath: overlay.current?.page ?? root).absoluteString)
-    }
 
     func retryClose(in _: any HtmlPageSink) {}
 

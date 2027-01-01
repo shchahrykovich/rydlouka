@@ -874,6 +874,7 @@ final class SettingsModel {
         GhosttyApp.shared.setSidebarFontSize(settings.effectiveSidebarFontSize)
         GhosttyApp.shared.setSidebarDensity(settings.effectiveSidebarDensity)
         GhosttyApp.shared.setSidebarWorkspaceWeight(settings.effectiveSidebarWorkspaceWeight)
+        ListRows.shared.fontSize = GhosttyApp.shared.sidebarFontSize
     }
 
     private func applyInterfaceFontSize() {
@@ -924,8 +925,8 @@ final class SettingsModel {
             .compactMap { library.store(for: $0) }
             .flatMap(\.workspaces)
             .flatMap(\.sessions)
-            .flatMap { [$0.surface, $0.splitSurface, $0.scratchSurface, $0.overlaySurface, $0.leftOverlaySurface,
-                        $0.rightOverlaySurface] }
+            .flatMap { [$0.surface, $0.splitSurface, $0.scratchSurface, $0.overlaySurface, $0.overlaySplitSurface,
+                        $0.leftOverlaySurface, $0.rightOverlaySurface] }
             .compactMap { $0 as? GhosttySurfaceView }
         views += [QuickTerminalController.shared.currentSurface()].compactMap { $0 }
         return views

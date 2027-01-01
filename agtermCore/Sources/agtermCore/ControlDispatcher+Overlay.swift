@@ -22,6 +22,9 @@ extension ControlDispatcher {
         case .sessionOverlayHistory:
             return await dispatchFolderHistory(request)
         case .sessionOverlayOpen:
+            if let args = request.args, args.session != nil || args.titleBar == true {
+                return openSessionPanel(request.target, args: args)
+            }
             let command = request.args?.command ?? ""
             let page: HtmlSource?
             switch Self.overlayContent(command: command, args: request.args) {
@@ -75,6 +78,7 @@ extension ControlDispatcher {
                                                 persistent: request.args?.persistent ?? false,
                                                 browse: request.args?.browse ?? false,
                                                 esc: esc,
+                                                ctrlTab: request.args?.ctrlTab ?? false,
                                                 points: points,
                                                 textLog: textLog
                                               ))
@@ -187,6 +191,21 @@ extension ControlDispatcher {
         case page(HtmlSource)
     }
 
+    private func openSessionPanel(_ target: String?, args: ControlArgs) -> ControlResponse {
+        guard let session = args.session else { return ControlResponse(ok: false, error: SessionPanelError.titleBarWithoutSession) }
+        let allowed = ControlArgs(sizePercent: args.sizePercent, follow: args.follow, window: args.window,
+                                  width: args.width, height: args.height, session: session, titleBar: args.titleBar)
+        guard args == allowed else { return ControlResponse(ok: false, error: SessionPanelError.options) }
+        if let percent = args.sizePercent, !(1...100).contains(percent) {
+            return ControlResponse(ok: false, error: "session.overlay.open: --size-percent must be 1...100")
+        }
+        let points = OverlayPointSize(width: args.width, height: args.height)
+        if let failure = Self.overlayPointFailure(points) { return failure }
+        return actions.openSessionPanel(target, window: args.window, options: ControlSessionPanelOpenOptions(
+            session: session, sizePercent: args.sizePercent ?? SessionPanel.defaultSizePercent, points: points,
+            titleBar: args.titleBar ?? false, follow: args.follow ?? false))
+    }
+
     private static func overlayPointFailure(_ points: OverlayPointSize) -> ControlResponse? {
         guard [points.width, points.height].allSatisfy({ ($0 ?? 1) > 0 }) else {
             return ControlResponse(ok: false, error: OverlayPointError.notPositive)
@@ -218,6 +237,7 @@ extension ControlDispatcher {
     static func overlayContent(command: String, args: ControlArgs?) -> OverlayContent {
         let reject = { (error: String) in OverlayContent.rejected(ControlResponse(ok: false, error: error)) }
         if let error = textOnlyRefusal(args) ?? acceptFilesRefusal(args) ?? fileDropsRefusal(args) { return reject(error) }
+        if args?.ctrlTab == true, args?.javascript != true { return reject(OverlayHtmlError.ctrlTabRequiresJS) }
         if let content = fileContent(command: command, args: args) { return content }
         switch (args?.html, args?.url) {
         case (nil, nil):

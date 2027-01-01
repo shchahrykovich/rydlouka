@@ -19,6 +19,7 @@ final class HtmlOverlayWebView: WKWebView {
             if !showsPicture, magnification != 1 { magnification = 1 }
         }
     }
+    var takesCtrlTab: (() -> Bool)?
     /// onKey takes a Files page's own keys before the page does.
     var onKey: ((NSEvent) -> Bool)?
     /// refusesFocus keeps a sidebar panel's page off the keyboard: clicks reach the page, keys stay where they were.
@@ -40,6 +41,13 @@ final class HtmlOverlayWebView: WKWebView {
             } else if let toolTipRect {
                 addToolTip(toolTipRect, owner: self, userData: nil)
             }
+        }
+    }
+    /// takesPointer stays true when an ask covers only part of the page.
+    var takesPointer = true {
+        didSet {
+            guard takesPointer != oldValue else { return }
+            setWebKit(Self.ignoreMouseMovesSelector, !takesPointer)
         }
     }
     /// toolTipRect is WebKit's last tooltip area: it registers one only when the title under the pointer changes.
@@ -107,17 +115,20 @@ final class HtmlOverlayWebView: WKWebView {
     }
 
     private static let suppressFocusRequestsSelector = NSSelectorFromString("_setShouldSuppressFirstResponderChanges:")
+    // the tracking observer in WebKit 624 bypasses hit testing, so a covered page would set the pointer
+    private static let ignoreMouseMovesSelector = NSSelectorFromString("_setIgnoresMouseMoveEvents:")
 
     static var canSuppressFocusRequests: Bool { WKWebView.instancesRespond(to: suppressFocusRequestsSelector) }
     static let focusSuppressionUnavailable = "this macOS cannot keep a sidebar panel's page off the keyboard"
 
     // a page focusing its own element (autofocus, focus()) makes WebKit call the window's makeFirstResponder, which
     // takes the keyboard from the terminal before refusing here can help; only this private switch stops the call
-    func suppressFocusRequests() {
-        guard Self.canSuppressFocusRequests else { return }
+    func suppressFocusRequests() { setWebKit(Self.suppressFocusRequestsSelector, true) }
+
+    private func setWebKit(_ selector: Selector, _ value: Bool) {
+        guard responds(to: selector) else { return }
         typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
-        let setter = unsafeBitCast(method(for: Self.suppressFocusRequestsSelector), to: Setter.self)
-        setter(self, Self.suppressFocusRequestsSelector, true)
+        unsafeBitCast(method(for: selector), to: Setter.self)(self, selector, value)
     }
 
     override var acceptsFirstResponder: Bool { refusesFocus ? false : super.acceptsFirstResponder }
@@ -319,6 +330,17 @@ final class HtmlOverlayWebView: WKWebView {
     // unclaimed ⌘. here without a keyDown, so a hidden page relies on its own key checks
     override func cancelOperation(_ sender: Any?) {
         if !pageHidden { onCancel?() }
+    }
+
+    // macOS binds Ctrl-Tab to these commands, and WebKit sends them here for a press the page left unused
+    @objc func selectNextKeyView(_ sender: Any?) {
+        guard takesCtrlTab != nil else { return window?.selectNextKeyView(sender) ?? () }
+        HtmlOverlayRegistry.shared.returnCtrlTab?(self, false)
+    }
+
+    @objc func selectPreviousKeyView(_ sender: Any?) {
+        guard takesCtrlTab != nil else { return window?.selectPreviousKeyView(sender) ?? () }
+        HtmlOverlayRegistry.shared.returnCtrlTab?(self, true)
     }
 
     override func mouseDown(with event: NSEvent) {

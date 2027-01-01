@@ -55,6 +55,54 @@ final class HtmlOverlayWebViewTests: HtmlPageTestCase {
         XCTAssertIdentical(window.firstResponder, terminal)
     }
 
+    func testWebKitReturnsOnlyTheCtrlTabThePageLeavesUnused() async throws {
+        let url = pages.appendingPathComponent("keys.html")
+        try """
+            <script>let seen = 0; addEventListener('keydown', e => { if (e.key !== 'Tab') return; seen++; if (seen === 1) e.preventDefault() })</script>
+            """.write(to: url, atomically: true, encoding: .utf8)
+        let overlay = HtmlOverlay(source: .file(path: url.path, grantRoot: pages.path), javascript: true, ctrlTab: true)
+        XCTAssertNil(store.openHtmlOverlay(session.id, pane: nil, overlay: overlay, sizePercent: nil))
+        let view = try XCTUnwrap(registry.page(for: overlay, store: store) as? HtmlOverlayPage).webView
+        let window = try host(view)
+        defer { window.orderOut(nil) }
+        var returned: [Bool] = []
+        registry.returnCtrlTab = { returned.append($1) }
+        defer { registry.returnCtrlTab = nil }
+        window.makeKeyAndOrderFront(nil)
+        XCTAssertTrue(window.makeFirstResponder(view))
+        try await waitFor("the page loaded") { self.current?.loadState == .loaded }
+        XCTAssertEqual(view.takesCtrlTab?(), true)
+        for (key, mods) in [("\t", NSEvent.ModifierFlags.control), ("\t", .control), ("\u{19}", [.control, .shift])] {
+            window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: 48)))
+        }
+        try await waitForScript("seen", in: view) { $0 == "3" }
+        try await waitFor("the unused presses came back") { returned == [false, true] }
+    }
+
+    // the WebKit of macOS 26 let a page hidden in another session set the pointer over the page on screen
+    func testAPageThatMayNotUseThePointerGetsNoMouseMoves() async throws {
+        let url = pages.appendingPathComponent("moves.html")
+        try "<script>moves = []; addEventListener('mousemove', e => { if ([100, 200].includes(e.clientX)) moves.push(e.clientX) })</script>"
+            .write(to: url, atomically: true, encoding: .utf8)
+        let overlay = HtmlOverlay(source: .file(path: url.path, grantRoot: pages.path), javascript: true)
+        XCTAssertNil(store.openHtmlOverlay(session.id, pane: nil, overlay: overlay, sizePercent: nil))
+        let view = try registry.webPage(for: overlay, store: store).webView
+        let window = KeyHoverWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        _ = try host(view, in: window)
+        defer { window.orderOut(nil) }
+        window.orderFrontRegardless()
+        try await waitForScript("JSON.stringify(window.moves)", in: view) { $0 == "[]" }
+
+        view.takesPointer = false
+        try window.hover(view, at: NSPoint(x: 100, y: 75))
+        view.takesPointer = true
+        try window.hover(view, at: NSPoint(x: 200, y: 75))
+        try await waitForScript("JSON.stringify(moves)", in: view) { $0 == "[200]" }
+    }
+
     // a page's tooltip stayed on screen over what hid or covered the page
     func testAPageOutOfSightKeepsNoToolTip() async throws {
         let url = pages.appendingPathComponent("tip.html")

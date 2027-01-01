@@ -198,7 +198,8 @@ public enum Command: String, Codable, Sendable, CaseIterable {
     case questionPresence = "question.presence"
     /// insert types text into the focused field of a page or ask the user is looking at, refusing anything else.
     case insert = "insert"
-    /// insertSubmit is `insert` into a page, then Return in the same field; its own command so an older app refuses it.
+    /// insertSubmit is `insert` into a page, then Return in the same field, ⌘↵ in a review's note; its own command so an
+    /// older app refuses it.
     case insertSubmit = "insert.submit"
     case recentList = "recent.list"
     case recentOpen = "recent.open"
@@ -591,6 +592,8 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var browse: Bool?
     /// esc is what a `--url` page's unhandled Esc does, `close` or `hide` (`--esc`).
     public var esc: String?
+    /// ctrlTab offers Ctrl-Tab to a `--js` page before the session switcher (`--ctrl-tab`).
+    public var ctrlTab: Bool?
     /// image is the absolute path of the picture `session.overlay.open --image` shows instead of running `command`.
     public var image: String?
     /// markdownFile is the absolute path of the markdown file `session.overlay.open --markdown` renders; its
@@ -602,6 +605,12 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var pdf: String?
     /// folder is the absolute path of the folder `session.overlay.open --folder` shows as a file tree.
     public var folder: String?
+    /// session names the session `session.overlay.open --session` shows in a panel, resolved as a target is.
+    /// For a `folder.*` or `chat.*` command it is the session the command was run in: a message's author, and where a
+    /// folder or workspace is looked for first. No command takes both meanings.
+    public var session: String?
+    /// titleBar draws a bar with the shown session's title and a close button over a `session.overlay.open` session panel.
+    public var titleBar: Bool?
     /// line is the line, from 1, a `textFile` page opens scrolled to and marks.
     public var line: Int?
     /// tail makes a `textFile` page a log page showing its last N lines; followFile makes it follow the file's
@@ -641,7 +650,6 @@ public struct ControlArgs: Codable, Sendable, Equatable {
     public var iconTheme: String? // the light or dark image (`ControlIconUpdate.themes`); omitted touches both
     // the image `icon.get` answers, the route `router.add` adds, the number of a chat, what `automation.*` take besides the target
     public var icon: String?, route: LocalRoute?, chat: Int?, automation: AutomationArgs?
-    public var session: String? // the session a `folder.*` or `chat.*` command was run in: a message's author, and where a folder or workspace is looked for first
     public var job: String? // the automation whose run gave a `folder.*` or `chat.*` command: the author of a message without a session
     public var app: String? // folder.open's app: a name, a bundle id or the path of an `.app`
     public var pageStyle: ControlPageStyle?, rowButton: RowButtonArgs?, resource: ResourceArgs? // what `page.style`, `workspace.buttons` and `folder.buttons`, and `resource.*` set
@@ -691,14 +699,16 @@ public struct ControlArgs: Codable, Sendable, Equatable {
                 close: Bool? = nil, fontSize: Double? = nil, autoSize: Bool? = nil, mru: Bool? = nil,
                 html: String? = nil, current: Bool? = nil, navigation: Bool? = nil, url: String? = nil,
                 javascript: Bool? = nil, acceptFiles: Bool? = nil, fileDrops: Bool? = nil, value: String? = nil, page: String? = nil, chromeless: Bool? = nil,
-                persistent: Bool? = nil, browse: Bool? = nil, esc: String? = nil, image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil, folder: String? = nil,
+                persistent: Bool? = nil, browse: Bool? = nil, esc: String? = nil, ctrlTab: Bool? = nil,
+                image: String? = nil, markdownFile: String? = nil, textFile: String? = nil, pdf: String? = nil, folder: String? = nil,
                 line: Int? = nil,
                 tail: Int? = nil, followFile: Bool? = nil,
                 cancelButton: String? = nil, input: String? = nil,
                 placeholder: String? = nil, choices: [ControlAskChoice]? = nil, multiple: Bool? = nil,
                 checked: [String]? = nil, other: String? = nil, undoable: Bool? = nil, expectCompanions: [String]? = nil,
                 tint: String? = nil, tintOn: [String]? = nil, recipients: [String]? = nil,
-                identity: String? = nil, ack: Bool? = nil, ids: [String]? = nil, allWindows: Bool? = nil) {
+                identity: String? = nil, ack: Bool? = nil, ids: [String]? = nil, allWindows: Bool? = nil,
+                session: String? = nil, titleBar: Bool? = nil) {
         self.name = name
         self.cwd = cwd
         self.targets = targets
@@ -792,11 +802,14 @@ public struct ControlArgs: Codable, Sendable, Equatable {
         self.persistent = persistent
         self.browse = browse
         self.esc = esc
+        self.ctrlTab = ctrlTab
         self.image = image
         self.markdownFile = markdownFile
         self.textFile = textFile
         self.pdf = pdf
         self.folder = folder
+        self.session = session
+        self.titleBar = titleBar
         self.line = line
         self.tail = tail
         self.followFile = followFile

@@ -435,6 +435,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
     /// omitted when none is open. A local page's slot is also reported covered by `overlay` and `paneOverlays`;
     /// a page shown on the presenting Mac (`remote`) covers nothing here.
     public let htmlOverlays: [ControlHtmlOverlayNode]?
+    /// overlaySession is the session the session-wide slot shows in a panel here; `overlay` is true beside it.
+    public let overlaySession: ControlSessionPanelNode?
     /// hiddenOverlays lists the hidden slots as `session`, `left`, `right`, omitted when none is hidden. A
     /// hidden local slot still counts in `overlay` and `paneOverlays`, which report occupancy; a remote page
     /// is listed when the presenting Mac reports it hidden.
@@ -483,7 +485,8 @@ public struct ControlSessionNode: Codable, Sendable, Equatable {
                 content: String? = nil, info: SessionInfo? = nil, remoteSessionID: String? = nil, followsCompanions: Bool? = nil,
                 progress: [ControlPaneProgress]? = nil, snoozedUntil: Double? = nil, snoozeEffectiveUntil: Double? = nil,
                 snoozeWake: String? = nil, snoozeShowing: Bool? = nil, reviews: [ControlReviewNode]? = nil,
-                reportedStatus: String? = nil, reportedStatusPane: String? = nil) {
+                reportedStatus: String? = nil, reportedStatusPane: String? = nil, overlaySession: ControlSessionPanelNode? = nil) {
+        self.overlaySession = overlaySession
         self.reviews = reviews
         self.reportedStatus = reportedStatus
         self.reportedStatusPane = reportedStatusPane
@@ -619,6 +622,8 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
     public let browse: Bool
     /// esc is what Esc does to a URL page that leaves it unhandled, `close` or `hide`; omitted when the page keeps Esc.
     public let esc: String?
+    /// ctrlTab is true for a page opened with `--ctrl-tab`, omitted otherwise.
+    public let ctrlTab: Bool?
     /// zoom is the size factor the page takes, the one of text viewers and reviews or the one of every other page; 1 by
     /// default.
     public let zoom: Double?
@@ -649,7 +654,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
                 error: String?, page: String? = nil, title: String? = nil, canGoBack: Bool? = nil,
                 canGoForward: Bool? = nil, navigation: Bool? = nil, javascript: Bool = false, acceptFiles: Bool = false,
                 fileDrops: Bool = false, chromeless: Bool = false,
-                zoom: Double? = nil, id: String? = nil, persistent: Bool = false, browse: Bool = false, esc: String? = nil,
+                zoom: Double? = nil, id: String? = nil, persistent: Bool = false, browse: Bool = false, esc: String? = nil, ctrlTab: Bool? = nil,
                 hidden: Bool? = nil, remote: Bool? = nil, replica: Bool? = nil, clicked: Bool? = nil, pinned: Bool? = nil,
                 review: String? = nil, methods: [String]? = nil, fileTree: ControlFileTreeNode? = nil) {
         self.id = id
@@ -685,12 +690,13 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
         self.persistent = persistent
         self.browse = browse
         self.esc = esc
+        self.ctrlTab = ctrlTab
         self.zoom = zoom
     }
 
     enum CodingKeys: String, CodingKey {
         case pane, file, cwd, url, image, markdown, document, pdf, text, markdownView, state, error, page, title, canGoBack, canGoForward, navigation, javascript
-        case acceptFiles, fileDrops, chromeless, persistent, browse, esc, zoom, id, hidden, remote, replica, clicked, pinned, review, methods, fileTree
+        case acceptFiles, fileDrops, chromeless, persistent, browse, esc, ctrlTab, zoom, id, hidden, remote, replica, clicked, pinned, review, methods, fileTree
     }
 
     public init(from decoder: Decoder) throws {
@@ -719,6 +725,7 @@ public struct ControlHtmlOverlayNode: Codable, Sendable, Equatable {
         persistent = try c.decodeIfPresent(Bool.self, forKey: .persistent) ?? false
         browse = try c.decodeIfPresent(Bool.self, forKey: .browse) ?? false
         esc = try c.decodeIfPresent(String.self, forKey: .esc)
+        ctrlTab = try c.decodeIfPresent(Bool.self, forKey: .ctrlTab)
         zoom = try c.decodeIfPresent(Double.self, forKey: .zoom)
         id = try c.decodeIfPresent(String.self, forKey: .id)
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden)
@@ -787,13 +794,16 @@ public struct ControlRemoteOverlayNode: Codable, Sendable, Equatable {
     public let sizePercent: Int?
     /// pageID names the page the slot holds, the id `htmlOverlays` reports; omitted for a program overlay.
     public let pageID: String?
+    /// session is the other session the slot shows; omitted for a program or a page.
+    public let session: String?
     /// device names the phone holding the slot (`iphone` or `android`); omitted for a Mac viewer or a slot nobody holds.
     public let device: String?
 
-    public init(pane: String?, sizePercent: Int?, pageID: String? = nil, device: String? = nil) {
+    public init(pane: String?, sizePercent: Int?, pageID: String? = nil, session: String? = nil, device: String? = nil) {
         self.pane = pane
         self.sizePercent = sizePercent
         self.pageID = pageID
+        self.session = session
         self.device = device
     }
 }

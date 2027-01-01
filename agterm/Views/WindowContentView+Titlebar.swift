@@ -9,7 +9,15 @@ extension WindowContentView {
     /// The window title at the terminal's leading edge, shared with the zoom titlebar. A child view, so its
     /// session-name reads register on its own body and an OSC title tick never invalidates this one (#516).
     var titleLabel: TitlebarLabel {
-        TitlebarLabel(store: store, library: library, windowID: windowID, chats: actions.chats, isZoomed: terminalZoom.target != nil, toolbarMode: toolbarMode,
+        titleLabel(of: store.activeSession, in: store, windowID: windowID, mode: toolbarMode, unnamed: AppIdentity.displayName, showsPlace: true)
+    }
+
+    /// titleLabel is `session`'s title as the window title bar writes it; `unnamed` stands in for a nil session.
+    /// `showsPlace` is for the window's own title, which names a shown chat or folder instead of the session.
+    func titleLabel(of session: Session?, in store: AppStore, windowID: WindowInfo.ID?, mode: ToolbarMode, unnamed: String,
+                    showsPlace: Bool = false) -> TitlebarLabel {
+        TitlebarLabel(session: session, unnamed: unnamed, store: store, library: library, windowID: windowID, chats: actions.chats,
+                      isZoomed: terminalZoom.target != nil, showsPlace: showsPlace, toolbarMode: mode,
                       chromeText: chromeText, showsWorkspaceName: shows(.workspaceName),
                       showsSessionName: shows(.sessionName), showsWindowName: shows(.windowName),
                       showsContext: shows(.sessionContext), showsRemoteHost: shows(.remoteHost))
@@ -208,7 +216,7 @@ extension WindowContentView {
         }
         .toolTip(helpHint(isSplit ? "Hide split" : (hasSplit ? "Show split" : "Split right"), shortcutAction),
                  isShown: titlebarTipsShown)
-        .disabled(store.activeSession == nil)
+        .disabled(store.activeSession?.content != .terminal)
         .accessibilityValue(a11y)
         .accessibilityIdentifier("split-toggle")
     }
@@ -224,7 +232,7 @@ extension WindowContentView {
         }
         .toolTip(helpHint(active ? "Hide scratch terminal" : "Show scratch terminal", .toggleScratch),
                  isShown: titlebarTipsShown)
-        .disabled(store.activeSession == nil)
+        .disabled(store.activeSession?.content != .terminal)
         .accessibilityIdentifier("scratch-toggle")
     }
 
@@ -328,12 +336,15 @@ private extension AppStore {
 /// set and shown, else the focused pane's `subtitleDetail`. The Interface toggles are resolved into `Parts`
 /// here, so `TitlebarComposition` never sees the settings.
 struct TitlebarLabel: View {
+    let session: Session?
+    let unnamed: String
     let store: AppStore
     let library: WindowLibrary
-    let windowID: WindowInfo.ID
+    let windowID: WindowInfo.ID?
     var chats: Chats?
     /// A zoomed terminal covers the view the window shows.
     var isZoomed = false
+    var showsPlace = false
     let toolbarMode: ToolbarMode
     let chromeText: Color
     let showsWorkspaceName: Bool
@@ -341,6 +352,8 @@ struct TitlebarLabel: View {
     let showsWindowName: Bool
     let showsContext: Bool
     let showsRemoteHost: Bool
+    /// handedOver replaces `session` for one this Mac does not hold: its texts as its own host sent them.
+    var handedOver: TitlebarComposition.Parts?
 
     var body: some View {
         let composition = composition
@@ -386,23 +399,31 @@ struct TitlebarLabel: View {
     }
 
     private var composition: TitlebarComposition {
-        if !isZoomed, let place = store.shownPlace(chats) {
+        if var parts = handedOver {
+            if !showsWorkspaceName { parts.workspaceName = nil }
+            if !showsSessionName { parts.sessionName = nil }
+            if !showsWindowName { parts.windowName = nil }
+            if !showsContext { parts.context = nil }
+            if !showsRemoteHost { parts.remoteHost = nil }
+            return TitlebarComposition.compose(parts, mode: toolbarMode)
+        }
+        if showsPlace, !isZoomed, let place = store.shownPlace(chats) {
             return .compose(.init(workspaceName: showsWorkspaceName ? place.workspace : nil, sessionName: showsSessionName ? place.name : nil,
-                                  windowName: showsWindowName ? library.customWindowName(for: windowID) : nil, context: nil, detail: "",
+                                  windowName: showsWindowName ? windowID.flatMap { library.customWindowName(for: $0) } : nil, context: nil, detail: "",
                                   remoteHost: nil), mode: toolbarMode)
         }
-        // the workspace is looked up from the ACTIVE SESSION, not `currentWorkspaceID`: selecting an
+        // for the window's own title the workspace is looked up from the ACTIVE SESSION, not `currentWorkspaceID`: selecting an
         // empty workspace makes it current while the previous session stays selected, and the title
         // names the session's home.
-        let workspace = showsWorkspaceName ? store.activeSession.flatMap { store.workspace(forSession: $0.id) } : nil
+        let workspace = showsWorkspaceName ? session.flatMap { store.workspace(forSession: $0.id) } : nil
         return TitlebarComposition.compose(
             TitlebarComposition.Parts(
                 workspaceName: workspace?.name,
-                sessionName: showsSessionName ? (store.activeSession?.displayName ?? AppIdentity.displayName) : nil,
-                windowName: showsWindowName ? library.customWindowName(for: windowID) : nil,
-                context: showsContext ? store.activeSession?.effectiveContext : nil,
-                detail: store.activeSession?.subtitleDetail ?? "",
-                remoteHost: showsRemoteHost ? store.activeSession?.remoteHost : nil
+                sessionName: showsSessionName ? (session?.displayName ?? unnamed) : nil,
+                windowName: showsWindowName ? windowID.flatMap { library.customWindowName(for: $0) } : nil,
+                context: showsContext ? session?.effectiveContext : nil,
+                detail: session?.subtitleDetail ?? "",
+                remoteHost: showsRemoteHost ? session?.remoteHost : nil
             ),
             mode: toolbarMode
         )

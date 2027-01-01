@@ -95,7 +95,7 @@ extension ControlServer: ControlActions {
         var overlay = HtmlOverlay(source: page, navigation: options.navigation, javascript: options.javascript,
                                   acceptFiles: options.acceptFiles, fileDrops: options.fileDrops, chromeless: options.chromeless,
                                   persistent: options.persistent, browse: options.browse,
-                                  esc: options.esc, clicked: options.clicked, textLog: options.textLog, markdownLinks: options.markdownLinks,
+                                  esc: options.esc, ctrlTab: options.ctrlTab, clicked: options.clicked, textLog: options.textLog, markdownLinks: options.markdownLinks,
                                   imagePixels: options.imagePixels)
         overlay.openedFolder = options.openedFolder
         switch store.openRemotePage(id, overlay: overlay, options: options) {
@@ -480,6 +480,8 @@ extension ControlServer: ControlActions {
             guard let session = store.session(withID: id) else {
                 return ControlResponse(ok: false, error: "no such session: \(target ?? "active")")
             }
+            if session.remoteOverlays.slot(nil)?.panel != nil { return ControlResponse(ok: false, error: OverlayResultError.shownElsewhere) }
+            if session.visiblePanel != nil { return self.focusPanel(of: session, pane: pane) }
             guard session.hasSplit else {
                 return ControlResponse(ok: false, error: "session has no split")
             }
@@ -504,6 +506,8 @@ extension ControlServer: ControlActions {
             guard let session = store.session(withID: id) else {
                 return ControlResponse(ok: false, error: "no such session: \(target ?? "active")")
             }
+            if session.remoteOverlays.slot(nil)?.panel != nil { return ControlResponse(ok: false, error: OverlayResultError.shownElsewhere) }
+            if session.visiblePanel != nil { return self.resizePanel(of: session, resize: resize) }
             guard session.hasSplit else {
                 return ControlResponse(ok: false, error: "session has no split")
             }

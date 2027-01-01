@@ -198,6 +198,20 @@ struct AppStorePageMoveTests {
         #expect(tree.base == "src")
     }
 
+    @Test func closingTheSplitTakesDownThePageOfferedFromItsRightPane() throws {
+        let session = try session(following: false)
+        store.toggleSplit(session.id)
+        _ = try viewer(session)
+        let second = try viewer(session)
+        let page = try url()
+        #expect(store.openHtmlOverlay(session.id, pane: .right, overlay: page, sizePercent: nil) == nil)
+        #expect(store.offerPageCandidate(page.id, forSession: session.id, to: second.gen, now: Self.start))
+
+        store.closeSplit(session.id)
+
+        #expect(second.sink.closed(page.id))
+    }
+
     @Test func aPageShownHereFollowsItsPaneWhenThePanesSwapBeforeItsOfferIsConfirmed() throws {
         let session = try session(following: false)
         store.toggleSplit(session.id)
@@ -214,5 +228,7 @@ struct AppStorePageMoveTests {
 
         #expect(session.remoteOverlays.slot(.right)?.owner == second.gen)
         #expect(session.remoteOverlays.slot(.left) == nil)
+        #expect(session.openPaneOverlays.isEmpty)
+        #expect(HtmlPageOutcomes.shared.outcome(for: page.id)?.outcome == .pending)
     }
 }

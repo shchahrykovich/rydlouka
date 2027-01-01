@@ -4,14 +4,16 @@ import agtermCore
 
 /// HtmlOverlayRegistry owns the page of every open HTML overlay, web or native text, keyed by the page's id rather than
 /// by a host view or a pane, so a page survives remounts, session switches, pane swaps and the soft-close
-/// window. It drops a page only when the model releases it through `HtmlOverlayReleases`, or at once when `viewPage` built
-/// it for an overlay that has left its slot.
+/// window. It drops a page only when the model releases it through `HtmlOverlayReleases`, when `open` puts a held review in
+/// the place of its stand-in, or at once when `viewPage` built it for an overlay that has left its slot.
 @MainActor
 final class HtmlOverlayRegistry {
     static let shared = HtmlOverlayRegistry()
     /// browser receives every URL a page hands off; pages created later use whatever is set here.
     var browser: any HtmlBrowser = SystemBrowser()
     var sharing: any HtmlSharing = SystemHtmlSharing()
+    var heldReviews = HeldReviews.shared
+    var openingCheck = Duration.milliseconds(1500)
     /// zoom is the zoom of web pages, pictures and PDFs, pushed by `SettingsModel`.
     private(set) var zoom = 1.0
     /// pageStyle reads how reading pages look from `SettingsModel`; the appearance broadcast that follows every
@@ -25,6 +27,8 @@ final class HtmlOverlayRegistry {
     var windowID: (@MainActor (AppStore) -> String?)?
     /// closePageSession returns whether a page row's close was handled, a cancelled confirmation included.
     var closePageSession: (@MainActor (AppStore, UUID) -> Bool)?
+    /// returnCtrlTab takes a Ctrl-Tab a page left unused, true with Shift held.
+    var returnCtrlTab: (@MainActor (HtmlOverlayWebView, Bool) -> Void)?
     /// profile names the saved browser store of this state directory; setting it drops the store built
     /// from the one before.
     var profile: BrowserProfile? { didSet { persistentStore = nil } }
@@ -56,6 +60,17 @@ final class HtmlOverlayRegistry {
     func page(for overlay: HtmlOverlay, store: AppStore, backgroundColor: String? = nil,
               replica: HtmlReplicaLink? = nil) -> any OverlayPage {
         if let page = pages[overlay.id] { return page }
+        if let review = overlay.source.reviewID, heldReviews.held.contains(review) {
+            let page = HeldReviewPage(overlay: overlay, store: store, backgroundColor: backgroundColor, theme: theme(backgroundColor: backgroundColor),
+                                      replica: replica)
+            pages[overlay.id] = page
+            return page
+        }
+        // a view can still ask for the page of a review that moved, whose mark is the new page's
+        if let review = overlay.source.reviewID, store.pageShown(overlay.id) {
+            heldReviews.begin(review, on: overlay.id)
+            finishOnceOpen(review, on: overlay.id, store: store)
+        }
         if let root = overlay.source.folderRoot {
             let page = FilesPage(overlay: overlay, root: root, store: store, backgroundColor: backgroundColor, theme: theme(backgroundColor: backgroundColor),
                                  replica: replica)
@@ -71,6 +86,39 @@ final class HtmlOverlayRegistry {
         page.wire(to: store)
         pages[overlay.id] = page
         return page
+    }
+
+    func open(_ page: HeldReviewPage, in store: AppStore) {
+        guard pages[page.id] === page, let review = page.overlay.source.reviewID else { return }
+        page.close()
+        pages[page.id] = nil
+        heldReviews.open(review)
+        _ = self.page(for: page.overlay, store: store, backgroundColor: page.backgroundColor, replica: page.replica)
+    }
+
+    // loaded can precede drawing, and hidden pages may never draw, so the mark stays for one more check
+    private func finishOnceOpen(_ review: UUID, on page: UUID, store: AppStore) {
+        Task { [weak self, weak store, openingCheck] in
+            var wasOpen = false
+            while true {
+                try? await Task.sleep(for: openingCheck)
+                guard let self else { return }
+                guard let shown = pages[page], let store else { return heldReviews.finish(review, on: page) }
+                let isOpen = !isOpening(shown, store.htmlOverlay(withID: page)?.loadState)
+                if wasOpen, isOpen { return heldReviews.finish(review, on: page) }
+                wasOpen = isOpen
+            }
+        }
+    }
+
+    // loaded is a folder's tree without its file, a rendered page's shell, and a remote diff before its whole files
+    private func isOpening(_ page: any OverlayPage, _ state: HtmlLoadState?) -> Bool {
+        guard state == .loaded else { return state == .loading }
+        return switch page {
+        case let files as FilesPage: files.isOpening
+        case let web as HtmlOverlayPage: web.reviewPage?.isFilled == false
+        default: page.nativeText?.busy == true
+        }
     }
 
     /// viewPage is `page(for:)` for a view, which can still draw an overlay that has left its slot. A page made for one is
@@ -191,6 +239,7 @@ final class HtmlOverlayRegistry {
         let foreground = GhosttyApp.shared.terminalForegroundColor ?? .white
         let srgb = background.usingColorSpace(.sRGB) ?? background
         return HtmlOverlayTheme(background: background.agtermHexString ?? "", foreground: foreground.agtermHexString ?? "",
+                                sidebarBackground: GhosttyApp.shared.sidebarBackgroundColor?.agtermHexString,
                                 dark: ThemeBrightness.isDark(red: srgb.redComponent, green: srgb.greenComponent,
                                                              blue: srgb.blueComponent),
                                 palette: GhosttyApp.shared.terminalPalette, style: style ?? pageStyle())
@@ -206,7 +255,9 @@ final class HtmlOverlayRegistry {
     func existingWeb(_ id: UUID) -> HtmlOverlayPage? { pages[id] as? HtmlOverlayPage }
 
     func release(_ id: UUID) {
-        pages.removeValue(forKey: id)?.close()
+        guard let page = pages.removeValue(forKey: id) else { return }
+        page.close()
+        if let review = page.overlay.source.reviewID { heldReviews.finish(review, on: id) }
     }
 
     /// focusCover gives first responder to the page covering `session` and returns true when a page
@@ -309,10 +360,9 @@ extension HtmlOverlayPage {
             webView.fileDrop = HtmlOverlayFileDrop(pageID: id, store: store, viaOrigin: replica != nil)
             if overlay.javascript { webView.fileDrop?.install(on: webView.configuration.userContentController) }
         }
-        if replica == nil, HtmlPageCalls.accepts(overlay) {
-            calls = HtmlPageCalls(page: self) { [weak store] in
-                store?.htmlOverlaySlot(id) == nil ? nil : store?.htmlOverlay(withID: id)
-            }
+        if replica == nil, overlay.supportsPageCallsAndEvents {
+            calls = HtmlPageCalls(page: self, slot: { [weak store] in store?.htmlOverlaySlot(id) },
+                                  emit: { [weak store, instanceID] in store?.emitPageEvent($0, from: id, instance: instanceID, in: $1) })
         }
         webView.leavesFileDrops = overlay.fileDrops
         webView.onFocus = { [weak store] in
@@ -322,6 +372,7 @@ extension HtmlOverlayPage {
         webView.loadFailed = { [weak store] in store?.htmlOverlay(withID: id)?.loadState == .failed }
         webView.awaitsFirstContent = { [weak store] in store?.htmlOverlay(withID: id)?.awaitsFirstContent == true }
         webView.onClick = { [weak store] in store?.pageTaken(id) }
+        webView.takesCtrlTab = !overlay.ctrlTab ? nil : { [weak store] in store?.takesCtrlTab(id) == true }
         // a split collapse or pane move takes the view out of its window with no visibility update
         webView.onDetach = { [weak self] in self?.endPrompt() }
         // an unhandled Esc returns only after the web process replies, so the page must still hold the keyboard then
@@ -395,13 +446,8 @@ extension AppStore: HtmlPageSink {
     // overlay. A page with no slot sits in an undoable close and closes at its next mount.
     func closePageOnRequest(_ id: UUID) -> Bool {
         if sidebarPanel?.overlay.id == id { return closeSidebarPanel() }
-        if shownFolderPage?.id == id { return closeHtmlOverlay(id) }
-        guard let slot = htmlOverlaySlot(id) else { return false }
-        if slot.pane == nil, slot.session.content == .page, let close = HtmlOverlayRegistry.shared.closePageSession {
-            return close(self, slot.session.id)
-        }
-        closeHtmlOverlay(id)
-        return true
+        guard let close = HtmlOverlayRegistry.shared.closePageSession else { return closeHtmlOverlay(id) }
+        return closeHtmlOverlay(id, closeRow: { close(self, $0) })
     }
 }
 

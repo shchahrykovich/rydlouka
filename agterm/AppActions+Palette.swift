@@ -67,7 +67,9 @@ extension AppActions {
             activeWorkspaceIsRoot: activeStore?.isCurrentWorkspaceRoot == true,
             hasRootWorkspace: activeStore?.rootWorkspace != nil,
             hasSnoozed: hasSnoozedAcrossWindows,
-            hasNavigableSessions: activeStore?.navigableSessions.isEmpty == false
+            hasNavigableSessions: activeStore?.navigableSessions.isEmpty == false,
+            activePanel: panelOwner?.sessionPanel,
+            quickTerminalHasKey: quickTerminal.holdsKey
         )
     }
 

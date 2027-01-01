@@ -155,10 +155,33 @@ public enum TextExpandFailure: Error, Equatable, Sendable {
     }
 }
 
+/// HtmlPagePlacement is where a page sits: as a page row's own content, over a session, or over one pane.
+enum HtmlPagePlacement: Equatable, Sendable {
+    case base, sessionCover, pane(OverlayPane)
+
+    /// pane is the slot a `--pane` command addresses, nil for a page over the whole session or row.
+    var pane: OverlayPane? {
+        guard case .pane(let pane) = self else { return nil }
+        return pane
+    }
+}
+
+/// HtmlPagePlace is a page's placement in the tree, as it was when looked up.
+@MainActor
+public struct HtmlPagePlace {
+    public let session: Session
+    let placement: HtmlPagePlacement
+    let workspaceID: UUID
+
+    /// page is the page the place holds now.
+    public var page: HtmlOverlay? { placement.pane.map { session.paneOverlay($0)?.html } ?? session.htmlOverlay }
+}
+
 extension AppStore {
     /// openHtmlOverlay opens a page in the session-wide slot (`pane` nil) or one pane's slot, with the slot
-    /// rules of `openOverlay`/`openPaneOverlay`. Refused when the placement rule hands the slot to the presenting
-    /// Mac, which `openRemotePage` serves. Persisted only as a page row's own page (`PageSnapshot`).
+    /// rules of `openOverlay`/`openPaneOverlay`; a page row still without one takes it as its own.
+    /// Refused when the placement rule hands the slot to the presenting Mac, which `openRemotePage` serves. Persisted
+    /// only as a page row's own page (`PageSnapshot`).
     public func openHtmlOverlay(_ sessionID: UUID, pane: OverlayPane?, overlay: HtmlOverlay, sizePercent: Int?,
                                 points: OverlayPointSize = OverlayPointSize(),
                                 backgroundColor: String? = nil) -> HtmlOverlayOpenFailure? {
@@ -185,6 +208,7 @@ extension AppStore {
             scheduleTreeChanged()
             return nil
         }
+        if session.content == .page { return placeBasePage(overlay, in: session, backgroundColor: backgroundColor) }
         if session.hudActive { closeOverlay(session.id) }
         guard !session.overlayActive else { return .alreadyOpen }
         session.overlaySlotGeneration += 1
@@ -195,6 +219,16 @@ extension AppStore {
         session.overlayBackgroundColor = backgroundColor
         session.htmlOverlay = overlay
         session.overlayActive = true
+        scheduleTreeChanged()
+        return nil
+    }
+
+    // the row's page fills it, so it takes no size
+    private func placeBasePage(_ overlay: HtmlOverlay, in row: Session, backgroundColor: String?) -> HtmlOverlayOpenFailure? {
+        guard row.htmlOverlay == nil else { return .alreadyOpen }
+        row.overlaySlotGeneration += 1
+        row.overlayBackgroundColor = backgroundColor
+        row.htmlOverlay = overlay
         scheduleTreeChanged()
         return nil
     }
@@ -400,33 +434,62 @@ extension AppStore {
         if changed { scheduleTreeChanged() }
     }
 
-    /// htmlOverlaySlot finds the slot holding page `id` in a visible session, nil once the page left it.
-    public func htmlOverlaySlot(_ id: UUID) -> (session: Session, pane: OverlayPane?)? {
-        for session in workspaces.flatMap(\.sessions) {
-            if session.htmlOverlayActive, session.htmlOverlay?.id == id { return (session, nil) }
-            if let pane = OverlayPane.allCases.first(where: { session.paneOverlay($0)?.html?.id == id }) {
-                return (session, pane)
+    public typealias HtmlOverlaySlot = (session: Session, pane: OverlayPane?, workspaceID: UUID)
+
+    /// htmlPagePlace finds page `id` in a visible session, nil once the page left it. The sidebar panel's page has no
+    /// place here. Look it up again after a wait: a swap, a close or an undo moves it.
+    public func htmlPagePlace(_ id: UUID) -> HtmlPagePlace? {
+        for workspace in workspaces {
+            for session in workspace.sessions {
+                if session.htmlOverlayActive, session.htmlOverlay?.id == id {
+                    return HtmlPagePlace(session: session, placement: session.content == .page ? .base : .sessionCover,
+                                         workspaceID: workspace.id)
+                }
+                if let pane = OverlayPane.allCases.first(where: { session.paneOverlay($0)?.html?.id == id }) {
+                    return HtmlPagePlace(session: session, placement: .pane(pane), workspaceID: workspace.id)
+                }
             }
         }
         return nil
     }
 
+    /// htmlOverlaySlot is `htmlPagePlace` as the slot a `--pane` command addresses, nil standing for the whole session.
+    public func htmlOverlaySlot(_ id: UUID) -> HtmlOverlaySlot? {
+        htmlPagePlace(id).map { ($0.session, $0.placement.pane, $0.workspaceID) }
+    }
+
     /// htmlOverlay(withID:) is page `id` as its slot holds it now, nil once the page left it.
     public func htmlOverlay(withID id: UUID) -> HtmlOverlay? {
         if let panel = sidebarPanel?.overlay, panel.id == id { return panel }
-        guard let slot = htmlOverlaySlot(id) else { return folderPages.values.first { $0.id == id } }
-        return slot.pane.map { slot.session.paneOverlay($0)?.html } ?? slot.session.htmlOverlay
+        return htmlPagePlace(id)?.page ?? folderPages.values.first { $0.id == id }
+    }
+
+    /// htmlOverlay(in:) reads a resolved slot without searching all sessions again.
+    public static func htmlOverlay(in slot: HtmlOverlaySlot) -> HtmlOverlay? {
+        slot.pane.map { slot.session.paneOverlay($0)?.html } ?? slot.session.htmlOverlay
     }
 
     /// closeHtmlOverlay closes page `id` wherever its slot now is: the toolbar's close button, whose view
-    /// cannot trust the pane it was built for after a swap.
-    @discardableResult public func closeHtmlOverlay(_ id: UUID) -> Bool {
+    /// cannot trust the pane it was built for after a swap. A page row closes with its page,
+    /// through `closeRow` when given, which answers whether it handled the close.
+    @discardableResult public func closeHtmlOverlay(_ id: UUID, closeRow: (@MainActor (UUID) -> Bool)? = nil) -> Bool {
         if shownFolderPage?.id == id {
             setWindowView(.terminal)
             return true
         }
-        guard let slot = htmlOverlaySlot(id) else { return false }
-        return slot.pane.map { closePaneOverlay(slot.session.id, pane: $0) } ?? closeOverlay(slot.session.id)
+        guard let place = htmlPagePlace(id) else { return false }
+        return closePage(at: place, closeRow: closeRow)
+    }
+
+    private func closePage(at place: HtmlPagePlace, closeRow: (@MainActor (UUID) -> Bool)? = nil) -> Bool {
+        switch place.placement {
+        case .base:
+            if let closeRow { return closeRow(place.session.id) }
+            closeSession(place.session.id)
+            return true
+        case .sessionCover: return closeOverlay(place.session.id)
+        case .pane(let pane): return closePaneOverlay(place.session.id, pane: pane)
+        }
     }
 
     /// pageSizeToggle is what the strip's size button does for page `id`, nil when its panel has one size: a pane
@@ -451,25 +514,34 @@ extension AppStore {
     /// closeViewerOnEscape closes page `id` for an Esc it left unhandled, only while it is the viewer on top of a
     /// terminal session. A web page keeps Esc for its own forms, and a page companion is its session, which Esc never ends.
     @discardableResult public func closeViewerOnEscape(_ id: UUID) -> Bool {
-        guard pageTakingEscape(id)?.source.kind.isViewer == true else { return false }
-        return closeHtmlOverlay(id)
+        guard let (place, page) = pageTakingEscape(id), page.source.kind.isViewer else { return false }
+        return closePage(at: place)
     }
 
     /// escapeHtmlOverlay runs page `id`'s `escapeAction` for an Esc it left unhandled, only while it is the page on top
     /// of a terminal session; hiding has the scope of the strip's hide button.
     @discardableResult public func escapeHtmlOverlay(_ id: UUID) -> Bool {
         if shownFolderPage?.id == id { return closeHtmlOverlay(id) }
-        return switch pageTakingEscape(id)?.escapeAction {
-        case .close: closeHtmlOverlay(id)
-        case .hide: hideHtmlOverlay(id)
-        case nil: false
+        guard let (place, page) = pageTakingEscape(id) else { return false }
+        switch page.escapeAction {
+        case .close: return closePage(at: place)
+        case .hide: return hidePage(at: place)
+        case nil: return false
         }
     }
 
-    private func pageTakingEscape(_ id: UUID) -> HtmlOverlay? {
-        guard let session = htmlOverlaySlot(id)?.session, session.content == .terminal,
-              let page = session.topmostHtmlOverlay, page.id == id else { return nil }
-        return page
+    private func pageTakingEscape(_ id: UUID) -> (place: HtmlPagePlace, page: HtmlOverlay)? {
+        guard let place = htmlPagePlace(id), place.placement != .base,
+              let page = place.session.topmostHtmlOverlay, page.id == id else { return nil }
+        return (place, page)
+    }
+
+    /// takesCtrlTab reports whether page `id` gets Ctrl-Tab before the session switcher. A script can focus its page out
+    /// of sight, so it must also be on top in the selected session.
+    public func takesCtrlTab(_ id: UUID) -> Bool {
+        guard let session = htmlOverlaySlot(id)?.session, session.id == selectedSessionID,
+              let page = session.reloadablePage, page.id == id else { return false }
+        return page.ctrlTab && page.contentShown && page.loadState != .failed
     }
 
     /// htmlOverlayNodes lists the pages in `session`'s slots, session-wide first: a local page as its web view last
@@ -540,7 +612,7 @@ extension AppStore {
                                       canGoBack: page.current?.canGoBack, canGoForward: page.current?.canGoForward,
                                       navigation: page.navigation ? true : nil, javascript: page.javascript, acceptFiles: page.acceptFiles,
                                       fileDrops: page.fileDrops, chromeless: page.chromeless, zoom: zoom, id: page.id.uuidString,
-                                      persistent: page.persistent, browse: page.browse, esc: page.esc?.rawValue, hidden: hidden ? true : nil,
+                                      persistent: page.persistent, browse: page.browse, esc: page.esc?.rawValue, ctrlTab: page.ctrlTab ? true : nil, hidden: hidden ? true : nil,
                                       remote: remote ? true : nil, replica: page.replicaOf == nil ? nil : true,
                                       clicked: page.clicked ? true : nil, pinned: page.pin == nil ? nil : true,
                                       review: page.source.reviewID?.uuidString, methods: methods,

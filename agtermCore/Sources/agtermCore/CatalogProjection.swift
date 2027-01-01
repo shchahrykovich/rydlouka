@@ -40,7 +40,7 @@ public struct CatalogProjection {
                         endpoint: endpoint)
         } : nil
         var fields = CatalogSessionFields(id: session.id, name: session.displayName, parent: session.parentID,
-                                          cwd: session.effectiveCwd, primary: page == nil ? session.paneIdentity : session.id,
+                                          cwd: session.effectiveCwd, primary: session.terminalIdentity ?? session.id,
                                           axis: session.hasSplit ? session.splitAxis.rawValue : nil,
                                           shown: session.hasSplit && session.isSplit,
                                           lifecycle: session.ended ? .ended : .live,
@@ -52,7 +52,7 @@ public struct CatalogProjection {
                                           info: activity ? session.info.map(AppStore.presentationInfo) : nil,
                                           question: activity ? question(session.id) : nil, snooze: SnoozeWire(of: session))
         fields.icon = session.icon ?? RowIcon()
-        let panes = session.ended || page != nil ? [] : Self.identities(of: session).map(pane)
+        let panes = session.ended ? [] : Self.identities(of: session).map(pane)
         return Self.fitting(CatalogSession(fields: fields, panes: panes))
     }
 
@@ -93,7 +93,7 @@ public struct CatalogProjection {
 
     /// identities are `session`'s panes, primary first.
     public static func identities(of session: Session) -> [UUID] {
-        [session.paneIdentity] + (session.hasSplit ? [session.splitPaneIdentity].compactMap { $0 } : [])
+        [session.terminalIdentity, session.hasSplit ? session.splitPaneIdentity : nil].compactMap { $0 }
     }
 }
 

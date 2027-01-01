@@ -350,7 +350,7 @@ public enum HtmlZoom {
 }
 
 /// HtmlOverlay is a page occupying an overlay slot (`session.overlay.open --html` or `--url`) in place of a
-/// program. `id` travels with the value, so a pane swap or promotion moves the page and the app's web view
+/// program, or a page row's own content. `id` travels with the value, so a pane swap or promotion moves the page and the app's web view
 /// follows it; every adapter callback addresses the page by that id.
 public struct HtmlOverlay: Equatable, Sendable {
     /// stripHeight is the identity strip's height in points; chromeHeight adds the rule under it.
@@ -399,11 +399,20 @@ public struct HtmlOverlay: Equatable, Sendable {
     public let browse: Bool
     /// esc is what a URL page's unhandled Esc does, nil leaving Esc to the page.
     public let esc: PageEscape?
+    /// ctrlTab offers Ctrl-Tab to the page first; a press it leaves unhandled opens the session switcher.
+    public let ctrlTab: Bool
     /// clicked marks a page a terminal click opened, which `AppStore.releaseHiddenClickedPage` lets a later click
     /// replace. Local: presentation frames do not carry it.
     public let clicked: Bool
     /// replicaOf is the page id on the Mac that opened the page, set only on a page shown here for it.
     public let replicaOf: UUID?
+
+    /// Whether this host can handle calls and record events for the page.
+    public var supportsPageCallsAndEvents: Bool {
+        guard case .file = source else { return false }
+        return javascript && replicaOf == nil
+    }
+
     /// markdownLinks is what a markdown page may follow links within, set only with navigation.
     public internal(set) var markdownLinks: MarkdownLinkGrant?
     /// textLog makes a text page a log page; logState is that page's live state, set exactly when textLog is.
@@ -455,14 +464,15 @@ public struct HtmlOverlay: Equatable, Sendable {
 
     public init(pageRow source: HtmlSource, options: ControlSessionOverlayOpenOptions) {
         self.init(source: source, navigation: options.navigation, javascript: options.javascript, acceptFiles: options.acceptFiles,
-                  chromeless: options.chromeless, persistent: options.persistent, browse: options.browse,
+                  chromeless: options.chromeless, persistent: options.persistent, browse: options.browse, ctrlTab: options.ctrlTab,
                   markdownLinks: options.markdownLinks)
     }
 
     /// init drops navigation from a markdown page without `markdownLinks`, so its strip never offers Back and
     /// Forward its links cannot use.
     public init(source: HtmlSource, navigation: Bool = false, javascript: Bool = false, acceptFiles: Bool = false, fileDrops: Bool = false,
-                chromeless: Bool = false, persistent: Bool = false, browse: Bool = false, esc: PageEscape? = nil, clicked: Bool = false,
+                chromeless: Bool = false, persistent: Bool = false, browse: Bool = false, esc: PageEscape? = nil, ctrlTab: Bool = false,
+                clicked: Bool = false,
                 id: UUID = UUID(), replicaOf: UUID? = nil, textLog: TextLog? = nil, markdownLinks: MarkdownLinkGrant? = nil,
                 imagePixels: ImagePixels? = nil) {
         self.id = id
@@ -482,6 +492,7 @@ public struct HtmlOverlay: Equatable, Sendable {
         self.persistent = persistent
         self.browse = browse
         self.esc = esc
+        self.ctrlTab = ctrlTab && javascript
         textExpand = isTable
         textWrap = source.reviewID != nil
     }
@@ -629,16 +640,17 @@ public enum HtmlNavigation: String, CaseIterable, Sendable {
     case back, forward, browser, finder, open, app
 }
 
-/// HtmlOverlayTheme is the terminal theme as a page sees it. Every page gets it as custom properties
-/// (`--agterm-background`, `--agterm-foreground`, `--agterm-color-0` to `15`) that apply nothing until the page
-/// uses them; a themed page, one agterm shows from a file, also gets the scheme and text color as its default
-/// look. All of it sits at zero specificity. A file page's background is painted behind its transparent web view
+/// HtmlOverlayTheme is the terminal theme as a page sees it. Every page gets it as `--agterm-*` custom properties
+/// that apply nothing until the page uses them; a themed page, one agterm shows from a file, also gets the scheme
+/// and text color as its default look. All of it sits at zero specificity. A file page's background is painted behind its transparent web view
 /// instead of set in CSS, because a CSS background on `html` would stop an authored `body` background filling
 /// the canvas. A reading page, a markdown or text file agterm renders itself, also gets `style`; its tone replaces
 /// the colors, and `page.css` paints that background on `html`, since no author's `body` is there to lose.
 public struct HtmlOverlayTheme: Equatable, Sendable {
     public let background: String
     public let foreground: String
+    /// sidebarBackground is the sidebar's own color, which a page's own background leaves as it is.
+    public let sidebarBackground: String
     public let dark: Bool
     /// palette holds the 16 ANSI colors by slot, an invalid entry kept empty so the others keep their index;
     /// empty when the theme did not supply exactly 16.
@@ -646,20 +658,28 @@ public struct HtmlOverlayTheme: Equatable, Sendable {
     public let style: PageStyle
 
     /// init takes `#rrggbb` colors; anything else falls back to a plain dark or light pair, since the values
-    /// end up inside a stylesheet.
-    public init(background: String, foreground: String, dark: Bool, palette: [String] = [], style: PageStyle = PageStyle()) {
+    /// end up inside a stylesheet. Without a valid `sidebarBackground` the sidebar's color is the background.
+    public init(background: String, foreground: String, sidebarBackground: String? = nil, dark: Bool, palette: [String] = [],
+                style: PageStyle = PageStyle()) {
         let valid = WatermarkConfig.isValidColorHex(background) && WatermarkConfig.isValidColorHex(foreground)
         self.background = valid ? background : (dark ? "#1e1e1e" : "#ffffff")
         self.foreground = valid ? foreground : (dark ? "#d4d4d4" : "#1e1e1e")
+        self.sidebarBackground = sidebarBackground.flatMap { WatermarkConfig.isValidColorHex($0) ? $0 : nil } ?? self.background
         self.dark = dark
         self.palette = palette.count == 16 ? palette.map { WatermarkConfig.isValidColorHex($0) ? $0 : "" } : []
         self.style = style
     }
 
+    /// hasSameTerminalColors ignores the sidebar's color, so a changed tint keeps what the user typed or selected.
+    public func hasSameTerminalColors(as other: Self) -> Bool {
+        background == other.background && foreground == other.foreground && dark == other.dark && palette == other.palette
+            && style == other.style
+    }
+
     /// reading is the theme a reading page wears: the tone's colors in place of the terminal's.
     public var reading: HtmlOverlayTheme {
         guard let tone = style.tone.colors else { return self }
-        return HtmlOverlayTheme(background: tone.background, foreground: tone.foreground, dark: tone.dark,
+        return HtmlOverlayTheme(background: tone.background, foreground: tone.foreground, sidebarBackground: sidebarBackground, dark: tone.dark,
                                 palette: tone.palette, style: style)
     }
 
@@ -668,7 +688,8 @@ public struct HtmlOverlayTheme: Equatable, Sendable {
         let look = themed || reading ? "color-scheme: \(shown.dark ? "dark" : "light"); color: \(shown.foreground); " : ""
         let page = reading ? style.properties : ""
         let slots = shown.palette.enumerated().compactMap { $1.isEmpty ? nil : "--agterm-color-\($0): \($1); " }.joined()
-        return ":where(html) { \(look)\(page)--agterm-background: \(shown.background); --agterm-foreground: \(shown.foreground); \(slots)}"
+        return ":where(html) { \(look)\(page)--agterm-background: \(shown.background); --agterm-foreground: \(shown.foreground); "
+            + "--agterm-sidebar-background: \(sidebarBackground); \(slots)}"
     }
 
     /// script prepends the stylesheet as element `agterm-theme`; it runs at document start, before the page's
