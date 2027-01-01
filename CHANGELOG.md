@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.24.0 - 2027-01-01
+
+### New Features
+
+- **Workspace folder.** A workspace can have a folder of its own. New sessions of the workspace open there, and Claude Code started there also gets every folder of the workspace, so one session works on the whole project. Fill in **Settings ▸ General ▸ Workspace folder**, for example `~/Projects/workspaces/{workspace}`, or right-click a workspace and choose **Workspace Folder ▸ Choose…**. With the field empty nothing changes. Windows of this Mac only
+- `rydloukactl workspace directory` prints the folder of a workspace, a path sets it and `--clear` goes back to the one from Settings
+- **Show another session in a panel.** `rydloukactl session overlay open --session ID` shows another session's Live panes over the current session, and you can type in them there. `--title-bar` adds the session's title and a close button. Closing the panel leaves the session running
+- **A page can send events.** An HTML page opened with `--html --js` calls `agterm.emit()`. Read the events with `rydloukactl events --kind page` or an `on page` hook in `hooks.conf`. A running `rydloukactl events` of an older version stops on the first page event: start it again
+- `--ctrl-tab` with `--js` lets a page use Ctrl-Tab and Ctrl-Shift-Tab for its own tabs. A press the page does not use still switches sessions
+- **Help ▸ Install Hub** opens [agterm-hub](https://github.com/umputun/agterm-hub), a page that gives work to Claude Code sessions and shows what each of them does. When the hub is missing, it is installed first
+- HTML pages get the sidebar's color as `--agterm-sidebar-background`
+
+### Improved
+
+- the list of files on a Files page and in a diff review follows the sidebar's font size
+- in a review, Ctrl-Enter works like ⌘-Enter
+- `rydloukactl insert --submit` saves the text it typed into a review's note or answer
+- a page session has its Split and Scratch buttons disabled, and reports an empty `surfaces` list in `rydloukactl tree --json`
+
+### Bug Fixes
+
+- ⌘⌥ with a letter typed ESC and the letter into the terminal
+- an email address in a Markdown review could crash the app, and then crash it at every start
+- a review that stops the app while it opens no longer stops every start after that. The next start shows a line in its place, with **Open Again** and **Cancel**, and keeps its notes
+- a program over one pane could return 0 without running its command, when it was opened right after another one closed there
+- after panes were swapped on the host, a window attached from another Mac showed the left pane's directory for both
+- an HTML page that called `window.stop()` stayed marked as loading
+- a web page that was hidden or covered could still change the pointer
+- `rydloukactl session overlay show` on a page session answered `hidden` for a page on screen
+- the iPhone app, when you build it from this version: a page offered to the phone stayed over the terminal after its pane had closed on the Mac
+
 ## v1.23.0 - 2026-12-31
 
 ### New Features
