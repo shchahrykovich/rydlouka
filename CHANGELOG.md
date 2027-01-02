@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.24.1 - 2027-01-02
+
+### Improved
+
+- the **Sizes** and **History** lists on a Files page follow the sidebar's font size, as the list of files does: the smaller text, the branch and tag marks and the row height change with it. The list of files of a picked commit does the same
+
 ## v1.24.0 - 2027-01-01
 
 ### New Features
