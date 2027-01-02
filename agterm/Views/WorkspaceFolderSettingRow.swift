@@ -15,7 +15,8 @@ struct WorkspaceFolderSettingRow: View {
     }
 
     var body: some View {
-        TextField(text: template, prompt: Text("~/Projects/workspaces/\(AppSettings.workspaceFolderToken)")) {
+        // an example path as the prompt was read as a value that is set
+        TextField(text: template, prompt: Text("not set")) {
             Text("Workspace folder")
                 .help("The folder of a workspace itself. \(AppSettings.workspaceFolderToken) stands for the workspace's name")
         }
@@ -24,7 +25,7 @@ struct WorkspaceFolderSettingRow: View {
             Text("The folder must start with / or ~").font(.system(size: 11)).foregroundStyle(.red)
         } else {
             SettingHint("New sessions of a workspace open in its folder, and Claude Code started there also gets the workspace's folders. "
-                + "Empty: they open where the setting above says.")
+                + "Example: ~/Projects/workspaces/\(AppSettings.workspaceFolderToken). Not set: they open where the setting above says.")
         }
     }
 }
