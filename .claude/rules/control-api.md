@@ -467,6 +467,8 @@ Folders and chats serve this Mac only, an exception the owner approved: windows 
 - `workspace.directory` rides `FolderCommand.own`, so it resolves its workspace as `folder.add` does. It sets `Workspace.directory`,
   clears it with `mode: clear`, or only reads; the reply's `text` is the folder in use ([[settings]] owns the order), and the
   workspace node's `directory` reads back the set one alone. Local windows only. `ChatClaude.tools` leaves it out.
+  `mode: show` is `FolderCommand.showOwn`: the row click's `AppActions.showWorkspaceDirectory`, read back as `shownFolder` holding
+  the workspace's id.
 - `workspace.buttons` and `folder.buttons` take the verb in `mode` and the rest in `args.rowButton`; `RowButtonChange.applied` owns
   every rule of a set, and a set equal to the default one is stored as nil. Local windows only, approved by the user: a remote
   window keeps the default buttons. `press` refuses a built-in button, which has a command of its own, and never selects.

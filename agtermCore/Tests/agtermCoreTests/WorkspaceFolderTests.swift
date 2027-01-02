@@ -229,8 +229,10 @@ struct WorkspaceFolderTests {
         #expect(store.showFolder(app.id))
         #expect(!store.showFolder(UUID()))
         #expect(store.windowView == .folder && store.currentWorkspaceID == work.id)
+        #expect(store.showOwnFolder(of: work.id, at: root.path) && !store.showOwnFolder(of: UUID(), at: root.path))
+        #expect(store.shownFolderID == work.id && store.shownFolderPage?.filesRoot == root.path)
         store.removeWorkspace(work.id)
-        #expect(store.windowView == .terminal && store.currentWorkspaceID == other.id)
+        #expect(store.windowView == .terminal && store.currentWorkspaceID == other.id && store.shownFolderPage == nil)
     }
 
     @Test func theTreeReportsFoldersAndWhatIsShown() throws {

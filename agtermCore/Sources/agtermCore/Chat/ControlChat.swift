@@ -116,6 +116,8 @@ public enum FolderCommand: Equatable, Sendable {
     case openOnGitHub(String)
     /// `workspace.directory`: changes the folder of the workspace itself, or only reads it.
     case own(WorkspaceDirectoryChange?)
+    /// `workspace.directory` with the mode `show`: shows that folder in its window, as a click on the workspace does.
+    case showOwn
 }
 
 public enum WorkspaceDirectoryChange: Equatable, Sendable {
@@ -157,9 +159,10 @@ extension ControlDispatcher {
             switch (args?.path?.trimmedOrNil, args?.mode) {
             case (nil, nil): command = .own(nil)
             case (nil, "clear"): command = .own(.clear)
+            case (nil, "show"): command = .showOwn
             case (let path?, nil) where path.hasPrefix("/") || path.hasPrefix("~"): command = .own(.set(path))
             case (_?, nil): return ControlResponse(ok: false, error: "workspace.directory requires an absolute path")
-            default: return ControlResponse(ok: false, error: "workspace.directory takes a path or the mode clear")
+            default: return ControlResponse(ok: false, error: "workspace.directory takes a path or the mode clear|show")
             }
         default:
             guard let target else { return ControlResponse(ok: false, error: "\(request.cmd.rawValue) requires a folder name or id") }

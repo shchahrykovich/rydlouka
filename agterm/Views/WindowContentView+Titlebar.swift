@@ -322,7 +322,10 @@ private extension AppStore {
     func shownPlace(_ chats: Chats?) -> (name: String, workspace: String?)? {
         switch windowView {
         case .terminal: return nil
-        case .folder: return shownFolderID.flatMap { folder(withID: $0) }.map { ($0.folder.name, $0.workspace.name) }
+        case .folder:
+            guard let id = shownFolderID, let workspace = workspace(ofFolderPage: id) else { return nil }
+            let ownFolder = shownFolderPage?.source.folderRoot.map { ($0 as NSString).lastPathComponent }
+            return (folder(withID: id)?.folder.name ?? ownFolder ?? workspace.name, workspace.name)
         case .automation: return shownAutomationID.flatMap { automation(withID: $0) }.map { ($0.link.job, $0.workspace.name) }
         case .chat:
             guard let shown = shownChat, let channel = chats?.channel(shown.number) else { return (windowView.displayName, nil) }

@@ -413,6 +413,7 @@ struct WindowContentView: View {
         .onChange(of: store.windowView) { _, view in
             if view == .terminal, isFrontmost { actions.focusActiveSession() }
         }
+        .onChange(of: actions.shownWorkspaceDirectoryPath(in: store)) { actions.followWorkspaceDirectory(in: store) }
     }
 
     @ViewBuilder private var windowViewLayer: some View {

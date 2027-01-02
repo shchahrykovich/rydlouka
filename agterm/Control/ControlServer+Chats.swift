@@ -64,6 +64,10 @@ extension ControlServer {
                 }
                 let path = actions.workspaceDirectoryPath(of: workspace.id, store: store)
                 return ControlResponse(ok: true, result: ControlResult(id: workspace.id.uuidString, text: path ?? "no folder of its own"))
+            case .showOwn:
+                let (store, workspace) = try workspace(of: scope)
+                guard actions.showWorkspaceDirectory(of: workspace.id, store: store) else { throw ChatStoreError(message: "the workspace has no folder of its own") }
+                return ControlResponse(ok: true, result: ControlResult(id: workspace.id.uuidString, text: actions.workspaceDirectoryPath(of: workspace.id, store: store)))
             case .remove(let name):
                 let (store, folder) = try folder(name, in: scope)
                 store.removeFolder(folder.id)

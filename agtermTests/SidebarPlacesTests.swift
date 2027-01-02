@@ -204,6 +204,27 @@ final class SidebarPlacesTests: ChatTestCase {
         XCTAssertTrue(try badge(work).isHidden)
     }
 
+    func testAWorkspaceWithSeveralFoldersOpensItsOwnFolder() throws {
+        buildSidebar()
+        coordinator.openPlace(try node(work))
+        XCTAssertNil(store.shownFolderID, "it has no folder of its own yet")
+
+        let own = stateDir.appendingPathComponent("own").path
+        try FileManager.default.createDirectory(atPath: own, withIntermediateDirectories: true)
+        _ = try store.setDirectory(own, ofWorkspace: work).get()
+        coordinator.openPlace(try node(work))
+        XCTAssertEqual(store.shownFolderID, work)
+        XCTAssertEqual(store.shownFolderPage?.filesRoot, own)
+        coordinator.syncSelection()
+        XCTAssertEqual(outline.selectedRowIndexes, [try row(work)])
+
+        _ = try store.setDirectory(app.path, ofWorkspace: work).get()
+        actions.followWorkspaceDirectory(in: store)
+        XCTAssertEqual(store.shownFolderPage?.filesRoot, app.path)
+        store.removeFolder(docs.id)
+        XCTAssertFalse(coordinator.showsOwnFolder(ofRow: try node(work)), "one folder left: the row folds as before")
+    }
+
     func testAProjectWithOneFolderOfItsNameIsOneRowWithTheSessionsInIt() throws {
         let (site, folder) = try project("site")
         buildSidebar()

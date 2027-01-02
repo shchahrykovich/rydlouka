@@ -719,7 +719,7 @@ done</code></pre>
               the window has none), <code>windowView</code> (what the terminal area shows:
               <code>terminal</code>, <code>automations</code>, <code>usage</code>, <code>router</code>,
               <code>folder</code>, <code>automation</code> or <code>chat</code>, the read side of
-              <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown), <code>shownFolderList</code> (<code>files</code>,
+              <code class="nowrap">window view</code>), <code>shownFolder</code> (the id of the folder shown, or of the workspace for its own folder), <code>shownFolderList</code> (<code>files</code>,
               <code>changes</code>, <code>sizes</code> or <code>history</code>, what its page shows), <code>shownFolderTree</code> (its page, with the
               fields of <code>fileTree</code> in <code>htmlOverlays</code>),
               <code>shownAutomation</code> (the id of the row whose job is shown) and <code>shownChat</code> (the number of the chat
@@ -1093,13 +1093,16 @@ done</code></pre>
           </div>
 
           <div class="cmd">
-            <div class="sig">agtermctl workspace directory [PATH | --clear] [--workspace W] [--window W]</div>
+            <div class="sig">agtermctl workspace directory [PATH | --clear | --show] [--workspace W] [--window W]</div>
             <div class="wire">workspace.directory</div>
             <p>
               The folder of the workspace itself, where its new sessions open; Claude Code started there also gets the
               workspace's folders. <code>PATH</code> sets a folder that is on disk, and <code>--clear</code> goes back to
               the one <a href="/docs#workspace-folder">Settings</a> gives. With neither, the command only prints the
-              folder in use, or <code>no folder of its own</code>. Without <code>--workspace</code> it is the calling
+              folder in use, or <code>no folder of its own</code>. <code>--show</code> (<code>mode: show</code>) shows the
+              folder's files in the window, as a click on a workspace with several folders does, and fails with
+              <code>the workspace has no folder of its own</code>; the tree's <code>windowView</code> is then
+              <code>folder</code> and <code>shownFolder</code> is the workspace's id. Without <code>--workspace</code> it is the calling
               session's workspace, then the active one. Windows of this Mac only; top-level sessions have no such folder.
               <strong>Returns</strong> <code>result.id</code>, the workspace, and <code>result.text</code>, the folder in
               use. Read back via <code>directory</code> of the workspace node, omitted while no folder is set for it.

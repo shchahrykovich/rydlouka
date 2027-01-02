@@ -588,10 +588,12 @@ workspace (rename, delete, select, move, collapse, expand, tint and detach) refu
     `AGT_WORKSPACE_NAME`, `AGT_WINDOW_ID`, `AGT_WINDOW_NAME`, `AGT_SOCKET` and, for a folder, `AGT_FOLDER_ID` and `AGT_FOLDER_NAME`.
   - At most 10 buttons. `result.rowButtons` has `place`, `id`, `name`, `custom`, `buttons` and `hidden` (built-in ones that do not show
     now: off in Settings, or no folder to open). Read back from `buttons` of the workspace node, omitted for the default set.
-- `workspace directory [PATH | --clear] [--workspace W] [--window W]` - the folder of the workspace itself. A new session of the
+- `workspace directory [PATH | --clear | --show] [--workspace W] [--window W]` - the folder of the workspace itself. A new session of the
   workspace opens there, and Claude Code started there also gets the workspace's folders (`--add-dir`), so it works on the whole
   project. `PATH` sets a folder that is on disk; `--clear` goes back to the one Settings ▸ General ▸ Workspace folder gives
   (a path where `{workspace}` is the workspace's name). With neither it prints the folder in use, or `no folder of its own`.
+  `--show` shows the folder's files in the window, as a click on a workspace with several folders does; the tree's `shownFolder`
+  is then the workspace's id.
   Default workspace: the calling session's, then the active one. Windows of this Mac only. Returns the workspace id and the folder
   as `result.text`. Read back from `directory` of the workspace node.
 - `icon get NAME` - print one icon image named in a tree `icon`, as base64 under `--json` (`result.iconData`).

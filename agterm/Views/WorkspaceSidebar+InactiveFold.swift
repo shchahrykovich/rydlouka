@@ -34,7 +34,7 @@ extension WorkspaceSidebar.Coordinator {
         guard isProjectTree, let outline = outlineView else { return [] }
         let shows = rowFilter()
         let shown = [store.currentWorkspaceID, store.shownChat?.workspace, store.soleFocusedWorkspaceID,
-                     store.shownFolderID.flatMap { store.folder(withID: $0)?.workspace.id },
+                     store.shownFolderID.flatMap { store.workspace(ofFolderPage: $0)?.id },
                      store.shownAutomationID.flatMap { store.automation(withID: $0)?.workspace.id }]
         return Set((0 ..< outline.numberOfRows).compactMap { row in
             guard let node = outline.item(atRow: row) as? SidebarNode, node.kind == .workspace, outline.isItemExpanded(node),

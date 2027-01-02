@@ -15,6 +15,12 @@ extension WorkspaceSidebar.Coordinator {
         store.showsOrdinaryTree ? workspace.folders : []
     }
 
+    /// Whether a click on the workspace's row shows the folder of the workspace itself: it lists several folders and has one of its own.
+    func showsOwnFolder(ofRow node: SidebarNode) -> Bool {
+        guard node.kind == .workspace, let workspace = store.workspaces.first(where: { $0.id == node.id }) else { return false }
+        return folders(of: workspace).count > 1 && actions.workspaceDirectoryPath(of: node.id, store: store) != nil
+    }
+
     func channelRows(of workspace: Workspace) -> [UUID] {
         let unnamed = unnamedChannel.flatMap { $0.workspace == workspace.id ? $0.id : nil }
         return channels(of: workspace).map(\.id) + [unnamed].compactMap(\.self)
@@ -128,6 +134,8 @@ extension WorkspaceSidebar.Coordinator {
             store.showAutomation(node.id)
         } else if let folder = mergedFolder(ofRow: node)?.id ?? (node.kind == .folder ? node.id : nil) {
             store.showFolder(folder)
+        } else if showsOwnFolder(ofRow: node) {
+            actions.showWorkspaceDirectory(of: node.id, store: store)
         } else if let channel = actions.chats?.channel(withID: node.id) {
             store.showChat(ShownChat(number: channel.number, workspace: channel.workspace))
         }

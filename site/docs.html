@@ -295,6 +295,7 @@ command &quot;Session here&quot; ctrl+a&gt;n agtermctl session new --cwd &quot;$
 <ul>
 <li>The sidebar is a two-level tree: the top-level sessions first, with no row above them, then the workspaces, each holding sessions. A workspace row has a grid icon, a session row an outlined terminal.</li>
 <li>A workspace with one folder of the same name and no channels is one row with its sessions under it: a click shows the folder, and a new session starts in it. The disclosure triangle or the icon folds it.</li>
+<li>A workspace with several folders and a <a href="#workspace-folder">folder of its own</a> shows that folder on the <a href="#files">Files page</a> when you click its name. The disclosure triangle or the icon folds it.</li>
 <li>Brightness says what is in use. A workspace with open sessions, a session that waits for you and anything unread are at full strength; workspaces without sessions, channels and folders are dimmer.</li>
 <li>The status icon is a still ring while an agent works, an exclamation mark when it waits for you, and a filled circle when it is done. A shape you choose in Settings or with <code>--shape</code> replaces it. A channel shows the ring and the exclamation mark too. A folded workspace shows the status of the session or channel in it that needs you most.</li>
 <li>An unnamed terminal session uses the focused pane's terminal title when it has one, or else the last folder of its working directory. In a local window, a split reopens with focus on its left or top pane. Renaming pins a name of your own; clearing it restores automatic naming. Rename inline by double-clicking a row's name.</li>
@@ -3387,10 +3388,12 @@ agtermctl folder show site --list history</code></pre>
 <li>To set the folder of one workspace, right-click the workspace and choose <strong>Workspace Folder ▸ Choose…</strong>. The first line of that menu shows the folder in use, and <strong>Use the Folder from Settings</strong> goes back.</li>
 <li>A workspace that is <a href="#workspaces-sidebar">one row with its folder</a> keeps opening sessions in that folder, unless you choose another one for it.</li>
 <li>A workspace with no folder of its own, and top-level sessions, open where <strong>New sessions open in</strong> says.</li>
+<li>In a workspace with several folders, a click on the workspace's name shows the files of its own folder. A workspace with one folder, or with no folder of its own, folds and unfolds as before.</li>
 </ul>
 <pre class="bash"><code>agtermctl workspace directory
 agtermctl workspace directory ~/Projects/shop-all --workspace WORKSPACE_ID
-agtermctl workspace directory --clear</code></pre>
+agtermctl workspace directory --clear
+agtermctl workspace directory --show</code></pre>
 <p>Workspace folders work in windows of this Mac only.</p>
 <p>The same folder can be in several workspaces; each one lists its own sessions under it. Drag a folder up or down to change its place among the folders of its workspace, or drop it on another workspace to add it there too.</p>
 <p>Sessions that work in a folder are listed under it. Point at the folder and click <strong>+</strong> to open a shell there. When a start file of your shell, such as <code>~/.zshrc</code>, goes to another directory, agterm types a <code>cd</code> back to the folder. The arrow icon beside the asterisk opens the folder in Finder, or in the app chosen in <a href="#settings-interface">Settings ▸ Interface ▸ Open folders in</a>, such as Zed; its tooltip names the app. Right-click it for <strong>Reveal in Finder</strong>, <strong>Open in</strong> that app, <strong>Open on GitHub</strong> when the folder is in a repository from there, and <strong>Remove</strong>, which only takes it out of the workspace: the files stay on disk and the sessions stay open.</p>

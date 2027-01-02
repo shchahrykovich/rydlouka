@@ -128,7 +128,7 @@ public struct ControlTree: Codable, Sendable, Equatable {
     public var windowView: String?
     /// The number of the chat on screen while `windowView` is `chat`.
     public var shownChat: Int?
-    /// The id of the folder on screen while `windowView` is `folder`.
+    /// The id of the folder on screen while `windowView` is `folder`; the workspace's id for the folder of the workspace itself.
     public var shownFolder: String?
     /// What its page shows, `FolderList.rawValue` (`files` | `changes` | `sizes` | `history`).
     public var shownFolderList: String?

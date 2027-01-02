@@ -29,7 +29,7 @@ extension WorkspaceSidebar.Coordinator {
             toggleExpansion(of: node, in: sender)
             return
         }
-        if mergedFolder(ofRow: node) != nil {
+        if mergedFolder(ofRow: node) != nil || showsOwnFolder(ofRow: node) {
             guard let event = NSApp.currentEvent, !clickHitsControl(event, in: sender, row: row) else { return }
             return openPlace(node)
         }

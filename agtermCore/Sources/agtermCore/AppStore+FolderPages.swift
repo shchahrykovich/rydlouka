@@ -4,6 +4,11 @@ import Foundation
 extension AppStore {
     public var shownFolderPage: HtmlOverlay? { shownFolderID.flatMap { folderPages[$0] } }
 
+    /// The workspace a Files page belongs to: its folder's, or the one whose own folder it shows (`showOwnFolder`).
+    public func workspace(ofFolderPage id: UUID) -> Workspace? {
+        folder(withID: id)?.workspace ?? workspaces.first { $0.id == id }
+    }
+
     /// What the page of a folder shows: its files, what changed in them, their sizes, or the commits.
     public func folderList(of id: UUID) -> FolderList {
         guard let state = folderPages[id]?.folderState else { return .files }

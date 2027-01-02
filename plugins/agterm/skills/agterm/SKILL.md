@@ -546,9 +546,9 @@ omitted when expanded; a workspace opened to reveal a session still reports its 
   (same arguments) - color a sidebar row so it stands out, e.g. red for production; a workspace tint colors only
   its own row. `session new`/`workspace new` take `--tint`/`--tint-on`. Read back as the tree node's `tint`/`tintOn`;
   details in reference.md.
-- `workspace directory [PATH | --clear] [--workspace W]` - print or set the folder of the workspace itself, where its new sessions
-  open and where Claude Code also gets all the workspace's folders. Use it for "where does this project live" and "work on all
-  folders of this workspace". Details in reference.md.
+- `workspace directory [PATH | --clear | --show] [--workspace W]` - print or set the folder of the workspace itself, where its new
+  sessions open and where Claude Code also gets all the workspace's folders; `--show` shows its files in the window. Use it for
+  "where does this project live" and "work on all folders of this workspace". Details in reference.md.
 - `workspace buttons ... --target W` / `folder buttons ... FOLDER` (`list`, `add`, `set`, `move`, `remove`, `reset`, `press`) - the buttons
   a sidebar row shows on hover. For "add a button that runs the tests":
   `agtermctl folder buttons add app tests --session "make test" --label "Run tests" --symbol hammer`. The other actions are

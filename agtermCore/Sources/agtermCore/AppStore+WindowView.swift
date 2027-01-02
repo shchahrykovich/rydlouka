@@ -21,6 +21,21 @@ extension AppStore {
         return true
     }
 
+    /// Shows the folder of the workspace itself, which the app resolves to `path`. Its page is kept under the workspace's
+    /// id and made again when the folder is another one. False for the top level and in a window of another host.
+    @discardableResult
+    public func showOwnFolder(of workspaceID: UUID, at path: String) -> Bool {
+        guard takesFoldersAndChannels, namedWorkspaceIndex(of: workspaceID) != nil else { return false }
+        if folderPages[workspaceID]?.source.folderRoot != path {
+            releaseFolderPages { $0 == workspaceID }
+            folderPages[workspaceID] = HtmlOverlay(source: .files(root: path))
+        }
+        show(.folder, folder: workspaceID)
+        freshWorkspaceID = workspaceID
+        noteWorkspaceUse(workspaceID)
+        return true
+    }
+
     /// Shows the runs of a job by its row in a workspace; false for an unknown one.
     @discardableResult
     public func showAutomation(_ id: UUID) -> Bool {
@@ -41,9 +56,9 @@ extension AppStore {
 
     /// Returns to the terminal when the view belongs to a workspace that is gone.
     func leaveView(of workspaceID: UUID) {
-        let folderIsGone = shownFolderID.map { folder(withID: $0) == nil } ?? false
+        let folderIsGone = shownFolderID.map { workspace(ofFolderPage: $0) == nil } ?? false
         let automationIsGone = shownAutomationID.map { automation(withID: $0) == nil } ?? false
-        releaseFolderPages { folder(withID: $0) == nil }
+        releaseFolderPages { workspace(ofFolderPage: $0) == nil }
         if folderIsGone || automationIsGone || shownChat?.workspace == workspaceID { setWindowView(.terminal) }
     }
 

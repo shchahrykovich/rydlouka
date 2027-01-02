@@ -25,6 +25,25 @@ extension AppActions {
         return path
     }
 
+    /// Shows the files of the workspace's own folder; false when it has none or the folder cannot be made.
+    @discardableResult
+    func showWorkspaceDirectory(of workspaceID: UUID, store: AppStore) -> Bool {
+        guard let path = workspaceDirectory(of: workspaceID, store: store) else { return false }
+        return store.showOwnFolder(of: workspaceID, at: path)
+    }
+
+    /// The folder the shown page of a workspace's own folder should be on; nil while the window shows anything else.
+    func shownWorkspaceDirectoryPath(in store: AppStore) -> String? {
+        store.shownFolderID.flatMap { workspaceDirectoryPath(of: $0, store: store) }
+    }
+
+    /// Keeps that page on the workspace's folder after a rename, a new choice or a Settings change; without a folder it closes.
+    func followWorkspaceDirectory(in store: AppStore) {
+        guard let id = store.shownFolderID, store.folder(withID: id) == nil, store.shownFolderPage?.source.folderRoot != shownWorkspaceDirectoryPath(in: store),
+              !showWorkspaceDirectory(of: id, store: store) else { return }
+        store.setWindowView(.terminal)
+    }
+
     /// The workspace's folders that Claude Code also gets when it starts in the workspace's own folder.
     func foldersBeside(_ directory: String, in workspaceID: UUID, store: AppStore) -> [String] {
         guard directory == workspaceDirectoryPath(of: workspaceID, store: store),

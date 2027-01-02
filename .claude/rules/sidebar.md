@@ -49,6 +49,11 @@ paths:
   opacity that would leave the text under 4.5:1 on the theme's background.
 - A workspace with one folder of the same name and no channels is one row (`mergedFolder`) that lists all its sessions: a click
   opens the folder whatever the row-click setting, the icon folds it, and "+", New Session and a session drop go into the folder.
+- A workspace that lists several folders and has a folder of its own ([[settings]]) shows that folder on a click, whatever the
+  row-click setting (`showsOwnFolder(ofRow:)`); the icon and the triangle fold it. Its Files page is kept under the workspace's id
+  (`AppStore.showOwnFolder`), so `shownFolderID` can be a workspace: map it with `workspace(ofFolderPage:)`, never `folder(withID:)`
+  alone. `WindowContentView` moves a shown page to the new folder after a rename, a new choice or a Settings change
+  (`followWorkspaceDirectory`). One folder, or no folder of its own, leaves the click as it was.
 - A workspace row draws a triangle only while it has children.
 - A folded workspace shows the status of its most urgent session (`foldedIndicator`); an open one shows none.
 - `WorkspaceSidebar+InactiveFold.swift` folds an open workspace with no sessions and no badge after `InactiveWorkspaceFold.delay`, on a

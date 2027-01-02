@@ -13,17 +13,19 @@ struct Workspace: ParsableCommand {
 
     struct Directory: RequestCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Print or set the folder of the workspace itself.",
+            abstract: "Print, set or show the folder of the workspace itself.",
             discussion: "A new session of the workspace opens in this folder, and Claude Code started there also gets the workspace's "
-                + "folders. Without a folder set for it, the workspace takes the one Settings gives. With no argument the command prints the folder in use."
+                + "folders. Without a folder set for it, the workspace takes the one Settings gives. With no argument the command prints the folder in use. "
+                + "--show opens its files in the window, as a click on a workspace with several folders does."
         )
         @Argument(help: "The folder on disk to set.") var path: String?
         @Flag(name: .long, help: "Go back to the folder Settings gives.") var clear = false
+        @Flag(name: .long, help: "Show the folder's files in the window.") var show = false
         @Option(name: .long, help: "Workspace id, unique prefix, or 'active' (default: the calling session's, then the active one).") var workspace: String?
         @OptionGroup var options: ClientOptions
 
         func validate() throws {
-            if clear, path != nil { throw ValidationError("use either a path or --clear, not both") }
+            if [clear, show, path != nil].filter(\.self).count > 1 { throw ValidationError("use one of a path, --clear and --show") }
         }
 
         func makeRequest() throws -> ControlRequest {
@@ -32,7 +34,7 @@ struct Workspace: ParsableCommand {
             args.session = ProcessInfo.processInfo.environment["AGTERM_SESSION_ID"]?.trimmingCharacters(in: .whitespaces)
             if args.session?.isEmpty == true { args.session = nil }
             args.path = path.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).standardizedFileURL.path }
-            args.mode = clear ? "clear" : nil
+            args.mode = clear ? "clear" : show ? "show" : nil
             return ControlRequest(cmd: .workspaceDirectory, args: args)
         }
     }
