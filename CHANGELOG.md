@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.25.0 - 2027-01-02
+
+### New Features
+
+- **A click on a workspace with several folders shows the workspace folder.** When a workspace lists two or more folders and has a folder of its own, a click on its name opens that folder on the Files page. The icon and the triangle fold the workspace. A workspace with one folder, or without a folder of its own, works as before
+- `rydloukactl workspace directory --show` shows the files of the workspace folder in the window
+
+### Bug Fixes
+
+- the empty **Workspace folder** field in Settings showed an example path that looked like a value. It now shows "not set", and the example is in the hint below
+
 ## v1.24.1 - 2027-01-02
 
 ### Improved
