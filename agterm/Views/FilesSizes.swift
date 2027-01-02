@@ -135,6 +135,7 @@ private extension FolderSized.Item {
 struct FilesSizesList: View {
     let model: FilesModel
     @State private var hovered: String?
+    private let rows = ListRows.shared
 
     var body: some View {
         let sizes = model.sizes
@@ -180,7 +181,7 @@ struct FilesSizesList: View {
                 .fixedSize()
                 .accessibilityIdentifier("files.sizes.count")
         }
-        .font(.system(size: 11))
+        .font(.system(size: rows.small))
         .foregroundStyle(model.foreground.opacity(0.6))
         .padding(.horizontal, 10).padding(.vertical, 5)
         .overlay(alignment: .top) { Rectangle().fill(model.rule).frame(height: 1) }
@@ -199,7 +200,7 @@ struct FilesSizesList: View {
                         .frame(width: 10)
                     Text(verbatim: item.count > 1 ? "\(item.count) smaller files" : item.name).truncationMode(.middle)
                     if let note = item.name == ".git" ? "history" : item.isIgnored ? "not in git" : nil {
-                        Text(note).font(.system(size: 11)).foregroundStyle(model.foreground.opacity(0.6))
+                        Text(note).font(.system(size: rows.small)).foregroundStyle(model.foreground.opacity(0.6))
                     }
                     Spacer(minLength: 6)
                     Text(item.size).monospacedDigit().foregroundStyle(model.foreground.opacity(0.75)).fixedSize()
@@ -215,7 +216,7 @@ struct FilesSizesList: View {
             .opacity(line.isIgnored ? 0.6 : 1)
             .padding(.leading, 6 + CGFloat(line.depth) * 14)
             .padding(.trailing, 10)
-            .frame(height: 32)
+            .frame(height: rows.height + 9)
             .background(isSelected ? (model.focused ? model.accent.opacity(0.35) : model.foreground.opacity(0.16))
                 : hovered == line.id ? model.foreground.opacity(0.07) : .clear)
             .contentShape(Rectangle())

@@ -6,6 +6,7 @@ import SwiftUI
 struct FilesHistoryList: View {
     let model: FilesModel
     @State private var hovered: String?
+    private let rows = ListRows.shared
 
     private var history: FilesHistory { model.history }
 
@@ -41,7 +42,7 @@ struct FilesHistoryList: View {
             }
             if history.found != nil, let problem = history.problem {
                 Text(problem)
-                    .font(.system(size: 11))
+                    .font(.system(size: rows.small))
                     .foregroundStyle(model.foreground.opacity(0.6))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +73,7 @@ struct FilesHistoryList: View {
         }
         .lineLimit(1)
         .padding(.leading, 8).padding(.trailing, 4)
-        .frame(height: 24)
+        .frame(height: rows.height)
         .background(model.accent.opacity(0.26), in: RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 6).padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,12 +84,12 @@ struct FilesHistoryList: View {
         HStack(spacing: 0) {
             if let graph = line.graph { FilesGraph(model: model, row: nil, lanes: line.above?.next ?? [], width: width(graph, line.above)) }
             Text(day)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: rows.small, weight: .semibold))
                 .foregroundStyle(model.foreground.opacity(0.6))
                 .padding(.leading, line.graph == nil ? 10 : 4)
             Spacer(minLength: 0)
         }
-        .frame(height: 24)
+        .frame(height: rows.height)
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -100,13 +101,13 @@ struct FilesHistoryList: View {
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Uncommitted changes")
-                        Text(count == 1 ? "1 file" : "\(count) files").font(.system(size: 11)).foregroundStyle(model.foreground.opacity(0.6))
+                        Text(count == 1 ? "1 file" : "\(count) files").font(.system(size: rows.small)).foregroundStyle(model.foreground.opacity(0.6))
                     }
                     Spacer(minLength: 0)
                 }
             }
         } else if history.scope.file == nil {
-            Text("No uncommitted changes").foregroundStyle(model.foreground.opacity(0.5)).padding(.leading, 22).frame(height: 30)
+            Text("No uncommitted changes").foregroundStyle(model.foreground.opacity(0.5)).padding(.leading, 22).frame(height: rows.height + 7)
         }
     }
 
@@ -122,13 +123,13 @@ struct FilesHistoryList: View {
                         if commit.refs.count > 2 { Text("+\(commit.refs.count - 2)") }
                         Text(verbatim: "\(commit.date.formatted(date: .omitted, time: .shortened)) · \(commit.short) · \(FileTree.shown(commit.author))")
                     }
-                    .font(.system(size: 11))
+                    .font(.system(size: rows.small))
                     .foregroundStyle(model.foreground.opacity(0.6))
                 }
                 .lineLimit(1)
                 .padding(.leading, line.graph == nil ? 10 : 4)
                 Spacer(minLength: 6)
-                if let file = commit.file { FilesLineCounts(model: model, added: file.added, removed: file.removed) }
+                if let file = commit.file { FilesLineCounts(model: model, added: file.added, removed: file.removed, size: rows.small) }
             }
         }
         .toolTip(([commit.title] + commit.refs.map(\.name)).map(FileTree.shown).joined(separator: "\n"), isShown: model.toolTipsShown)
@@ -148,7 +149,8 @@ struct FilesHistoryList: View {
         return Button { model.page?.pick(commit: id) } label: {
             label()
                 .padding(.trailing, 10)
-                .frame(height: 40)
+                // two lines of text
+                .frame(height: rows.height + rows.fontSize + 4)
                 .background(isPicked ? (model.focused ? model.accent.opacity(0.35) : model.foreground.opacity(0.16))
                     : hovered == id ? model.foreground.opacity(0.07) : .clear)
                 .contentShape(Rectangle())
@@ -208,14 +210,15 @@ private struct FilesGraph: View {
 private struct FilesRefChip: View {
     let model: FilesModel
     let ref: FolderCommit.Ref
+    private let rows = ListRows.shared
 
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: ref.kind == .tag ? "tag" : ref.kind == .remote ? "cloud" : "arrow.triangle.branch").font(.system(size: 8))
-            Text(verbatim: FileTree.shown(ref.name)).foregroundStyle(model.foreground).font(.system(size: 10, weight: ref.isHead ? .bold : .medium)).truncationMode(.middle)
+            Text(verbatim: FileTree.shown(ref.name)).foregroundStyle(model.foreground).font(.system(size: rows.small - 2, weight: ref.isHead ? .bold : .medium)).truncationMode(.middle)
         }
         .padding(.horizontal, 5)
-        .frame(height: 15)
+        .frame(height: rows.small + 3)
         .frame(maxWidth: 130, alignment: .leading)
         .fixedSize()
         .background(model.foreground.opacity(ref.isHead ? 0.24 : 0.12), in: RoundedRectangle(cornerRadius: 4))
@@ -227,13 +230,14 @@ struct FilesLineCounts: View {
     let model: FilesModel
     let added: Int?
     let removed: Int?
+    var size: CGFloat = 11
 
     var body: some View {
         HStack(spacing: 5) {
             if let added, added > 0 || removed == 0 { Text("+\(added)").foregroundStyle(model.color(of: .added)) }
             if let removed, removed > 0 { Text("−\(removed)").foregroundStyle(model.color(of: .deleted)) }
         }
-        .font(.system(size: 11))
+        .font(.system(size: size))
         .monospacedDigit()
         .fixedSize()
     }
@@ -247,7 +251,10 @@ struct FilesCommit: View {
     @State private var messageHeight: CGFloat = 0
     /// isNarrow puts the files above the lines, which would have no room beside them.
     @State private var isNarrow = false
+    private let rows = ListRows.shared
     private static let space = "files.commit"
+
+    private var fileHeight: CGFloat { rows.height - 1 }
 
     private var history: FilesHistory { model.history }
 
@@ -396,7 +403,7 @@ struct FilesCommit: View {
     }
 
     private func listHeight(_ change: FolderChange) -> CGFloat {
-        8 + 22 * CGFloat(change.files.count + Set(change.files.map { FileTree.parent(of: $0.path) }.filter { !$0.isEmpty }).count)
+        8 + fileHeight * CGFloat(change.files.count + Set(change.files.map { FileTree.parent(of: $0.path) }.filter { !$0.isEmpty }).count)
     }
 
     private func fileRows(_ change: FolderChange) -> some View {
@@ -407,8 +414,8 @@ struct FilesCommit: View {
                     ForEach(files.indices, id: \.self) { index in
                         let folder = FileTree.parent(of: files[index].path)
                         if !folder.isEmpty, index == 0 || FileTree.parent(of: files[index - 1].path) != folder {
-                            Text(verbatim: FileTree.shown(folder)).font(.system(size: 11)).foregroundStyle(model.foreground.opacity(0.6))
-                                .lineLimit(1).truncationMode(.head).padding(.horizontal, 10).frame(height: 22)
+                            Text(verbatim: FileTree.shown(folder)).font(.system(size: rows.small)).foregroundStyle(model.foreground.opacity(0.6))
+                                .lineLimit(1).truncationMode(.head).padding(.horizontal, 10).frame(height: fileHeight)
                         }
                         row(files[index]).id(files[index].path)
                     }
@@ -426,11 +433,12 @@ struct FilesCommit: View {
             HStack(spacing: 8) {
                 Text(verbatim: FileTree.shown((file.path as NSString).lastPathComponent)).lineLimit(1).truncationMode(.middle).strikethrough(file.mark == .deleted)
                 Spacer(minLength: 0)
-                FilesLineCounts(model: model, added: file.added, removed: file.removed)
-                Text(file.mark.rawValue).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(model.color(of: file.mark))
+                FilesLineCounts(model: model, added: file.added, removed: file.removed, size: rows.small)
+                Text(file.mark.rawValue).font(.system(size: rows.small, weight: .bold, design: .monospaced)).foregroundStyle(model.color(of: file.mark))
             }
+            .font(.system(size: rows.fontSize))
             .padding(.leading, 18).padding(.trailing, 10)
-            .frame(height: 22)
+            .frame(height: fileHeight)
             .background(isShown ? model.foreground.opacity(0.16) : hovered == file.path ? model.foreground.opacity(0.07) : .clear)
             .contentShape(Rectangle())
         }
